@@ -420,8 +420,29 @@ router.get("/crm-dashboard", verificarTokenCrm, async (req, res) => {
       const agenda = await linhasSeguro(
         `SELECT *
          FROM agenda
-         ORDER BY data ASC NULLS LAST
-         LIMIT 5`
+         WHERE
+           UPPER(COALESCE(status,'AGENDADO')) <> 'CANCELADO'
+           AND data IS NOT NULL
+           AND (
+             data >
+               (CURRENT_TIMESTAMP AT TIME ZONE 'America/Bahia')::date
+             OR (
+               data =
+                 (CURRENT_TIMESTAMP AT TIME ZONE 'America/Bahia')::date
+               AND
+                 COALESCE(
+                   NULLIF(hora_fim::text,''),
+                   NULLIF(hora_inicio::text,''),
+                   '23:59'
+                 )::time >=
+                 (CURRENT_TIMESTAMP AT TIME ZONE 'America/Bahia')::time
+             )
+           )
+         ORDER BY
+           data ASC,
+           hora_inicio ASC NULLS LAST,
+           id ASC
+         LIMIT 8`
       );
 
       proximosEventos = agenda.map((evento) => ({
