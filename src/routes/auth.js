@@ -9,8 +9,8 @@ const router = express.Router();
 
 /* ============================================================
    AVANTE CX - AUTH
-   1) /login e /me = autentica��o t�cnica/legada j� existente
-   2) /crm-login e /crm-me = autentica��o do AVANTE CX (usuarios_legado)
+   1) /login e /me = autenticação técnica/legada já existente
+   2) /crm-login e /crm-me = autenticação do AVANTE CX (usuarios_legado)
 
    IMPORTANTE:
    - O token CRM usa segredo separado, derivado de JWT_SECRET (ou CRM_JWT_SECRET, se definido).
@@ -77,7 +77,7 @@ function resolverFotoUrl(usuario) {
 function montarUsuarioPublico(usuario) {
   return {
     id: usuario.usuario_id,
-    nome: usuario.nome || usuario.login || "Usu�rio",
+    nome: usuario.nome || usuario.login || "Usuário",
     email: usuario.email || "",
     fotoId: usuario.foto_id || "",
     fotoUrl: resolverFotoUrl(usuario),
@@ -91,7 +91,7 @@ function montarUsuarioPublico(usuario) {
 
 function hashSenhaLegada(senha, salt) {
   const segredo = String(process.env.AVANTE_AUTH_SECRET_V1 || "");
-  if (!segredo) throw new Error("AVANTE_AUTH_SECRET_V1 n�o configurado no Railway");
+  if (!segredo) throw new Error("AVANTE_AUTH_SECRET_V1 não configurado no Railway");
   return crypto.createHmac("sha256", segredo)
     .update(`${String(salt || "")}|${String(senha || "")}`, "utf8")
     .digest("hex");
@@ -102,11 +102,11 @@ function segredoCrmJwt() {
   if (dedicado) return dedicado;
 
   const base = String(process.env.JWT_SECRET || "").trim();
-  if (!base) throw new Error("JWT_SECRET n�o configurado no Railway");
+  if (!base) throw new Error("JWT_SECRET não configurado no Railway");
 
   /*
-   * Deriva��o por dom�nio: o token CRM N�O valida no middleware
-   * t�cnico que usa JWT_SECRET diretamente.
+   * Derivação por domínio: o token CRM NÃO valida no middleware
+   * técnico que usa JWT_SECRET diretamente.
    */
   return crypto
     .createHmac("sha256", base)
@@ -145,18 +145,18 @@ function verificarTokenCrm(req, res, next) {
   try {
     const cabecalho = String(req.headers.authorization || "");
     const token = cabecalho.startsWith("Bearer ") ? cabecalho.slice(7).trim() : "";
-    if (!token) return res.status(401).json({ autenticado:false, erro:"Sess�o n�o informada" });
+    if (!token) return res.status(401).json({ autenticado:false, erro:"Sessão não informada" });
 
     const payload = jwt.verify(token, segredoCrmJwt(), {
       issuer: "avante-cx",
       audience: "avante-cx-web"
     });
 
-    if (payload.tipo !== "crm") return res.status(401).json({ autenticado:false, erro:"Sess�o inv�lida" });
+    if (payload.tipo !== "crm") return res.status(401).json({ autenticado:false, erro:"Sessão inválida" });
     req.usuarioCrm = payload;
     next();
   } catch (erro) {
-    return res.status(401).json({ autenticado:false, expirada:erro?.name === "TokenExpiredError", erro:"Sess�o inv�lida ou expirada" });
+    return res.status(401).json({ autenticado:false, expirada:erro?.name === "TokenExpiredError", erro:"Sessão inválida ou expirada" });
   }
 }
 
@@ -173,7 +173,7 @@ router.get("/crm-auth-status", async (req, res) => {
     });
   } catch (erro) {
     console.error(erro);
-    res.status(500).json({ sucesso:false, erro:"Falha ao validar autentica��o CRM" });
+    res.status(500).json({ sucesso:false, erro:"Falha ao validar autenticação CRM" });
   }
 });
 
@@ -197,19 +197,19 @@ router.post("/crm-login", async (req, res) => {
 
     if (!resultado.rows.length) {
       registrarFalhaCrm(chaveRate);
-      return res.status(401).json({ erro:"Login ou senha inv�lidos." });
+      return res.status(401).json({ erro:"Login ou senha inválidos." });
     }
 
     const usuario = resultado.rows[0];
 
     if (String(usuario.status || "").trim().toUpperCase() !== "ATIVO") {
       registrarFalhaCrm(chaveRate);
-      return res.status(401).json({ erro:"Login ou senha inv�lidos." });
+      return res.status(401).json({ erro:"Login ou senha inválidos." });
     }
 
     if (!usuario.senha_hash || !usuario.senha_salt) {
       registrarFalhaCrm(chaveRate);
-      return res.status(401).json({ erro:"Login ou senha inv�lidos." });
+      return res.status(401).json({ erro:"Login ou senha inválidos." });
     }
 
     const hashInformado = hashSenhaLegada(senha, usuario.senha_salt);
@@ -220,7 +220,7 @@ router.post("/crm-login", async (req, res) => {
 
     if (!senhaCorreta) {
       registrarFalhaCrm(chaveRate);
-      return res.status(401).json({ erro:"Login ou senha inv�lidos." });
+      return res.status(401).json({ erro:"Login ou senha inválidos." });
     }
 
     limparFalhasCrm(chaveRate);
@@ -243,7 +243,7 @@ router.post("/crm-login", async (req, res) => {
       SET ultimo_acesso = NOW(), data_atualizacao = NOW()
       WHERE usuario_id = $1
     `, [usuario.usuario_id]).catch((erro) => {
-      console.warn("N�o foi poss�vel atualizar ultimo_acesso:", erro?.message || erro);
+      console.warn("Não foi possível atualizar ultimo_acesso:", erro?.message || erro);
     });
 
     res.json({
@@ -269,17 +269,17 @@ router.get("/crm-me", verificarTokenCrm, async (req, res) => {
       LIMIT 1
     `, [req.usuarioCrm.id]);
 
-    if (!resultado.rows.length) return res.status(401).json({ autenticado:false, erro:"Usu�rio n�o encontrado." });
+    if (!resultado.rows.length) return res.status(401).json({ autenticado:false, erro:"Usuário não encontrado." });
 
     const usuario = resultado.rows[0];
     if (String(usuario.status || "").trim().toUpperCase() !== "ATIVO") {
-      return res.status(403).json({ autenticado:false, erro:"Usu�rio inativo." });
+      return res.status(403).json({ autenticado:false, erro:"Usuário inativo." });
     }
 
     res.json({ autenticado:true, usuario:montarUsuarioPublico(usuario) });
   } catch (erro) {
     console.error(erro);
-    res.status(500).json({ autenticado:false, erro:"Erro ao validar sess�o." });
+    res.status(500).json({ autenticado:false, erro:"Erro ao validar sessão." });
   }
 });
 
@@ -307,7 +307,7 @@ router.get("/crm-dashboard", verificarTokenCrm, async (req, res) => {
 
     if (!usuarioResultado.rows.length) {
       return res.status(401).json({
-        erro: "Usu�rio n�o encontrado."
+        erro: "Usuário não encontrado."
       });
     }
 
@@ -316,7 +316,7 @@ router.get("/crm-dashboard", verificarTokenCrm, async (req, res) => {
 
     if (!publico.permissoes?.PODE_DASHBOARD) {
       return res.status(403).json({
-        erro: "Voc� n�o possui permiss�o para acessar o Dashboard."
+        erro: "Você não possui permissão para acessar o Dashboard."
       });
     }
 
@@ -352,7 +352,7 @@ router.get("/crm-dashboard", verificarTokenCrm, async (req, res) => {
 
     /*
      * Consultas pequenas e paralelas.
-     * N�o usamos SELECT * de tabelas inteiras.
+     * Não usamos SELECT * de tabelas inteiras.
      */
     const [
       totalClientes,
@@ -423,6 +423,11 @@ router.get("/crm-dashboard", verificarTokenCrm, async (req, res) => {
          WHERE
            UPPER(COALESCE(status,'AGENDADO')) <> 'CANCELADO'
            AND data IS NOT NULL
+           AND data <=
+             (
+               (CURRENT_TIMESTAMP AT TIME ZONE 'America/Bahia')::date
+               + INTERVAL '5 days'
+             )
            AND (
              data >
                (CURRENT_TIMESTAMP AT TIME ZONE 'America/Bahia')::date
@@ -442,7 +447,7 @@ router.get("/crm-dashboard", verificarTokenCrm, async (req, res) => {
            data ASC,
            hora_inicio ASC NULLS LAST,
            id ASC
-         LIMIT 8`
+         LIMIT 50`
       );
 
       proximosEventos = agenda.map((evento) => ({
@@ -509,11 +514,11 @@ router.get("/crm-dashboard", verificarTokenCrm, async (req, res) => {
 });
 
 
-/* ROTAS T�CNICAS EXISTENTES - preservadas */
+/* ROTAS TÉCNICAS EXISTENTES - preservadas */
 router.post("/login", async (req, res) => {
   try {
     const { email, senha } = req.body;
-    if (!email || !senha) return res.status(400).json({ erro:"Email e senha s�o obrigat�rios" });
+    if (!email || !senha) return res.status(400).json({ erro:"Email e senha são obrigatórios" });
 
     const resultado = await db.query(`
       SELECT id, nome, email, senha_hash, perfil, ativo
@@ -522,12 +527,12 @@ router.post("/login", async (req, res) => {
       LIMIT 1
     `, [email]);
 
-    if (resultado.rows.length === 0) return res.status(401).json({ erro:"Email ou senha inv�lidos" });
+    if (resultado.rows.length === 0) return res.status(401).json({ erro:"Email ou senha inválidos" });
     const usuario = resultado.rows[0];
-    if (!usuario.ativo) return res.status(403).json({ erro:"Usu�rio inativo" });
+    if (!usuario.ativo) return res.status(403).json({ erro:"Usuário inativo" });
 
     const senhaCorreta = await bcrypt.compare(senha, usuario.senha_hash);
-    if (!senhaCorreta) return res.status(401).json({ erro:"Email ou senha inv�lidos" });
+    if (!senhaCorreta) return res.status(401).json({ erro:"Email ou senha inválidos" });
 
     const token = jwt.sign({ id:usuario.id, email:usuario.email, perfil:usuario.perfil }, process.env.JWT_SECRET, { expiresIn:"8h" });
 
@@ -551,13 +556,13 @@ router.get("/me", verificarToken, async (req, res) => {
       LIMIT 1
     `, [req.usuario.id]);
 
-    if (resultado.rows.length === 0) return res.status(404).json({ erro:"Usu�rio n�o encontrado" });
+    if (resultado.rows.length === 0) return res.status(404).json({ erro:"Usuário não encontrado" });
     const usuario = resultado.rows[0];
-    if (!usuario.ativo) return res.status(403).json({ erro:"Usu�rio inativo" });
+    if (!usuario.ativo) return res.status(403).json({ erro:"Usuário inativo" });
     res.json({ usuario });
   } catch (erro) {
     console.error(erro);
-    res.status(500).json({ erro:"Erro ao buscar usu�rio" });
+    res.status(500).json({ erro:"Erro ao buscar usuário" });
   }
 });
 
