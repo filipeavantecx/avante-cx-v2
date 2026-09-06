@@ -1,4 +1,4 @@
-const express = require("express");
+﻿const express = require("express");
 const db = require("../database/db");
 const verificarToken = require("../middleware/auth");
 
@@ -1096,5 +1096,1132 @@ router.get("/financeiro/resumo-migracao", async (req, res) => {
     res.status(500).json({ erro: "Erro ao gerar resumo financeiro", detalhe: e.message });
   }
 });
+
+
+
+// ============================================================
+// AVANTE CX 2.0 - CONTRATOS PARA O FINANCEIRO
+// ============================================================
+
+router.get(
+  "/financeiro/contratos-cliente/:idCliente",
+  async (req, res) => {
+    try {
+      const r =
+        await db.query(
+          `SELECT *
+           FROM contratos
+           WHERE id_cliente=$1
+             AND COALESCE(ativo,TRUE)=TRUE
+           ORDER BY data_cadastro DESC NULLS LAST, id DESC`,
+          [req.params.idCliente]
+        );
+
+      res.json({
+        sucesso:true,
+        total:r.rows.length,
+        contratos:r.rows
+      });
+
+    } catch (e) {
+      console.error(e);
+
+      res.status(500).json({
+        erro:
+          "Erro ao buscar contratos do cliente",
+        detalhe:e.message
+      });
+    }
+  }
+);
+
+
+// ============================================================
+// AVANTE CX 2.0 - BANCO INTER VIA API CENTRAL
+// Navegador -> API Central -> Gateway Inter -> Banco Inter
+// ============================================================
+
+function interConfigNode_() {
+  const url =
+    String(
+      process.env.INTER_GATEWAY_URL ||
+      ""
+    )
+      .trim()
+      .replace(/\/+$/, "");
+
+  const token =
+    String(
+      process.env.INTER_GATEWAY_TOKEN ||
+      ""
+    ).trim();
+
+  const bancoId =
+    String(
+      process.env.INTER_BANCO_ID ||
+      ""
+    ).trim();
+
+  const diasAgenda =
+    Math.max(
+      0,
+      Math.min(
+        60,
+        Number(
+          process.env.INTER_DIAS_AGENDA ||
+          30
+        ) || 30
+      )
+    );
+
+  if (!url || !token) {
+    const erro =
+      new Error(
+        "Banco Inter não configurado na API central. Configure INTER_GATEWAY_URL e INTER_GATEWAY_TOKEN."
+      );
+
+    erro.statusCode = 503;
+    throw erro;
+  }
+
+  return {
+    url,
+    token,
+    bancoId,
+    diasAgenda
+  };
+}
+
+async function interGatewayNode_(
+  path,
+  method,
+  body
+) {
+  const cfg =
+    interConfigNode_();
+
+  const options = {
+    method:
+      String(
+        method || "GET"
+      ).toUpperCase(),
+
+    headers: {
+      "X-Avante-Token":
+        cfg.token,
+      "Accept":
+        "application/json"
+    }
+  };
+
+  if (
+    body !== undefined &&
+    body !== null
+  ) {
+    options.headers[
+      "Content-Type"
+    ] = "application/json";
+
+    options.body =
+      JSON.stringify(body);
+  }
+
+  const resposta =
+    await fetch(
+      cfg.url + path,
+      options
+    );
+
+  const texto =
+    await resposta.text();
+
+  let data = {};
+
+  try {
+    data =
+      texto
+        ? JSON.parse(texto)
+        : {};
+  } catch (_) {
+    data = {
+      raw:texto
+    };
+  }
+
+  if (!resposta.ok) {
+    const msg =
+      data?.detail ||
+      data?.error ||
+      data?.erro ||
+      data?.message ||
+      data?.title ||
+      ("HTTP " + resposta.status);
+
+    const erro =
+      new Error(
+        "Banco Inter: " +
+        String(msg)
+      );
+
+    erro.statusCode =
+      resposta.status;
+
+    throw erro;
+  }
+
+  return data || {};
+}
+
+function interSomenteDigitosNode_(v) {
+  return String(v || "")
+    .replace(/\D/g, "");
+}
+
+function interDataIsoNode_(v) {
+  if (!v) return "";
+
+  const m =
+    String(v)
+      .match(
+        /^(\d{4}-\d{2}-\d{2})/
+      );
+
+  if (m) return m[1];
+
+  const d =
+    new Date(v);
+
+  if (
+    Number.isNaN(
+      d.getTime()
+    )
+  ) {
+    return "";
+  }
+
+  return d
+    .toISOString()
+    .slice(0,10);
+}
+
+function interSeuNumeroNode_(id) {
+  const limpo =
+    String(id || "")
+      .replace(
+        /[^A-Za-z0-9]/g,
+        ""
+      )
+      .toUpperCase();
+
+  return (
+    limpo ||
+    String(Date.now())
+  ).slice(0,15);
+}
+
+function interValidarPagadorNode_(
+  pagador
+) {
+  pagador =
+    pagador || {};
+
+  const cpfCnpj =
+    interSomenteDigitosNode_(
+      pagador.cpfCnpj
+    );
+
+  const cep =
+    interSomenteDigitosNode_(
+      pagador.cep
+    );
+
+  const uf =
+    String(
+      pagador.uf ||
+      ""
+    )
+      .trim()
+      .toUpperCase();
+
+  const nome =
+    String(
+      pagador.nome ||
+      ""
+    ).trim();
+
+  if (!nome) {
+    throw new Error(
+      "Informe o nome do pagador."
+    );
+  }
+
+  let tipoPessoa = "";
+
+  if (cpfCnpj.length === 11) {
+    tipoPessoa = "FISICA";
+  } else if (
+    cpfCnpj.length === 14
+  ) {
+    tipoPessoa = "JURIDICA";
+  } else {
+    throw new Error(
+      "CPF/CNPJ do pagador inválido. Informe 11 ou 14 dígitos."
+    );
+  }
+
+  for (
+    const campo of [
+      ["endereco","endereço"],
+      ["numero","número"],
+      ["bairro","bairro"],
+      ["cidade","cidade"]
+    ]
+  ) {
+    if (
+      !String(
+        pagador[campo[0]] ||
+        ""
+      ).trim()
+    ) {
+      throw new Error(
+        "Informe " +
+        campo[1] +
+        " do pagador."
+      );
+    }
+  }
+
+  if (
+    !/^[A-Z]{2}$/.test(uf)
+  ) {
+    throw new Error(
+      "Informe a UF do pagador com 2 letras."
+    );
+  }
+
+  if (
+    cep.length !== 8
+  ) {
+    throw new Error(
+      "Informe um CEP válido com 8 dígitos."
+    );
+  }
+
+  const telefone =
+    interSomenteDigitosNode_(
+      pagador.telefone
+    );
+
+  return {
+    nome,
+    cpfCnpj,
+    tipoPessoa,
+    email:
+      String(
+        pagador.email ||
+        ""
+      ).trim(),
+    ddd:
+      telefone.length >= 10
+        ? telefone.slice(0,2)
+        : "",
+    telefone:
+      telefone.length >= 10
+        ? telefone.slice(2)
+        : "",
+    endereco:
+      String(
+        pagador.endereco ||
+        ""
+      ).trim(),
+    numero:
+      String(
+        pagador.numero ||
+        ""
+      ).trim(),
+    complemento:
+      String(
+        pagador.complemento ||
+        ""
+      ).trim(),
+    bairro:
+      String(
+        pagador.bairro ||
+        ""
+      ).trim(),
+    cidade:
+      String(
+        pagador.cidade ||
+        ""
+      ).trim(),
+    uf,
+    cep
+  };
+}
+
+function interExtrairNode_(r) {
+  r = r || {};
+
+  const c =
+    r.cobranca ||
+    r.COBRANCA ||
+    r;
+
+  const boleto =
+    r.boleto ||
+    r.BOLETO ||
+    {};
+
+  const pix =
+    r.pix ||
+    r.PIX ||
+    {};
+
+  const n = v => {
+    const x = Number(v || 0);
+    return Number.isFinite(x)
+      ? x
+      : 0;
+  };
+
+  return {
+    situacao:
+      String(
+        c.situacao ||
+        r.situacao ||
+        r.status ||
+        ""
+      )
+        .trim()
+        .toUpperCase(),
+
+    tipoCobranca:
+      String(
+        c.tipoCobranca ||
+        r.tipoCobranca ||
+        ""
+      ).trim(),
+
+    dataSituacao:
+      c.dataSituacao ||
+      r.dataHoraSituacao ||
+      r.dataSituacao ||
+      "",
+
+    dataCriacao:
+      c.dataEmissao ||
+      r.dataEmissao ||
+      r.dataCriacao ||
+      "",
+
+    valorTotalRecebido:
+      n(
+        c.valorTotalRecebido ||
+        c.valorRecebido ||
+        r.valorTotalRecebido ||
+        r.valorRecebido ||
+        0
+      ),
+
+    origemRecebimento:
+      String(
+        c.origemRecebimento ||
+        r.origemRecebimento ||
+        ""
+      ).trim(),
+
+    nossoNumero:
+      String(
+        boleto.nossoNumero ||
+        r.nossoNumero ||
+        ""
+      ).trim(),
+
+    linhaDigitavel:
+      String(
+        boleto.linhaDigitavel ||
+        r.linhaDigitavel ||
+        ""
+      ).trim(),
+
+    txid:
+      String(
+        pix.txid ||
+        r.txid ||
+        ""
+      ).trim(),
+
+    pixCopiaECola:
+      String(
+        pix.pixCopiaECola ||
+        pix.copiaECola ||
+        r.pixCopiaECola ||
+        r.pixCopiaCola ||
+        ""
+      ).trim(),
+
+    pagoEm:
+      c.dataPagamento ||
+      r.dataPagamento ||
+      r.pagoEm ||
+      c.dataSituacao ||
+      r.dataSituacao ||
+      ""
+  };
+}
+
+router.post(
+  "/financeiro/inter/contas-receber/:id/gerar",
+  async (req, res) => {
+    try {
+      const conta =
+        await buscarPorId(
+          db,
+          "contas_receber",
+          "receber_id",
+          req.params.id
+        );
+
+      if (!conta) {
+        return res.status(404).json({
+          erro:
+            "Conta a receber não encontrada"
+        });
+      }
+
+      const status =
+        String(
+          conta.status ||
+          ""
+        ).toUpperCase();
+
+      if (
+        ["PAGO","CANCELADO"]
+          .includes(status)
+      ) {
+        return res.status(409).json({
+          erro:
+            "Não é possível emitir cobrança Inter para uma conta paga ou cancelada."
+        });
+      }
+
+      if (
+        String(
+          conta.inter_codigo_solicitacao ||
+          ""
+        ).trim()
+      ) {
+        return res.status(409).json({
+          erro:
+            "Esta conta já possui uma cobrança Banco Inter vinculada."
+        });
+      }
+
+      const valor =
+        Number(
+          conta.saldo_aberto ??
+          conta.valor_final ??
+          conta.valor ??
+          0
+        );
+
+      if (
+        !(valor >= 2.5)
+      ) {
+        return res.status(400).json({
+          erro:
+            "A API de Cobrança do Inter exige valor mínimo de R$ 2,50."
+        });
+      }
+
+      const vencimento =
+        interDataIsoNode_(
+          conta.data_vencimento
+        );
+
+      if (!vencimento) {
+        return res.status(400).json({
+          erro:
+            "Vencimento inválido para emissão da cobrança."
+        });
+      }
+
+      const p =
+        interValidarPagadorNode_(
+          Object.assign(
+            {
+              nome:
+                conta.cliente_nome ||
+                "",
+              cpfCnpj:
+                conta.inter_pagador_cpf_cnpj ||
+                "",
+              email:
+                conta.inter_pagador_email ||
+                "",
+              telefone:
+                conta.inter_pagador_telefone ||
+                "",
+              endereco:
+                conta.inter_pagador_endereco ||
+                "",
+              numero:
+                conta.inter_pagador_numero ||
+                "",
+              complemento:
+                conta.inter_pagador_complemento ||
+                "",
+              bairro:
+                conta.inter_pagador_bairro ||
+                "",
+              cidade:
+                conta.inter_pagador_cidade ||
+                "",
+              uf:
+                conta.inter_pagador_uf ||
+                "",
+              cep:
+                conta.inter_pagador_cep ||
+                ""
+            },
+            req.body?.pagador ||
+            {}
+          )
+        );
+
+      const cfg =
+        interConfigNode_();
+
+      const seuNumero =
+        interSeuNumeroNode_(
+          conta.receber_id
+        );
+
+      const resposta =
+        await interGatewayNode_(
+          "/inter/cobranca",
+          "POST",
+          {
+            seuNumero,
+            valorNominal:
+              Number(
+                valor.toFixed(2)
+              ),
+            dataVencimento:
+              vencimento,
+            numDiasAgenda:
+              cfg.diasAgenda,
+            pagador:p,
+            formasRecebimento:
+              ["BOLETO","PIX"]
+          }
+        );
+
+      const codigo =
+        String(
+          resposta.codigoSolicitacao ||
+          ""
+        ).trim();
+
+      if (!codigo) {
+        throw new Error(
+          "O Banco Inter não retornou codigoSolicitacao."
+        );
+      }
+
+      await db.query(
+        `UPDATE contas_receber SET
+           banco_id=COALESCE(NULLIF($1,''),banco_id),
+           forma_pagamento='BOLETO_PIX_INTER',
+           inter_codigo_solicitacao=$2,
+           inter_seu_numero=$3,
+           inter_status='EM_PROCESSAMENTO',
+           inter_tipo_cobranca='SIMPLES',
+           inter_data_criacao=NOW(),
+           inter_data_atualizacao=NOW(),
+           inter_pagador_cpf_cnpj=$4,
+           inter_pagador_email=$5,
+           inter_pagador_telefone=$6,
+           inter_pagador_endereco=$7,
+           inter_pagador_numero=$8,
+           inter_pagador_complemento=$9,
+           inter_pagador_bairro=$10,
+           inter_pagador_cidade=$11,
+           inter_pagador_uf=$12,
+           inter_pagador_cep=$13,
+           data_atualizacao=NOW(),
+           atualizado_em=NOW()
+         WHERE id=$14`,
+        [
+          cfg.bancoId,
+          codigo,
+          seuNumero,
+          p.cpfCnpj,
+          p.email,
+          (p.ddd || "") +
+            (p.telefone || ""),
+          p.endereco,
+          p.numero,
+          p.complemento,
+          p.bairro,
+          p.cidade,
+          p.uf,
+          p.cep,
+          conta.id
+        ]
+      );
+
+      res.json({
+        sucesso:true,
+        receberId:
+          conta.receber_id,
+        codigoSolicitacao:
+          codigo,
+        seuNumero,
+        status:
+          "EM_PROCESSAMENTO",
+        mensagem:
+          "Cobrança enviada ao Banco Inter para processamento."
+      });
+
+    } catch (e) {
+      console.error(e);
+
+      res
+        .status(
+          Number(e.statusCode) ||
+          500
+        )
+        .json({
+          erro:
+            e.message ||
+            "Erro ao emitir cobrança Banco Inter"
+        });
+    }
+  }
+);
+
+router.post(
+  "/financeiro/inter/contas-receber/:id/sincronizar",
+  async (req, res) => {
+    const client =
+      await db.connect();
+
+    try {
+      await client.query("BEGIN");
+
+      const conta =
+        await buscarPorId(
+          client,
+          "contas_receber",
+          "receber_id",
+          req.params.id
+        );
+
+      if (!conta) {
+        throw new Error(
+          "Conta a receber não encontrada"
+        );
+      }
+
+      const codigo =
+        String(
+          conta.inter_codigo_solicitacao ||
+          ""
+        ).trim();
+
+      if (!codigo) {
+        throw new Error(
+          "Esta conta ainda não possui cobrança Banco Inter."
+        );
+      }
+
+      const resposta =
+        await interGatewayNode_(
+          "/inter/cobranca/" +
+            encodeURIComponent(codigo),
+          "GET"
+        );
+
+      const d =
+        interExtrairNode_(
+          resposta
+        );
+
+      const statusInter =
+        d.situacao ||
+        conta.inter_status ||
+        "EM_PROCESSAMENTO";
+
+      const recebidoAnterior =
+        Number(
+          conta.inter_valor_recebido ||
+          0
+        ) || 0;
+
+      const recebidoAtual =
+        Number(
+          d.valorTotalRecebido ||
+          0
+        ) || 0;
+
+      const delta =
+        Math.max(
+          0,
+          recebidoAtual -
+            recebidoAnterior
+        );
+
+      await client.query(
+        `UPDATE contas_receber SET
+           inter_status=$1,
+           inter_tipo_cobranca=COALESCE(NULLIF($2,''),inter_tipo_cobranca),
+           inter_nosso_numero=COALESCE(NULLIF($3,''),inter_nosso_numero),
+           inter_linha_digitavel=COALESCE(NULLIF($4,''),inter_linha_digitavel),
+           inter_pix_copia_cola=COALESCE(NULLIF($5,''),inter_pix_copia_cola),
+           inter_txid=COALESCE(NULLIF($6,''),inter_txid),
+           inter_origem_recebimento=COALESCE(NULLIF($7,''),inter_origem_recebimento),
+           inter_valor_recebido=$8,
+           inter_data_atualizacao=NOW(),
+           inter_pago_em=COALESCE(NULLIF($9,'')::timestamptz,inter_pago_em),
+           data_atualizacao=NOW(),
+           atualizado_em=NOW()
+         WHERE id=$10`,
+        [
+          statusInter,
+          d.tipoCobranca,
+          d.nossoNumero,
+          d.linhaDigitavel,
+          d.pixCopiaECola,
+          d.txid,
+          d.origemRecebimento,
+          recebidoAtual,
+          d.pagoEm || "",
+          conta.id
+        ]
+      );
+
+      if (
+        ["RECEBIDO","MARCADO_RECEBIDO"]
+          .includes(
+            String(statusInter)
+              .toUpperCase()
+          ) &&
+        delta > 0
+      ) {
+        const atual =
+          await buscarPorId(
+            client,
+            "contas_receber",
+            "receber_id",
+            req.params.id
+          );
+
+        const saldo =
+          Number(
+            atual.saldo_aberto ??
+            atual.valor_final ??
+            atual.valor ??
+            0
+          );
+
+        const valorBaixa =
+          Math.min(
+            saldo,
+            delta
+          );
+
+        if (valorBaixa > 0) {
+          const novoPago =
+            Number(
+              atual.valor_pago ||
+              0
+            ) +
+            valorBaixa;
+
+          const total =
+            Number(
+              atual.valor_final ??
+              atual.valor ??
+              0
+            );
+
+          const novoSaldo =
+            Math.max(
+              0,
+              total -
+              novoPago
+            );
+
+          const novoStatus =
+            novoSaldo <= 0.009
+              ? "PAGO"
+              : "PARCIAL";
+
+          const cfg =
+            interConfigNode_();
+
+          await client.query(
+            `UPDATE contas_receber SET
+               valor_pago=$1,
+               saldo_aberto=$2,
+               status=$3,
+               data_pagamento=$4,
+               banco_id=COALESCE(NULLIF($5,''),banco_id),
+               forma_pagamento=$6,
+               data_atualizacao=NOW(),
+               atualizado_em=NOW()
+             WHERE id=$7`,
+            [
+              novoPago,
+              novoSaldo,
+              novoStatus,
+              d.pagoEm ||
+                d.dataSituacao ||
+                new Date(),
+              cfg.bancoId,
+              d.origemRecebimento
+                ? (
+                    "INTER_" +
+                    d.origemRecebimento
+                  )
+                : "BANCO_INTER",
+              atual.id
+            ]
+          );
+
+          await inserirFluxo(
+            client,
+            {
+              tipo:"ENTRADA",
+              origem:
+                "CONTAS_RECEBER",
+              referencia_id:
+                atual.receber_id,
+              descricao:
+                atual.descricao ||
+                "Recebimento Banco Inter",
+              valor:
+                valorBaixa,
+              categoria:
+                atual.categoria ||
+                null,
+              banco_id:
+                cfg.bancoId ||
+                atual.banco_id ||
+                null,
+              forma_pagamento:
+                d.origemRecebimento
+                  ? (
+                      "INTER_" +
+                      d.origemRecebimento
+                    )
+                  : "BANCO_INTER",
+              observacoes:
+                "Recebimento confirmado automaticamente pelo Banco Inter. Código: " +
+                codigo,
+              data:
+                d.pagoEm ||
+                d.dataSituacao ||
+                new Date(),
+              usuario:
+                usuarioReq(req)
+            },
+            req
+          );
+        }
+      }
+
+      await client.query("COMMIT");
+
+      res.json({
+        sucesso:true,
+        status:
+          statusInter,
+        recebidoAnterior,
+        recebidoAtual,
+        deltaRecebido:
+          delta,
+        cobranca:
+          resposta
+      });
+
+    } catch (e) {
+      await client
+        .query("ROLLBACK")
+        .catch(() => {});
+
+      console.error(e);
+
+      res
+        .status(
+          Number(e.statusCode) ||
+          500
+        )
+        .json({
+          erro:
+            e.message ||
+            "Erro ao sincronizar cobrança Banco Inter"
+        });
+
+    } finally {
+      client.release();
+    }
+  }
+);
+
+router.post(
+  "/financeiro/inter/contas-receber/:id/cancelar",
+  async (req, res) => {
+    try {
+      const conta =
+        await buscarPorId(
+          db,
+          "contas_receber",
+          "receber_id",
+          req.params.id
+        );
+
+      if (!conta) {
+        return res.status(404).json({
+          erro:
+            "Conta a receber não encontrada"
+        });
+      }
+
+      const codigo =
+        String(
+          conta.inter_codigo_solicitacao ||
+          ""
+        ).trim();
+
+      if (!codigo) {
+        return res.status(400).json({
+          erro:
+            "Esta conta não possui cobrança Banco Inter."
+        });
+      }
+
+      const motivo =
+        String(
+          req.body?.motivo ||
+          "Cancelamento solicitado pelo CRM Avante"
+        )
+          .trim()
+          .slice(0,50);
+
+      const resposta =
+        await interGatewayNode_(
+          "/inter/cobranca/" +
+            encodeURIComponent(codigo) +
+            "/cancelar",
+          "POST",
+          {
+            motivoCancelamento:
+              motivo
+          }
+        );
+
+      await db.query(
+        `UPDATE contas_receber SET
+           inter_status='CANCELAMENTO_SOLICITADO',
+           inter_data_atualizacao=NOW(),
+           data_atualizacao=NOW(),
+           atualizado_em=NOW()
+         WHERE id=$1`,
+        [conta.id]
+      );
+
+      res.json({
+        sucesso:true,
+        status:
+          "CANCELAMENTO_SOLICITADO",
+        resposta,
+        mensagem:
+          "Cancelamento enviado ao Banco Inter."
+      });
+
+    } catch (e) {
+      console.error(e);
+
+      res
+        .status(
+          Number(e.statusCode) ||
+          500
+        )
+        .json({
+          erro:
+            e.message ||
+            "Erro ao cancelar cobrança Banco Inter"
+        });
+    }
+  }
+);
+
+router.get(
+  "/financeiro/inter/contas-receber/:id/pdf",
+  async (req, res) => {
+    try {
+      const conta =
+        await buscarPorId(
+          db,
+          "contas_receber",
+          "receber_id",
+          req.params.id
+        );
+
+      if (!conta) {
+        return res.status(404).json({
+          erro:
+            "Conta a receber não encontrada"
+        });
+      }
+
+      const codigo =
+        String(
+          conta.inter_codigo_solicitacao ||
+          ""
+        ).trim();
+
+      if (!codigo) {
+        return res.status(400).json({
+          erro:
+            "Esta conta não possui cobrança Banco Inter."
+        });
+      }
+
+      const resposta =
+        await interGatewayNode_(
+          "/inter/cobranca/" +
+            encodeURIComponent(codigo) +
+            "/pdf",
+          "GET"
+        );
+
+      res.json({
+        sucesso:true,
+        pdf:
+          String(
+            resposta?.pdf ||
+            ""
+          )
+      });
+
+    } catch (e) {
+      console.error(e);
+
+      res
+        .status(
+          Number(e.statusCode) ||
+          500
+        )
+        .json({
+          erro:
+            e.message ||
+            "Erro ao recuperar PDF Banco Inter"
+        });
+    }
+  }
+);
 
 module.exports = router;

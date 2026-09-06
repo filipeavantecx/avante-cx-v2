@@ -6,95 +6,135 @@ const crypto = require("crypto");
 
 const router = express.Router();
 
-function segredoCrmJwtAgenda_() {
-  const dedicado = String(process.env.CRM_JWT_SECRET || "").trim();
-  if (dedicado) return dedicado;
+function segredoCrmFuncionarios_() {
+  const direto =
+    String(
+      process.env.CRM_JWT_SECRET || ""
+    ).trim();
 
-  const base = String(process.env.JWT_SECRET || "").trim();
-  if (!base) throw new Error("JWT_SECRET não configurado no Railway");
+  if (direto) return direto;
 
-  return crypto.createHmac("sha256", base)
-    .update("AVANTE_CRM_WEB_V1", "utf8")
+  const base =
+    String(
+      process.env.JWT_SECRET || ""
+    ).trim();
+
+  if (!base) {
+    throw new Error(
+      "JWT_SECRET/CRM_JWT_SECRET não configurado."
+    );
+  }
+
+  return crypto
+    .createHmac("sha256", base)
+    .update(
+      "AVANTE_CRM_WEB_V1",
+      "utf8"
+    )
     .digest("hex");
 }
 
-function boolAgenda_(valor) {
-  if (valor === true || valor === 1) return true;
-  return ["TRUE","1","SIM","S","YES","Y"]
-    .includes(String(valor || "").trim().toUpperCase());
-}
+async function verificarTokenFuncionarios_(req,res,next) {
+  if (
+    !String(req.path || "")
+      .startsWith("/funcionarios")
+  ) {
+    return verificarToken(req,res,next);
+  }
 
-async function verificarTokenCrmAgenda_(req,res,next) {
+  const auth =
+    String(req.headers.authorization || "");
+
+  const token =
+    auth.startsWith("Bearer ")
+      ? auth.slice(7).trim()
+      : "";
+
+  if (!token) {
+    return res.status(401).json({
+      erro:"Token não informado"
+    });
+  }
+
   try {
-    const auth = String(req.headers.authorization || "");
-    const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+    const payload =
+      jwt.verify(
+        token,
+        segredoCrmFuncionarios_(),
+        {
+          issuer:"avante-cx",
+          audience:"avante-cx-web"
+        }
+      );
 
-    if (!token) {
-      return res.status(401).json({ autenticado:false, erro:"Sessão não informada" });
+    if (String(payload?.tipo || "") !== "crm") {
+      throw new Error("Token não é CRM");
     }
 
-    const payload = jwt.verify(
-      token,
-      segredoCrmJwtAgenda_(),
-      { issuer:"avante-cx", audience:"avante-cx-web" }
-    );
+    const usuarioR =
+      await db.query(
+        `SELECT
+           usuario_id,
+           nome,
+           email,
+           perfil,
+           status,
+           pode_funcionarios
+         FROM usuarios_legado
+         WHERE usuario_id=$1
+         LIMIT 1`,
+        [payload.id]
+      );
 
-    if (payload.tipo !== "crm") {
-      return res.status(401).json({ autenticado:false, erro:"Token CRM inválido" });
+    if (!usuarioR.rows.length) {
+      return res.status(401).json({
+        erro:"Usuário não encontrado"
+      });
     }
 
-    const r = await db.query(
-      `SELECT usuario_id,nome,email,login,perfil,status,pode_agenda
-       FROM usuarios_legado
-       WHERE usuario_id=$1
-       LIMIT 1`,
-      [payload.id]
-    );
+    const usuario = usuarioR.rows[0];
 
-    if (!r.rows.length) {
-      return res.status(401).json({ autenticado:false, erro:"Usuário não encontrado" });
+    if (
+      String(usuario.status || "")
+        .trim()
+        .toUpperCase() !== "ATIVO"
+    ) {
+      return res.status(403).json({
+        erro:"Usuário inativo"
+      });
     }
 
-    const u = r.rows[0];
+    const perfil =
+      String(usuario.perfil || "")
+        .trim()
+        .toUpperCase();
 
-    if (String(u.status || "").trim().toUpperCase() !== "ATIVO") {
-      return res.status(403).json({ autenticado:false, erro:"Usuário inativo" });
-    }
-
-    const perfil = String(u.perfil || "").trim().toUpperCase();
     const permitido =
-      boolAgenda_(u.pode_agenda) ||
-      ["ADMINISTRADOR","GESTOR","MENTOR","COLABORADOR","VISUALIZADOR"].includes(perfil);
+      usuario.pode_funcionarios === true ||
+      ["ADMINISTRADOR","GESTOR"].includes(perfil);
 
     if (!permitido) {
-      return res.status(403).json({ erro:"Você não possui permissão para acessar Agenda." });
+      return res.status(403).json({
+        erro:
+          "Você não possui permissão para acessar Funcionários."
+      });
     }
 
-    req.usuarioCrm = {
-      id:u.usuario_id,
-      nome:u.nome || "",
-      email:u.email || "",
-      login:u.login || "",
-      perfil:u.perfil || ""
+    req.user = {
+      id:usuario.usuario_id,
+      nome:usuario.nome || "",
+      email:usuario.email || "",
+      perfil
     };
 
     return next();
-  } catch (erro) {
-    return res.status(401).json({
-      autenticado:false,
-      expirada:erro?.name === "TokenExpiredError",
-      erro:"Sessão inválida ou expirada"
-    });
+
+  } catch (erroCrm) {
+    return verificarToken(req,res,next);
   }
 }
 
-router.use((req,res,next) => {
-  if (req.path.startsWith("/crm-agenda")) {
-    return verificarTokenCrmAgenda_(req,res,next);
-  }
-
-  return verificarToken(req,res,next);
-});
+router.use(verificarTokenFuncionarios_);
 
 const vazioNull = v =>
   v === undefined || v === null || v === "" ? null : v;
@@ -112,7 +152,7 @@ const booleanOuNull = v => {
   const t = String(v).trim().toLowerCase();
 
   if (["true","1","sim","s","ativo"].includes(t)) return true;
-  if (["false","0","nao","não","n","inativo"].includes(t)) return false;
+  if (["false","0","nao","n?o","n","inativo"].includes(t)) return false;
 
   return null;
 };
@@ -150,7 +190,7 @@ async function importarPorId({
         ignorados++;
         erros.push({
           id: null,
-          erro: `${idCampo.toUpperCase()} não informado`
+          erro: `${idCampo.toUpperCase()} n?o informado`
         });
         continue;
       }
@@ -222,7 +262,7 @@ router.get("/funcionarios", async (req, res) => {
     res.json({ total: r.rows.length, funcionarios: r.rows });
   } catch (e) {
     console.error(e);
-    res.status(500).json({ erro: "Erro ao listar funcionários" });
+    res.status(500).json({ erro: "Erro ao listar funcion?rios" });
   }
 });
 
@@ -246,7 +286,7 @@ router.get("/config-sistema", async (req, res) => {
     res.json({ total: r.rows.length, config: r.rows });
   } catch (e) {
     console.error(e);
-    res.status(500).json({ erro: "Erro ao listar configurações" });
+    res.status(500).json({ erro: "Erro ao listar configura??es" });
   }
 });
 
@@ -258,7 +298,7 @@ router.get("/clientes-historico", async (req, res) => {
     res.json({ total: r.rows.length, historico: r.rows });
   } catch (e) {
     console.error(e);
-    res.status(500).json({ erro: "Erro ao listar histórico" });
+    res.status(500).json({ erro: "Erro ao listar hist?rico" });
   }
 });
 
@@ -294,7 +334,7 @@ router.get("/usuarios-legado", async (req, res) => {
     });
   } catch (e) {
     console.error(e);
-    res.status(500).json({ erro: "Erro ao listar usuários legados" });
+    res.status(500).json({ erro: "Erro ao listar usu?rios legados" });
   }
 });
 
@@ -323,225 +363,8 @@ router.get("/listas-sistema", async (req, res) => {
 });
 
 
-
 // ======================================================
-// AGENDA CRM - RUNTIME WEB / POSTGRESQL
-// ======================================================
-
-function agendaDtoWeb_(row = {}) {
-  return {
-    AGENDA_ID: row.agenda_id || "",
-    GOOGLE_EVENT_ID: row.google_event_id || "",
-    CALENDAR_ID: row.calendar_id || "",
-    TITULO: row.titulo || "Compromisso",
-    TIPO_EVENTO: row.tipo_evento || "EVENTO",
-    ID_CLIENTE: row.id_cliente || "",
-    ID_FUNCIONARIO: row.id_funcionario || "",
-    ID_SESSAO: row.id_sessao || "",
-    DATA: row.data || "",
-    HORA_INICIO: row.hora_inicio || "",
-    HORA_FIM: row.hora_fim || "",
-    LOCAL: row.local || "",
-    DESCRICAO: row.descricao || "",
-    CONVIDADOS: row.convidados || "",
-    STATUS: row.status || "AGENDADO",
-    DATA_CADASTRO: row.data_cadastro || "",
-    DATA_ATUALIZACAO: row.data_atualizacao || "",
-    USUARIO_CADASTRO: row.usuario_cadastro || ""
-  };
-}
-
-async function agendaBuscarPorIdWeb_(id) {
-  const r = await db.query(
-    `SELECT * FROM agenda
-     WHERE agenda_id=$1 OR id::text=$1
-     LIMIT 1`,
-    [String(id || "").trim()]
-  );
-  return r.rows[0] || null;
-}
-
-router.get("/crm-agenda/modulo", async (req,res) => {
-  try {
-    const periodoDias = Math.max(1,Math.min(365,Number(req.query.periodoDias || 30)));
-
-    const [agendaR,clientesR,funcionariosR] = await Promise.all([
-      db.query(
-        `SELECT * FROM agenda
-         WHERE UPPER(COALESCE(status,'AGENDADO')) <> 'CANCELADO'
-           AND (data IS NULL OR data >= CURRENT_DATE)
-           AND (data IS NULL OR data <= CURRENT_DATE + ($1::int * INTERVAL '1 day'))
-         ORDER BY data ASC NULLS LAST,hora_inicio ASC NULLS LAST,id ASC`,
-        [periodoDias]
-      ),
-      db.query(
-        `SELECT id_cliente,nome_completo,email
-         FROM clientes
-         WHERE COALESCE(ativo,TRUE)=TRUE
-           AND UPPER(COALESCE(status_cliente,'ATIVO')) <> 'INATIVO'
-         ORDER BY nome_completo ASC`
-      ),
-      db.query(
-        `SELECT funcionario_id,nome_completo,email
-         FROM funcionarios
-         WHERE UPPER(COALESCE(status,'ATIVO'))='ATIVO'
-         ORDER BY nome_completo ASC`
-      )
-    ]);
-
-    return res.json({
-      sucesso:true,
-      fonte:"API_POSTGRESQL",
-      agenda:{ eventos:agendaR.rows.map(agendaDtoWeb_), periodoDias },
-      clientes:clientesR.rows.map(x => ({
-        ID_CLIENTE:x.id_cliente || "",
-        NOME_COMPLETO:x.nome_completo || "",
-        EMAIL:x.email || ""
-      })),
-      funcionarios:funcionariosR.rows.map(x => ({
-        FUNCIONARIO_ID:x.funcionario_id || "",
-        NOME_COMPLETO:x.nome_completo || "",
-        EMAIL:x.email || ""
-      }))
-    });
-  } catch (erro) {
-    console.error("crm-agenda/modulo:",erro);
-    return res.status(500).json({ erro:"Erro ao carregar Agenda", detalhe:erro?.message || null });
-  }
-});
-
-router.post("/crm-agenda", async (req,res) => {
-  try {
-    const d = req.body || {};
-    const titulo = pegar(d,"TITULO");
-    const data = pegar(d,"DATA");
-
-    if (!titulo) return res.status(400).json({ erro:"O título do compromisso é obrigatório." });
-    if (!data) return res.status(400).json({ erro:"A data do compromisso é obrigatória." });
-
-    const seq = await db.query(
-      `SELECT nextval(pg_get_serial_sequence('agenda','id'))::bigint AS id`
-    );
-
-    const idNumerico = Number(seq.rows[0].id);
-    const agendaId = `AGE${String(idNumerico).padStart(6,"0")}`;
-
-    const r = await db.query(
-      `INSERT INTO agenda
-       (id,agenda_id,titulo,tipo_evento,id_cliente,id_funcionario,id_sessao,
-        data,hora_inicio,hora_fim,local,descricao,convidados,status,
-        data_cadastro,data_atualizacao,usuario_cadastro)
-       VALUES
-       ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,NOW(),NOW(),$15)
-       RETURNING *`,
-      [
-        idNumerico,agendaId,titulo,
-        pegar(d,"TIPO_EVENTO") || "REUNIAO",
-        pegar(d,"ID_CLIENTE"),
-        pegar(d,"ID_FUNCIONARIO"),
-        pegar(d,"ID_SESSAO"),
-        data,
-        pegar(d,"HORA_INICIO"),
-        pegar(d,"HORA_FIM"),
-        pegar(d,"LOCAL"),
-        pegar(d,"DESCRICAO"),
-        pegar(d,"CONVIDADOS"),
-        pegar(d,"STATUS") || "AGENDADO",
-        req.usuarioCrm?.email || req.usuarioCrm?.login || req.usuarioCrm?.id || "SISTEMA"
-      ]
-    );
-
-    return res.status(201).json({
-      sucesso:true,
-      mensagem:"Compromisso salvo no AVANTE CX.",
-      sincronizadoGoogle:false,
-      evento:agendaDtoWeb_(r.rows[0])
-    });
-  } catch (erro) {
-    console.error("crm-agenda POST:",erro);
-    return res.status(500).json({ erro:"Erro ao salvar compromisso: " + (erro?.message || "erro interno") });
-  }
-});
-
-router.put("/crm-agenda/:id", async (req,res) => {
-  try {
-    const atual = await agendaBuscarPorIdWeb_(req.params.id);
-    if (!atual) return res.status(404).json({ erro:"Compromisso não encontrado." });
-
-    const d = req.body || {};
-    const r = await db.query(
-      `UPDATE agenda SET
-         titulo=COALESCE($1,titulo),
-         tipo_evento=COALESCE($2,tipo_evento),
-         id_cliente=$3,
-         id_funcionario=$4,
-         id_sessao=COALESCE($5,id_sessao),
-         data=COALESCE($6,data),
-         hora_inicio=$7,
-         hora_fim=$8,
-         local=$9,
-         descricao=$10,
-         convidados=$11,
-         status=COALESCE($12,status),
-         data_atualizacao=NOW()
-       WHERE id=$13
-       RETURNING *`,
-      [
-        pegar(d,"TITULO"),
-        pegar(d,"TIPO_EVENTO"),
-        pegar(d,"ID_CLIENTE"),
-        pegar(d,"ID_FUNCIONARIO"),
-        pegar(d,"ID_SESSAO"),
-        pegar(d,"DATA"),
-        pegar(d,"HORA_INICIO"),
-        pegar(d,"HORA_FIM"),
-        pegar(d,"LOCAL"),
-        pegar(d,"DESCRICAO"),
-        pegar(d,"CONVIDADOS"),
-        pegar(d,"STATUS"),
-        atual.id
-      ]
-    );
-
-    return res.json({
-      sucesso:true,
-      mensagem:"Compromisso atualizado no AVANTE CX.",
-      sincronizadoGoogle:false,
-      evento:agendaDtoWeb_(r.rows[0])
-    });
-  } catch (erro) {
-    console.error("crm-agenda PUT:",erro);
-    return res.status(500).json({ erro:"Erro ao atualizar compromisso: " + (erro?.message || "erro interno") });
-  }
-});
-
-router.patch("/crm-agenda/:id/cancelar", async (req,res) => {
-  try {
-    const atual = await agendaBuscarPorIdWeb_(req.params.id);
-    if (!atual) return res.status(404).json({ erro:"Compromisso não encontrado." });
-
-    const r = await db.query(
-      `UPDATE agenda
-       SET status='CANCELADO',data_atualizacao=NOW()
-       WHERE id=$1
-       RETURNING *`,
-      [atual.id]
-    );
-
-    return res.json({
-      sucesso:true,
-      mensagem:"Compromisso cancelado no AVANTE CX.",
-      removidoGoogle:false,
-      evento:agendaDtoWeb_(r.rows[0])
-    });
-  } catch (erro) {
-    console.error("crm-agenda cancelar:",erro);
-    return res.status(500).json({ erro:"Erro ao cancelar compromisso: " + (erro?.message || "erro interno") });
-  }
-});
-
-// ======================================================
-// IMPORTAR FUNCIONÁRIOS
+// IMPORTAR FUNCION?RIOS
 // ======================================================
 
 router.post("/funcionarios/importar", async (req, res) => {
@@ -669,7 +492,7 @@ router.post("/config-sistema/importar", async (req, res) => {
 
 
 // ======================================================
-// IMPORTAR HISTÓRICO
+// IMPORTAR HIST?RICO
 // ======================================================
 
 router.post("/clientes-historico/importar", async (req, res) => {
@@ -745,7 +568,7 @@ router.post("/clientes-documentos/importar", async (req, res) => {
 
 
 // ======================================================
-// IMPORTAR USUÁRIOS LEGADOS
+// IMPORTAR USU?RIOS LEGADOS
 // ======================================================
 
 router.post("/usuarios-legado/importar", async (req, res) => {
@@ -806,300 +629,6 @@ router.post("/usuarios-legado/importar", async (req, res) => {
 
 
 // ======================================================
-// USUÁRIOS LEGADO - RUNTIME API / POSTGRESQL
-// ======================================================
-
-const CAMPOS_USUARIO_LEGADO_RUNTIME = [
-  "nome","email","login","senha_hash","senha_salt",
-  "perfil","status","id_funcionario","pode_dashboard","pode_clientes",
-  "pode_jornada","pode_financeiro","pode_produtos","pode_agenda",
-  "pode_funcionarios","pode_relatorios","pode_configuracoes",
-  "pode_usuarios","primeiro_acesso","codigo_recuperacao_hash",
-  "recuperacao_expira_em","ultima_troca_senha","data_cadastro",
-  "data_atualizacao","ultimo_acesso","usuario_cadastro","foto_id","foto_url"
-];
-
-function mapearUsuarioLegadoRuntime(x = {}) {
-  return {
-    nome: pegar(x,"NOME"),
-    email: pegar(x,"EMAIL"),
-    login: pegar(x,"LOGIN"),
-    senha_hash: pegar(x,"SENHA_HASH"),
-    senha_salt: pegar(x,"SENHA_SALT"),
-    perfil: pegar(x,"PERFIL"),
-    status: pegar(x,"STATUS"),
-    id_funcionario: pegar(x,"ID_FUNCIONARIO"),
-    pode_dashboard: bool(x,"PODE_DASHBOARD"),
-    pode_clientes: bool(x,"PODE_CLIENTES"),
-    pode_jornada: bool(x,"PODE_JORNADA"),
-    pode_financeiro: bool(x,"PODE_FINANCEIRO"),
-    pode_produtos: bool(x,"PODE_PRODUTOS"),
-    pode_agenda: bool(x,"PODE_AGENDA"),
-    pode_funcionarios: bool(x,"PODE_FUNCIONARIOS"),
-    pode_relatorios: bool(x,"PODE_RELATORIOS"),
-    pode_configuracoes: bool(x,"PODE_CONFIGURACOES"),
-    pode_usuarios: bool(x,"PODE_USUARIOS"),
-    primeiro_acesso: bool(x,"PRIMEIRO_ACESSO"),
-    codigo_recuperacao_hash: pegar(x,"CODIGO_RECUPERACAO_HASH"),
-    recuperacao_expira_em: pegar(x,"RECUPERACAO_EXPIRA_EM"),
-    ultima_troca_senha: pegar(x,"ULTIMA_TROCA_SENHA"),
-    data_cadastro: pegar(x,"DATA_CADASTRO"),
-    data_atualizacao: pegar(x,"DATA_ATUALIZACAO"),
-    ultimo_acesso: pegar(x,"ULTIMO_ACESSO"),
-    usuario_cadastro: pegar(x,"USUARIO_CADASTRO"),
-    foto_id: pegar(x,"FOTO_ID"),
-    foto_url: pegar(x,"FOTO_URL")
-  };
-}
-
-function normalizarUsuarioRuntime(row) {
-  return row || null;
-}
-
-router.get("/usuarios-legado/auth/buscar", async (req, res) => {
-  try {
-    const identificador = String(req.query.identificador || "").trim().toLowerCase();
-
-    if (!identificador) {
-      return res.status(400).json({ erro: "identificador é obrigatório" });
-    }
-
-    const r = await db.query(
-      `SELECT *
-       FROM usuarios_legado
-       WHERE LOWER(COALESCE(email,''))=$1
-          OR LOWER(COALESCE(login,''))=$1
-       LIMIT 1`,
-      [identificador]
-    );
-
-    if (!r.rows.length) {
-      return res.status(404).json({ erro: "Usuário não encontrado" });
-    }
-
-    res.json({ usuario: normalizarUsuarioRuntime(r.rows[0]) });
-
-  } catch (e) {
-    console.error(e);
-    res.status(500).json({ erro: "Erro ao buscar usuário para autenticação" });
-  }
-});
-
-router.get("/usuarios-legado/:usuarioId", async (req, res) => {
-  try {
-    const usuarioId = String(req.params.usuarioId || "").trim();
-
-    const r = await db.query(
-      `SELECT *
-       FROM usuarios_legado
-       WHERE usuario_id=$1
-       LIMIT 1`,
-      [usuarioId]
-    );
-
-    if (!r.rows.length) {
-      return res.status(404).json({ erro: "Usuário não encontrado" });
-    }
-
-    res.json({ usuario: normalizarUsuarioRuntime(r.rows[0]) });
-
-  } catch (e) {
-    console.error(e);
-    res.status(500).json({ erro: "Erro ao buscar usuário" });
-  }
-});
-
-router.post("/usuarios-legado", async (req, res) => {
-  try {
-    const dados = mapearUsuarioLegadoRuntime(req.body || {});
-
-    if (!dados.nome || !dados.email || !dados.login) {
-      return res.status(400).json({
-        erro: "NOME, EMAIL e LOGIN são obrigatórios"
-      });
-    }
-
-    const duplicado = await db.query(
-      `SELECT usuario_id
-       FROM usuarios_legado
-       WHERE LOWER(COALESCE(email,''))=LOWER($1)
-          OR LOWER(COALESCE(login,''))=LOWER($2)
-       LIMIT 1`,
-      [dados.email, dados.login]
-    );
-
-    if (duplicado.rows.length) {
-      return res.status(409).json({
-        erro: "Já existe usuário com este e-mail ou login"
-      });
-    }
-
-    const colunas = CAMPOS_USUARIO_LEGADO_RUNTIME;
-    const valores = colunas.map(c => dados[c]);
-    const placeholders = valores.map((_, i) => `$${i + 1}`);
-
-    const sql = `
-      WITH trava AS (
-        SELECT pg_advisory_xact_lock(hashtext('avante_usuarios_legado_id'))
-      ),
-      proximo AS (
-        SELECT
-          'USR' ||
-          LPAD(
-            (
-              COALESCE(
-                MAX(
-                  CASE
-                    WHEN usuario_id ~ '^USR[0-9]+$'
-                    THEN SUBSTRING(usuario_id FROM 4)::int
-                    ELSE NULL
-                  END
-                ),
-                0
-              ) + 1
-            )::text,
-            6,
-            '0'
-          ) AS usuario_id
-        FROM usuarios_legado, trava
-      )
-      INSERT INTO usuarios_legado
-      (usuario_id, ${colunas.join(",")})
-      SELECT proximo.usuario_id, ${placeholders.join(",")}
-      FROM proximo
-      RETURNING *
-    `;
-
-    const r = await db.query(sql, valores);
-
-    res.status(201).json({
-      sucesso: true,
-      usuario: normalizarUsuarioRuntime(r.rows[0])
-    });
-
-  } catch (e) {
-    console.error(e);
-
-    if (e && e.code === "23505") {
-      return res.status(409).json({
-        erro: "Já existe usuário com este e-mail ou login"
-      });
-    }
-
-    res.status(500).json({ erro: "Erro ao criar usuário" });
-  }
-});
-
-async function atualizarUsuarioLegadoRuntime(req, res) {
-  try {
-    const usuarioId = String(req.params.usuarioId || "").trim();
-
-    if (!usuarioId) {
-      return res.status(400).json({ erro: "usuarioId é obrigatório" });
-    }
-
-    const atual = await db.query(
-      `SELECT *
-       FROM usuarios_legado
-       WHERE usuario_id=$1
-       LIMIT 1`,
-      [usuarioId]
-    );
-
-    if (!atual.rows.length) {
-      return res.status(404).json({ erro: "Usuário não encontrado" });
-    }
-
-    const dados = mapearUsuarioLegadoRuntime(req.body || {});
-    const sets = [];
-    const valores = [];
-
-    CAMPOS_USUARIO_LEGADO_RUNTIME.forEach(campo => {
-      const entradaDireta =
-        Object.prototype.hasOwnProperty.call(req.body || {}, campo) ||
-        Object.prototype.hasOwnProperty.call(req.body || {}, campo.toUpperCase());
-
-      if (!entradaDireta) return;
-
-      valores.push(dados[campo]);
-      sets.push(`${campo}=$${valores.length}`);
-    });
-
-    if (!sets.length) {
-      return res.json({
-        sucesso: true,
-        usuario: normalizarUsuarioRuntime(atual.rows[0]),
-        alterado: false
-      });
-    }
-
-    sets.push("data_atualizacao=NOW()");
-    valores.push(usuarioId);
-
-    const r = await db.query(
-      `UPDATE usuarios_legado
-       SET ${sets.join(", ")}
-       WHERE usuario_id=$${valores.length}
-       RETURNING *`,
-      valores
-    );
-
-    res.json({
-      sucesso: true,
-      usuario: normalizarUsuarioRuntime(r.rows[0]),
-      alterado: true
-    });
-
-  } catch (e) {
-    console.error(e);
-
-    if (e && e.code === "23505") {
-      return res.status(409).json({
-        erro: "E-mail ou login já utilizado por outro usuário"
-      });
-    }
-
-    res.status(500).json({ erro: "Erro ao atualizar usuário" });
-  }
-}
-
-router.put("/usuarios-legado/:usuarioId", atualizarUsuarioLegadoRuntime);
-router.patch("/usuarios-legado/:usuarioId", atualizarUsuarioLegadoRuntime);
-
-
-router.delete("/usuarios-legado/:usuarioId", async (req, res) => {
-  try {
-    const usuarioId = String(req.params.usuarioId || "").trim();
-
-    if (!usuarioId) {
-      return res.status(400).json({ erro: "usuarioId é obrigatório" });
-    }
-
-    const r = await db.query(
-      `DELETE FROM usuarios_legado
-       WHERE usuario_id=$1
-       RETURNING usuario_id`,
-      [usuarioId]
-    );
-
-    if (!r.rows.length) {
-      return res.status(404).json({ erro: "Usuário não encontrado" });
-    }
-
-    res.json({
-      sucesso: true,
-      excluido: true,
-      usuario_id: r.rows[0].usuario_id
-    });
-
-  } catch (e) {
-    console.error(e);
-    res.status(500).json({ erro: "Erro ao excluir usuário" });
-  }
-});
-
-
-// ======================================================
 // IMPORTAR LOGS
 // ======================================================
 
@@ -1137,7 +666,7 @@ router.post("/logs-sistema/importar", async (req, res) => {
 
 // ======================================================
 // IMPORTAR LISTAS
-// LISTAS não possui ID próprio: substitui o conteúdo em cada importação.
+// LISTAS n?o possui ID pr?prio: substitui o conte?do em cada importa??o.
 // ======================================================
 
 router.post("/listas-sistema/importar", async (req, res) => {
@@ -1241,3 +770,253 @@ router.get("/administrativo/resumo-migracao", async (req, res) => {
 });
 
 module.exports = router;
+// ======================================================
+// FUNCIONÁRIOS - CRUD AVANTE CX 2.0
+// ======================================================
+
+function valorFuncionario_(body,chave,atual) {
+  const minuscula = chave.toLowerCase();
+
+  if (Object.prototype.hasOwnProperty.call(body || {}, chave)) {
+    return vazioNull(body[chave]);
+  }
+
+  if (Object.prototype.hasOwnProperty.call(body || {}, minuscula)) {
+    return vazioNull(body[minuscula]);
+  }
+
+  return atual;
+}
+
+function montarFuncionarioCrud_(body,atual) {
+  atual = atual || {};
+
+  return {
+    nome_completo: valorFuncionario_(body,"NOME_COMPLETO",atual.nome_completo),
+    cpf: valorFuncionario_(body,"CPF",atual.cpf),
+    data_nascimento: valorFuncionario_(body,"DATA_NASCIMENTO",atual.data_nascimento),
+    telefone: valorFuncionario_(body,"TELEFONE",atual.telefone),
+    whatsapp: valorFuncionario_(body,"WHATSAPP",atual.whatsapp),
+    email: valorFuncionario_(body,"EMAIL",atual.email),
+    cargo: valorFuncionario_(body,"CARGO",atual.cargo),
+    setor: valorFuncionario_(body,"SETOR",atual.setor),
+    data_admissao: valorFuncionario_(body,"DATA_ADMISSAO",atual.data_admissao),
+    tipo_contrato: valorFuncionario_(body,"TIPO_CONTRATO",atual.tipo_contrato),
+    salario: numeroNull(body?.SALARIO ?? body?.salario ?? atual.salario),
+    gestor: valorFuncionario_(body,"GESTOR",atual.gestor),
+    status: String(
+      valorFuncionario_(body,"STATUS",atual.status || "ATIVO") || "ATIVO"
+    ).toUpperCase(),
+    observacoes: valorFuncionario_(body,"OBSERVACOES",atual.observacoes),
+    foto_data_url:
+      Object.prototype.hasOwnProperty.call(body || {}, "FOTO_DATA_URL")
+        ? String(body.FOTO_DATA_URL || "")
+        : atual.foto_data_url
+  };
+}
+
+async function buscarFuncionarioCrud_(id) {
+  const r =
+    await db.query(
+      `SELECT *
+       FROM funcionarios
+       WHERE id::text=$1 OR funcionario_id=$1
+       LIMIT 1`,
+      [id]
+    );
+
+  return r.rows[0] || null;
+}
+
+router.post("/funcionarios", async (req,res) => {
+  const client = await db.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const d = montarFuncionarioCrud_(req.body,{});
+
+    if (!d.nome_completo) {
+      throw new Error("Nome do funcionário é obrigatório.");
+    }
+
+    await client.query(
+      `SELECT pg_advisory_xact_lock(
+         hashtext('funcionarios_funcionario_id')
+       )`
+    );
+
+    const seqR =
+      await client.query(
+        `SELECT
+           COALESCE(
+             MAX(
+               NULLIF(
+                 regexp_replace(funcionario_id,'\\D','','g'),
+                 ''
+               )::int
+             ),
+             0
+           ) + 1 AS proximo
+         FROM funcionarios`
+      );
+
+    const n = Number(seqR.rows[0].proximo || 1);
+    const funcionarioId = "FUN" + String(n).padStart(6,"0");
+
+    const r =
+      await client.query(
+        `INSERT INTO funcionarios (
+           funcionario_id,nome_completo,cpf,data_nascimento,telefone,
+           whatsapp,email,cargo,setor,data_admissao,tipo_contrato,
+           salario,gestor,status,observacoes,foto_data_url,
+           data_cadastro,data_atualizacao
+         ) VALUES (
+           $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,
+           NOW(),NOW()
+         )
+         RETURNING *`,
+        [
+          funcionarioId,d.nome_completo,d.cpf,d.data_nascimento,d.telefone,
+          d.whatsapp,d.email,d.cargo,d.setor,d.data_admissao,d.tipo_contrato,
+          d.salario,d.gestor,d.status,d.observacoes,d.foto_data_url
+        ]
+      );
+
+    await client.query("COMMIT");
+
+    res.status(201).json({
+      sucesso:true,
+      mensagem:"Funcionário criado com sucesso.",
+      funcionario:r.rows[0]
+    });
+
+  } catch (e) {
+    await client.query("ROLLBACK").catch(() => {});
+    console.error(e);
+
+    res.status(400).json({
+      erro:e.message || "Erro ao criar funcionário."
+    });
+
+  } finally {
+    client.release();
+  }
+});
+
+router.put("/funcionarios/:id", async (req,res) => {
+  try {
+    const atual = await buscarFuncionarioCrud_(req.params.id);
+
+    if (!atual) {
+      return res.status(404).json({
+        erro:"Funcionário não encontrado."
+      });
+    }
+
+    const d = montarFuncionarioCrud_(req.body,atual);
+
+    if (!d.nome_completo) {
+      return res.status(400).json({
+        erro:"Nome do funcionário é obrigatório."
+      });
+    }
+
+    const r =
+      await db.query(
+        `UPDATE funcionarios SET
+           nome_completo=$1,cpf=$2,data_nascimento=$3,telefone=$4,
+           whatsapp=$5,email=$6,cargo=$7,setor=$8,data_admissao=$9,
+           tipo_contrato=$10,salario=$11,gestor=$12,status=$13,
+           observacoes=$14,foto_data_url=$15,data_atualizacao=NOW()
+         WHERE id=$16
+         RETURNING *`,
+        [
+          d.nome_completo,d.cpf,d.data_nascimento,d.telefone,
+          d.whatsapp,d.email,d.cargo,d.setor,d.data_admissao,
+          d.tipo_contrato,d.salario,d.gestor,d.status,
+          d.observacoes,d.foto_data_url,atual.id
+        ]
+      );
+
+    res.json({
+      sucesso:true,
+      mensagem:"Funcionário atualizado com sucesso.",
+      funcionario:r.rows[0]
+    });
+
+  } catch (e) {
+    console.error(e);
+
+    res.status(500).json({
+      erro:e.message || "Erro ao atualizar funcionário."
+    });
+  }
+});
+
+router.patch("/funcionarios/:id/inativar", async (req,res) => {
+  try {
+    const r =
+      await db.query(
+        `UPDATE funcionarios
+         SET status='INATIVO',data_atualizacao=NOW()
+         WHERE id::text=$1 OR funcionario_id=$1
+         RETURNING *`,
+        [req.params.id]
+      );
+
+    if (!r.rows.length) {
+      return res.status(404).json({
+        erro:"Funcionário não encontrado."
+      });
+    }
+
+    res.json({
+      sucesso:true,
+      mensagem:"Funcionário inativado.",
+      funcionario:r.rows[0]
+    });
+
+  } catch (e) {
+    console.error(e);
+
+    res.status(500).json({
+      erro:e.message || "Erro ao inativar funcionário."
+    });
+  }
+});
+
+router.patch("/funcionarios/:id/reativar", async (req,res) => {
+  try {
+    const r =
+      await db.query(
+        `UPDATE funcionarios
+         SET status='ATIVO',data_atualizacao=NOW()
+         WHERE id::text=$1 OR funcionario_id=$1
+         RETURNING *`,
+        [req.params.id]
+      );
+
+    if (!r.rows.length) {
+      return res.status(404).json({
+        erro:"Funcionário não encontrado."
+      });
+    }
+
+    res.json({
+      sucesso:true,
+      mensagem:"Funcionário reativado.",
+      funcionario:r.rows[0]
+    });
+
+  } catch (e) {
+    console.error(e);
+
+    res.status(500).json({
+      erro:e.message || "Erro ao reativar funcionário."
+    });
+  }
+});
+
+
+
