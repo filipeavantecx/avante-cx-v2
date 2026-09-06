@@ -3,7 +3,26 @@ const db = require("../database/db");
 const verificarToken = require("../middleware/auth");
 
 const router = express.Router();
-router.use(verificarToken);
+
+router.use(function relacionamentoAuthEscopo_(req,res,next) {
+  /*
+   * AVANTE CX 2.0:
+   * /funcionarios pertence ao administrativo.js e usa JWT CRM próprio.
+   * Não deixar o middleware técnico deste router interceptar a rota.
+   */
+  if (
+    String(req.path || "")
+      .startsWith("/funcionarios")
+  ) {
+    return next();
+  }
+
+  return verificarToken(
+    req,
+    res,
+    next
+  );
+});
 
 const vazioNull = v =>
   v === undefined || v === null || v === "" ? null : v;
@@ -57,7 +76,7 @@ async function importarModulo({
         ignorados++;
         erros.push({
           id: null,
-          erro: `${idCampo.toUpperCase()} não informado`
+          erro: `${idCampo.toUpperCase()} n?o informado`
         });
         continue;
       }
@@ -140,7 +159,7 @@ router.get("/satisfacao", async (req, res) => {
     res.json({ total: r.rows.length, satisfacao: r.rows });
   } catch (e) {
     console.error(e);
-    res.status(500).json({ erro: "Erro ao listar satisfação" });
+    res.status(500).json({ erro: "Erro ao listar satisfa??o" });
   }
 });
 
@@ -152,7 +171,7 @@ router.get("/renovacoes", async (req, res) => {
     res.json({ total: r.rows.length, renovacoes: r.rows });
   } catch (e) {
     console.error(e);
-    res.status(500).json({ erro: "Erro ao listar renovações" });
+    res.status(500).json({ erro: "Erro ao listar renova??es" });
   }
 });
 
@@ -206,7 +225,7 @@ router.get("/clientes-tags", async (req, res) => {
 
 
 // ======================================================
-// IMPORTAÇÕES
+// IMPORTA??ES
 // ======================================================
 
 router.post("/satisfacao/importar", async (req, res) => {
