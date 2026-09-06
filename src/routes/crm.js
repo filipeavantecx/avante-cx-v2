@@ -144,7 +144,8 @@ router.use((req, res, next) => {
     req.path.startsWith("/fluxo-caixa") ||
     req.path.startsWith("/bancos-financeiro") ||
     req.path.startsWith("/comissoes") ||
-    req.path.startsWith("/financeiro")
+    req.path.startsWith("/financeiro") ||
+    req.path.startsWith("/funcionarios")
   ) {
     return next();
   }
