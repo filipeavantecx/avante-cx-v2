@@ -777,8 +777,8 @@ router.get("/crm-dashboard", verificarTokenCrm, async (req, res) => {
         `SELECT COUNT(*)::int AS total
          FROM clientes
          WHERE
-           COALESCE(ativo, FALSE) = TRUE
-           OR UPPER(COALESCE(status_cliente, status, '')) = 'ATIVO'`
+           COALESCE(ativo, TRUE) <> FALSE
+           AND UPPER(COALESCE(status_cliente, status, '')) = 'ATIVO'`
       ),
 
       numeroSeguro(`SELECT COUNT(*)::int AS total FROM leads`),
@@ -1901,6 +1901,7 @@ router.get(
         const [
           clientes,
           clientesAtivos,
+          clientesInativos,
           leadsPeriodo,
           abertas,
           ganhas,
@@ -1914,8 +1915,16 @@ router.get(
             `SELECT COUNT(*)::int AS total
              FROM clientes
              WHERE
-               COALESCE(ativo,FALSE)=TRUE
-               OR UPPER(COALESCE(status_cliente,status,''))='ATIVO'`
+               COALESCE(ativo,TRUE) <> FALSE
+               AND UPPER(COALESCE(status_cliente,status,''))='ATIVO'`
+          ),
+
+          numeroSeguro(
+            `SELECT COUNT(*)::int AS total
+             FROM clientes
+             WHERE
+               COALESCE(ativo,FALSE)=FALSE
+               OR UPPER(COALESCE(status_cliente,status,''))='INATIVO'`
           ),
 
           numeroSeguro(
@@ -1985,6 +1994,7 @@ router.get(
         comercial = {
           clientes,
           clientesAtivos,
+          clientesInativos,
           leads:leadsPeriodo,
           oportunidadesAbertas:abertas,
           oportunidadesGanhas:ganhas,
