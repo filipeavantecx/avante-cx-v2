@@ -14,12 +14,29 @@ const administrativoRoutes =
   require("./src/routes/administrativo");
 const agendaWebRoutes = require("./src/routes/agendaWeb");
 
-const db = require("./src/database/db");
-
 const app = express();
 
+app.disable("x-powered-by");
+
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader(
+    "Permissions-Policy",
+    "camera=(), microphone=(), geolocation=()"
+  );
+  next();
+});
+
+// Mantido permissivo nesta versão porque o frontend ainda roda no Apps Script.
+// As rotas de negócio continuam protegidas por JWT/permissões.
+// Na versão 2.0, restringir para o domínio próprio do frontend.
 app.use(cors());
-app.use(express.json());
+
+app.use(express.json({
+  limit: "1mb"
+}));
 
 app.get("/", (req, res) => {
   res.json({
@@ -38,25 +55,6 @@ app.get("/health", (req, res) => {
 
 const PORT = process.env.PORT || 3000;
 
-app.get("/db-test", async (req, res) => {
-  try {
-    const resultado = await db.query("SELECT NOW() AS agora");
-
-    res.json({
-      banco: "conectado",
-      servidor: "PostgreSQL",
-      agora: resultado.rows[0].agora
-    });
-
-  } catch (erro) {
-    console.error(erro);
-
-    res.status(500).json({
-      banco: "erro",
-      mensagem: erro.message
-    });
-  }
-});
 
 // AUTH PRIMEIRO
 app.use("/auth", authRoutes);
