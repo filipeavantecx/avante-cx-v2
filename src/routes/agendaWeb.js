@@ -414,6 +414,72 @@ async function removerEventoGoogleNode_(eventId) {
   );
 }
 
+
+function googleEventoParaDto_(evento = {}) {
+  const inicio = evento.start?.dateTime || evento.start?.date || "";
+  const fim = evento.end?.dateTime || evento.end?.date || "";
+
+  const extrairData = valor => {
+    const m = String(valor || "").match(/^(\d{4}-\d{2}-\d{2})/);
+    return m ? m[1] : "";
+  };
+
+  const extrairHora = valor => {
+    const m = String(valor || "").match(/T(\d{2}:\d{2})/);
+    return m ? m[1] : "";
+  };
+
+  return {
+    AGENDA_ID: evento.id ? "GOOGLE_" + evento.id : "",
+    GOOGLE_EVENT_ID: evento.id || "",
+    CALENDAR_ID: googleCalendarConfig_().calendarId,
+    TITULO: evento.summary || "Compromisso",
+    TIPO_EVENTO: "EVENTO",
+    ID_CLIENTE: "",
+    ID_FUNCIONARIO: "",
+    ID_SESSAO: "",
+    DATA: extrairData(inicio),
+    HORA_INICIO: extrairHora(inicio),
+    HORA_FIM: extrairHora(fim),
+    LOCAL: evento.location || "",
+    DESCRICAO: evento.description || "",
+    CONVIDADOS: Array.isArray(evento.attendees)
+      ? evento.attendees.map(x => x.email).filter(Boolean).join(", ")
+      : "",
+    STATUS: String(evento.status || "").toUpperCase() === "CANCELLED"
+      ? "CANCELADO"
+      : "AGENDADO",
+    DATA_CADASTRO: evento.created || "",
+    DATA_ATUALIZACAO: evento.updated || "",
+    USUARIO_CADASTRO: "GOOGLE_CALENDAR",
+    FONTE: "GOOGLE"
+  };
+}
+
+async function googleListarProximosEventosNode_(periodoDias = 30) {
+  const dias = Math.max(1, Math.min(365, Number(periodoDias || 30)));
+
+  const agora = new Date();
+  const fim = new Date(agora.getTime() + dias * 24 * 60 * 60 * 1000);
+
+  const caminho =
+    "/events" +
+    "?singleEvents=true" +
+    "&orderBy=startTime" +
+    "&showDeleted=false" +
+    "&maxResults=100" +
+    "&timeMin=" + encodeURIComponent(agora.toISOString()) +
+    "&timeMax=" + encodeURIComponent(fim.toISOString());
+
+  const dados = await googleCalendarRequest_("GET", caminho);
+
+  return (Array.isArray(dados?.items) ? dados.items : [])
+    .filter(x => String(x.status || "").toLowerCase() !== "cancelled")
+    .map(googleEventoParaDto_)
+    .filter(x => x.DATA);
+}
+
+
 router.get("/google-status", async (req, res) => {
   try {
     const cfg = googleCalendarConfig_();
@@ -500,43 +566,83 @@ router.get("/modulo", async (req, res) => {
       )
     );
 
-    const [agendaR, clientesR, funcionariosR] = await Promise.all([
-      db.query(
-        `SELECT *
-         FROM agenda
-         WHERE
-           UPPER(COALESCE(status,'AGENDADO')) <> 'CANCELADO'
-           AND (data IS NULL OR data >= CURRENT_DATE)
-           AND (
-             data IS NULL
-             OR data <= CURRENT_DATE + ($1::int * INTERVAL '1 day')
-           )
-         ORDER BY data ASC NULLS LAST, hora_inicio ASC NULLS LAST, id ASC`,
-        [periodoDias]
-      ),
+    const [agendaR, clientesR, funcionariosR, eventosGoogle] =
+      await Promise.all([
+        db.query(
+          `SELECT *
+           FROM agenda
+           WHERE
+             UPPER(COALESCE(status,'AGENDADO')) <> 'CANCELADO'
+             AND (data IS NULL OR data >= CURRENT_DATE)
+             AND (
+               data IS NULL
+               OR data <= CURRENT_DATE + ($1::int * INTERVAL '1 day')
+             )
+           ORDER BY data ASC NULLS LAST, hora_inicio ASC NULLS LAST, id ASC`,
+          [periodoDias]
+        ),
 
-      db.query(
-        `SELECT id_cliente,nome_completo,email
-         FROM clientes
-         WHERE
-           COALESCE(ativo,TRUE)=TRUE
-           AND UPPER(COALESCE(status_cliente,'ATIVO')) <> 'INATIVO'
-         ORDER BY nome_completo ASC`
-      ),
+        db.query(
+          `SELECT id_cliente,nome_completo,email
+           FROM clientes
+           WHERE
+             COALESCE(ativo,TRUE)=TRUE
+             AND UPPER(COALESCE(status_cliente,'ATIVO')) <> 'INATIVO'
+           ORDER BY nome_completo ASC`
+        ),
 
-      db.query(
-        `SELECT funcionario_id,nome_completo,email
-         FROM funcionarios
-         WHERE UPPER(COALESCE(status,'ATIVO'))='ATIVO'
-         ORDER BY nome_completo ASC`
-      )
-    ]);
+        db.query(
+          `SELECT funcionario_id,nome_completo,email
+           FROM funcionarios
+           WHERE UPPER(COALESCE(status,'ATIVO'))='ATIVO'
+           ORDER BY nome_completo ASC`
+        ),
+
+        googleListarProximosEventosNode_(periodoDias)
+          .catch((erro) => {
+            console.warn(
+              "Agenda: leitura de eventos Google falhou:",
+              erro?.message || erro
+            );
+            return [];
+          })
+      ]);
+
+    const locais =
+      agendaR.rows.map(x => ({
+        ...agendaDtoWeb_(x),
+        FONTE:"POSTGRESQL"
+      }));
+
+    const idsGoogleLocais =
+      new Set(
+        locais
+          .map(x => String(x.GOOGLE_EVENT_ID || "").trim())
+          .filter(Boolean)
+      );
+
+    const googleSemDuplicar =
+      eventosGoogle.filter(
+        x => !idsGoogleLocais.has(
+          String(x.GOOGLE_EVENT_ID || "").trim()
+        )
+      );
+
+    const eventos =
+      locais
+        .concat(googleSemDuplicar)
+        .filter(x => String(x.STATUS || "").toUpperCase() !== "CANCELADO")
+        .sort((a,b) => {
+          const ka = String(a.DATA || "9999-12-31") + " " + String(a.HORA_INICIO || "23:59");
+          const kb = String(b.DATA || "9999-12-31") + " " + String(b.HORA_INICIO || "23:59");
+          return ka.localeCompare(kb);
+        });
 
     return res.json({
       sucesso: true,
-      fonte: "API_POSTGRESQL",
+      fonte: "API_POSTGRESQL_GOOGLE",
       agenda: {
-        eventos: agendaR.rows.map(agendaDtoWeb_),
+        eventos,
         periodoDias
       },
       clientes: clientesR.rows.map(x => ({
@@ -552,11 +658,12 @@ router.get("/modulo", async (req, res) => {
     });
 
   } catch (erro) {
-    console.error("agendaWeb/modulo:", erro);
+    console.error("agendaWeb modulo:", erro);
 
     return res.status(500).json({
-      erro: "Erro ao carregar Agenda",
-      detalhe: erro?.message || null
+      erro:
+        "Erro ao carregar Agenda: " +
+        (erro?.message || "erro interno")
     });
   }
 });

@@ -2138,4 +2138,152 @@ router.get(
   }
 );
 
+// ======================================================
+// CRM FINANCEIRO - LEITURA DIRETA NODE / POSTGRESQL
+// ======================================================
+
+router.get("/crm-financeiro", verificarTokenCrm, async (req, res) => {
+  try {
+    const usuarioR = await db.query(
+      `SELECT usuario_id,perfil,status,pode_financeiro
+       FROM usuarios_legado
+       WHERE usuario_id=$1
+       LIMIT 1`,
+      [req.usuarioCrm.id]
+    );
+
+    if (!usuarioR.rows.length) {
+      return res.status(401).json({
+        autenticado:false,
+        erro:"Usurio no encontrado."
+      });
+    }
+
+    const usuario = usuarioR.rows[0];
+    const perfil = String(usuario.perfil || "").trim().toUpperCase();
+    const permitido =
+      boolSistema(usuario.pode_financeiro) ||
+      ["ADMINISTRADOR","GESTOR"].includes(perfil);
+
+    if (!permitido) {
+      return res.status(403).json({
+        erro:"Voc no possui permisso para acessar o Financeiro."
+      });
+    }
+
+    const [receberR,pagarR,fluxoR,bancosR,clientesR] = await Promise.all([
+      db.query(
+        `SELECT *
+         FROM contas_receber
+         ORDER BY data_vencimento ASC NULLS LAST, id DESC`
+      ),
+      db.query(
+        `SELECT *
+         FROM contas_pagar
+         ORDER BY data_vencimento ASC NULLS LAST, id DESC`
+      ),
+      db.query(
+        `SELECT *
+         FROM fluxo_caixa
+         ORDER BY data DESC NULLS LAST, id DESC`
+      ),
+      db.query(
+        `SELECT *
+         FROM bancos_financeiro
+         ORDER BY nome ASC NULLS LAST, id ASC`
+      ),
+      db.query(
+        `SELECT id_cliente,nome_completo,email,telefone,status_cliente,ativo
+         FROM clientes
+         WHERE COALESCE(ativo,TRUE)=TRUE
+         ORDER BY nome_completo ASC`
+      )
+    ]);
+
+    const num = v => Number(v || 0) || 0;
+    const statusAtivo = s =>
+      String(s || "").trim().toUpperCase() !== "CANCELADO";
+
+    const recebido = receberR.rows.reduce(
+      (s,x) => s + num(x.valor_pago),
+      0
+    );
+
+    const aReceber = receberR.rows
+      .filter(x => statusAtivo(x.status))
+      .reduce(
+        (s,x) => s + num(
+          x.saldo_aberto !== null && x.saldo_aberto !== undefined
+            ? x.saldo_aberto
+            : Math.max(0, num(x.valor_final || x.valor) - num(x.valor_pago))
+        ),
+        0
+      );
+
+    const pago = pagarR.rows.reduce(
+      (s,x) => s + num(x.valor_pago),
+      0
+    );
+
+    const aPagar = pagarR.rows
+      .filter(x => statusAtivo(x.status))
+      .reduce(
+        (s,x) => s + num(
+          x.saldo_aberto !== null && x.saldo_aberto !== undefined
+            ? x.saldo_aberto
+            : Math.max(0, num(x.valor_final || x.valor) - num(x.valor_pago))
+        ),
+        0
+      );
+
+    res.json({
+      sucesso:true,
+      financeiro:{
+        receber:receberR.rows,
+        pagar:pagarR.rows,
+        fluxo:fluxoR.rows,
+        bancos:bancosR.rows,
+        clientes:clientesR.rows,
+        resumo:{
+          recebido,
+          aReceber,
+          pago,
+          aPagar,
+          saldoRealizado:recebido - pago
+        },
+        relatorios:{
+          recebido,
+          aReceber,
+          pago,
+          aPagar,
+          saldoRealizado:recebido - pago
+        },
+        opcoes:{
+          tiposConta:[
+            "CONTA_CORRENTE","POUPANCA","CONTA_DIGITAL",
+            "CARTEIRA","CAIXA","INVESTIMENTO","OUTRO"
+          ],
+          formasPagamento:[
+            "PIX","DINHEIRO","CARTAO_CREDITO","CARTAO_DEBITO",
+            "BOLETO","TRANSFERENCIA","DEBITO_AUTOMATICO",
+            "CHEQUE","OUTRO"
+          ],
+          frequencias:[
+            "MENSAL","QUINZENAL","SEMANAL",
+            "TRIMESTRAL","SEMESTRAL","ANUAL"
+          ]
+        }
+      }
+    });
+
+  } catch (erro) {
+    console.error("GET /auth/crm-financeiro:", erro);
+    res.status(500).json({
+      erro:"Erro ao carregar Financeiro.",
+      detalhe:erro?.message || null
+    });
+  }
+});
+
+
 module.exports = router;
