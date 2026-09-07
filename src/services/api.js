@@ -1,0 +1,83 @@
+const API_BASE =
+  import.meta.env.VITE_AVANTE_API_BASE ||
+  'https://avante-cx-api-production.up.railway.app'
+
+export function getToken() {
+  return (
+    sessionStorage.getItem('avanteCxSession') ||
+    localStorage.getItem('avanteCxSession') ||
+    ''
+  )
+}
+
+export function saveToken(token, remember = false) {
+  sessionStorage.removeItem('avanteCxSession')
+  localStorage.removeItem('avanteCxSession')
+  localStorage.removeItem('avanteCxRemember')
+
+  if (remember) {
+    localStorage.setItem('avanteCxSession', token)
+    localStorage.setItem('avanteCxRemember', '1')
+  } else {
+    sessionStorage.setItem('avanteCxSession', token)
+  }
+}
+
+export function clearToken() {
+  sessionStorage.removeItem('avanteCxSession')
+  localStorage.removeItem('avanteCxSession')
+  localStorage.removeItem('avanteCxRemember')
+}
+
+export async function apiFetch(path, options = {}) {
+  const token = getToken()
+
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(options.headers || {})
+  }
+
+  if (token && !headers.Authorization) {
+    headers.Authorization = `Bearer ${token}`
+  }
+
+  const response = await fetch(API_BASE + path, {
+    ...options,
+    headers
+  })
+
+  let data = {}
+  try {
+    data = await response.json()
+  } catch {
+    data = {}
+  }
+
+  if (!response.ok) {
+    const error = new Error(
+      data.erro ||
+      data.mensagem ||
+      'Falha de comunicação com a API AVANTE CX.'
+    )
+    error.status = response.status
+    error.data = data
+    throw error
+  }
+
+  return data
+}
+
+export async function loginCrm(identificador, senha) {
+  return apiFetch('/auth/crm-login', {
+    method: 'POST',
+    body: JSON.stringify({ identificador, senha })
+  })
+}
+
+export async function meCrm() {
+  return apiFetch('/auth/crm-me')
+}
+
+export async function dashboardCrm() {
+  return apiFetch('/auth/crm-dashboard')
+}
