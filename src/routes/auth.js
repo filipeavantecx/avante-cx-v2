@@ -514,6 +514,762 @@ router.get("/crm-dashboard", verificarTokenCrm, async (req, res) => {
 });
 
 
+
+/* ============================================================
+   USUÁRIOS E ACESSOS CRM - Node/PostgreSQL
+   Frontend -> JWT CRM -> Railway -> PostgreSQL
+   ============================================================ */
+
+const CAMPOS_PERMISSAO_CRM = [
+  "PODE_DASHBOARD",
+  "PODE_CLIENTES",
+  "PODE_JORNADA",
+  "PODE_FINANCEIRO",
+  "PODE_PRODUTOS",
+  "PODE_AGENDA",
+  "PODE_FUNCIONARIOS",
+  "PODE_RELATORIOS",
+  "PODE_CONFIGURACOES",
+  "PODE_USUARIOS"
+];
+
+function normalizarLoginUsuarioCrm(valor) {
+  return String(valor || "").trim().toLowerCase();
+}
+
+function validarSenhaUsuarioCrm(senha) {
+  const valor = String(senha || "");
+
+  if (valor.length < 8) {
+    const erro = new Error("A senha deve possuir pelo menos 8 caracteres.");
+    erro.statusCode = 400;
+    throw erro;
+  }
+
+  if (!/[A-Za-z]/.test(valor) || !/\d/.test(valor)) {
+    const erro = new Error("A senha deve possuir letras e números.");
+    erro.statusCode = 400;
+    throw erro;
+  }
+}
+
+function gerarSaltUsuarioCrm() {
+  return (
+    crypto.randomUUID().replace(/-/g, "") +
+    crypto.randomUUID().replace(/-/g, "")
+  );
+}
+
+function gerarSenhaTemporariaCrm() {
+  return (
+    "Av" +
+    crypto.randomBytes(4).toString("hex") +
+    "9"
+  );
+}
+
+function usuarioAdminPublicoCrm(row) {
+  if (!row) return null;
+
+  const permissoes = resolverPermissoes(row);
+
+  const fotoUrl = resolverFotoUrl(row);
+
+  return {
+    USUARIO_ID: row.usuario_id || "",
+    NOME: row.nome || "",
+    EMAIL: row.email || "",
+    LOGIN: row.login || "",
+    PERFIL: perfilSeguro(row.perfil),
+    STATUS: String(row.status || "ATIVO").toUpperCase(),
+    ID_FUNCIONARIO: row.id_funcionario || "",
+    PRIMEIRO_ACESSO: boolSistema(row.primeiro_acesso),
+    TEM_SENHA: !!String(row.senha_hash || "").trim(),
+    ULTIMO_ACESSO: row.ultimo_acesso || "",
+    FOTO_ID: row.foto_id || "",
+    FOTO_URL: fotoUrl || "",
+    ...permissoes
+  };
+}
+
+async function exigirPermissaoUsuariosCrm(req) {
+  const r = await db.query(
+    `SELECT *
+     FROM usuarios_legado
+     WHERE usuario_id=$1
+     LIMIT 1`,
+    [req.usuarioCrm.id]
+  );
+
+  if (!r.rows.length) {
+    const erro = new Error("Usuário não encontrado.");
+    erro.statusCode = 401;
+    throw erro;
+  }
+
+  const usuario = r.rows[0];
+
+  if (
+    String(usuario.status || "")
+      .trim()
+      .toUpperCase() !== "ATIVO"
+  ) {
+    const erro = new Error("Usuário inativo.");
+    erro.statusCode = 403;
+    throw erro;
+  }
+
+  const permissoes = resolverPermissoes(usuario);
+
+  if (!permissoes.PODE_USUARIOS) {
+    const erro = new Error(
+      "Você não possui permissão para acessar Usuários e Acessos."
+    );
+    erro.statusCode = 403;
+    throw erro;
+  }
+
+  return usuario;
+}
+
+function payloadUsuarioCrm(body, existente = null) {
+  const dados = body && typeof body === "object" ? body : {};
+
+  const nome = String(
+    dados.NOME ?? dados.nome ?? existente?.nome ?? ""
+  ).trim();
+
+  const email = String(
+    dados.EMAIL ?? dados.email ?? existente?.email ?? ""
+  ).trim().toLowerCase();
+
+  const login = normalizarLoginUsuarioCrm(
+    dados.LOGIN ?? dados.login ?? existente?.login ?? ""
+  );
+
+  const perfil = perfilSeguro(
+    dados.PERFIL ?? dados.perfil ?? existente?.perfil ?? "VISUALIZADOR"
+  );
+
+  const status = String(
+    dados.STATUS ?? dados.status ?? existente?.status ?? "ATIVO"
+  )
+    .trim()
+    .toUpperCase();
+
+  const idFuncionario = String(
+    dados.ID_FUNCIONARIO ??
+    dados.idFuncionario ??
+    dados.funcionarioId ??
+    existente?.id_funcionario ??
+    ""
+  ).trim();
+
+  if (!nome) {
+    const erro = new Error("Informe o nome do usuário.");
+    erro.statusCode = 400;
+    throw erro;
+  }
+
+  if (!email || !email.includes("@")) {
+    const erro = new Error("Informe um e-mail válido.");
+    erro.statusCode = 400;
+    throw erro;
+  }
+
+  if (!login) {
+    const erro = new Error("Informe o login do usuário.");
+    erro.statusCode = 400;
+    throw erro;
+  }
+
+  if (!/^[a-z0-9._-]+$/i.test(login)) {
+    const erro = new Error(
+      "O login pode conter apenas letras, números, ponto, hífen ou underline."
+    );
+    erro.statusCode = 400;
+    throw erro;
+  }
+
+  if (!["ATIVO", "INATIVO"].includes(status)) {
+    const erro = new Error("Status de usuário inválido.");
+    erro.statusCode = 400;
+    throw erro;
+  }
+
+  if (perfil === "SEM_ACESSO") {
+    const erro = new Error("Perfil de usuário inválido.");
+    erro.statusCode = 400;
+    throw erro;
+  }
+
+  const basePerfil = {
+    ...PERFIS_AVANTE[perfil]
+  };
+
+  const permissoes = {};
+
+  CAMPOS_PERMISSAO_CRM.forEach((campo) => {
+    if (campo === "PODE_AGENDA") {
+      permissoes[campo] = true;
+      return;
+    }
+
+    if (
+      Object.prototype.hasOwnProperty.call(dados, campo)
+    ) {
+      permissoes[campo] = boolSistema(dados[campo]);
+      return;
+    }
+
+    const coluna = campo.toLowerCase();
+
+    if (
+      Object.prototype.hasOwnProperty.call(dados, coluna)
+    ) {
+      permissoes[campo] = boolSistema(dados[coluna]);
+      return;
+    }
+
+    if (
+      existente &&
+      existente[coluna] !== null &&
+      existente[coluna] !== undefined &&
+      existente[coluna] !== ""
+    ) {
+      permissoes[campo] = boolSistema(existente[coluna]);
+      return;
+    }
+
+    permissoes[campo] = !!basePerfil[campo];
+  });
+
+  permissoes.PODE_AGENDA = true;
+
+  return {
+    nome,
+    email,
+    login,
+    perfil,
+    status,
+    idFuncionario,
+    permissoes,
+    senhaTemporaria: String(
+      dados.SENHA_TEMPORARIA ??
+      dados.senhaTemporaria ??
+      dados.SENHA ??
+      dados.senha ??
+      ""
+    )
+  };
+}
+
+async function verificarDuplicidadeUsuarioCrm({
+  usuarioId = "",
+  email,
+  login
+}) {
+  const r = await db.query(
+    `SELECT usuario_id, email, login
+     FROM usuarios_legado
+     WHERE
+       (
+         LOWER(COALESCE(email,'')) = LOWER($1)
+         OR LOWER(COALESCE(login,'')) = LOWER($2)
+       )
+       AND usuario_id <> COALESCE(NULLIF($3,''), '__NENHUM__')
+     LIMIT 1`,
+    [email, login, usuarioId]
+  );
+
+  if (!r.rows.length) return;
+
+  const atual = r.rows[0];
+
+  if (
+    String(atual.email || "").trim().toLowerCase() ===
+    String(email || "").trim().toLowerCase()
+  ) {
+    const erro = new Error(
+      "Já existe um usuário cadastrado com este e-mail."
+    );
+    erro.statusCode = 409;
+    throw erro;
+  }
+
+  const erro = new Error(
+    "Já existe um usuário cadastrado com este login."
+  );
+  erro.statusCode = 409;
+  throw erro;
+}
+
+router.get(
+  "/crm-usuarios",
+  verificarTokenCrm,
+  async (req, res) => {
+    try {
+      await exigirPermissaoUsuariosCrm(req);
+
+      const [usuariosR, funcionariosR] = await Promise.all([
+        db.query(
+          `SELECT *
+           FROM usuarios_legado
+           ORDER BY nome ASC NULLS LAST, usuario_id ASC`
+        ),
+        db.query(
+          `SELECT
+             funcionario_id,
+             nome_completo,
+             email,
+             status
+           FROM funcionarios
+           WHERE UPPER(COALESCE(status,'ATIVO'))='ATIVO'
+           ORDER BY nome_completo ASC`
+        ).catch(() => ({ rows: [] }))
+      ]);
+
+      return res.json({
+        sucesso: true,
+        fonte: "API_POSTGRESQL",
+        usuarios:
+          usuariosR.rows.map(usuarioAdminPublicoCrm),
+        perfis:
+          Object.keys(PERFIS_AVANTE)
+            .filter((perfil) => perfil !== "SEM_ACESSO"),
+        funcionarios:
+          (funcionariosR.rows || []).map((f) => ({
+            FUNCIONARIO_ID: f.funcionario_id || "",
+            NOME_COMPLETO: f.nome_completo || "",
+            EMAIL: f.email || ""
+          }))
+      });
+
+    } catch (erro) {
+      console.error("GET /crm-usuarios:", erro);
+      const status = Number(erro?.statusCode) || 500;
+
+      return res.status(status).json({
+        erro:
+          status >= 500
+            ? "Erro ao carregar usuários."
+            : String(erro?.message || erro)
+      });
+    }
+  }
+);
+
+router.post(
+  "/crm-usuarios",
+  verificarTokenCrm,
+  async (req, res) => {
+    const client = await db.connect();
+
+    try {
+      await exigirPermissaoUsuariosCrm(req);
+
+      const dados =
+        payloadUsuarioCrm(req.body || {});
+
+      if (!dados.senhaTemporaria) {
+        const erro = new Error(
+          "Informe uma senha temporária."
+        );
+        erro.statusCode = 400;
+        throw erro;
+      }
+
+      validarSenhaUsuarioCrm(
+        dados.senhaTemporaria
+      );
+
+      await verificarDuplicidadeUsuarioCrm({
+        email: dados.email,
+        login: dados.login
+      });
+
+      await client.query("BEGIN");
+
+      await client.query(
+        `SELECT pg_advisory_xact_lock(
+           hashtext('avante-cx:usuarios-legado:id')
+         )`
+      );
+
+      const ids = await client.query(
+        `SELECT usuario_id
+         FROM usuarios_legado
+         WHERE usuario_id IS NOT NULL`
+      );
+
+      let maior = 0;
+
+      ids.rows.forEach((item) => {
+        const m =
+          String(item.usuario_id || "")
+            .match(/(\d+)$/);
+
+        if (m) {
+          maior = Math.max(
+            maior,
+            Number(m[1] || 0)
+          );
+        }
+      });
+
+      const usuarioId =
+        "USR" +
+        String(maior + 1)
+          .padStart(6, "0");
+
+      const salt =
+        gerarSaltUsuarioCrm();
+
+      const hash =
+        hashSenhaLegada(
+          dados.senhaTemporaria,
+          salt
+        );
+
+      const p = dados.permissoes;
+
+      const inserido = await client.query(
+        `INSERT INTO usuarios_legado (
+           usuario_id,
+           nome,
+           email,
+           login,
+           senha_hash,
+           senha_salt,
+           perfil,
+           status,
+           id_funcionario,
+           pode_dashboard,
+           pode_clientes,
+           pode_jornada,
+           pode_financeiro,
+           pode_produtos,
+           pode_agenda,
+           pode_funcionarios,
+           pode_relatorios,
+           pode_configuracoes,
+           pode_usuarios,
+           primeiro_acesso,
+           data_cadastro,
+           data_atualizacao
+         ) VALUES (
+           $1,$2,$3,$4,$5,$6,$7,$8,$9,
+           $10,$11,$12,$13,$14,$15,$16,$17,$18,$19,
+           TRUE,NOW(),NOW()
+         )
+         RETURNING *`,
+        [
+          usuarioId,
+          dados.nome,
+          dados.email,
+          dados.login,
+          hash,
+          salt,
+          dados.perfil,
+          dados.status,
+          dados.idFuncionario || null,
+          p.PODE_DASHBOARD,
+          p.PODE_CLIENTES,
+          p.PODE_JORNADA,
+          p.PODE_FINANCEIRO,
+          p.PODE_PRODUTOS,
+          true,
+          p.PODE_FUNCIONARIOS,
+          p.PODE_RELATORIOS,
+          p.PODE_CONFIGURACOES,
+          p.PODE_USUARIOS
+        ]
+      );
+
+      await client.query("COMMIT");
+
+      return res.status(201).json({
+        sucesso: true,
+        mensagem:
+          "Usuário cadastrado com sucesso.",
+        usuario:
+          usuarioAdminPublicoCrm(
+            inserido.rows[0]
+          )
+      });
+
+    } catch (erro) {
+      try {
+        await client.query("ROLLBACK");
+      } catch (_) {}
+
+      console.error("POST /crm-usuarios:", erro);
+
+      const status =
+        Number(erro?.statusCode) || 500;
+
+      return res.status(status).json({
+        erro:
+          status >= 500
+            ? "Erro ao cadastrar usuário."
+            : String(erro?.message || erro)
+      });
+
+    } finally {
+      client.release();
+    }
+  }
+);
+
+router.patch(
+  "/crm-usuarios/:usuarioId",
+  verificarTokenCrm,
+  async (req, res) => {
+    try {
+      await exigirPermissaoUsuariosCrm(req);
+
+      const usuarioId =
+        String(
+          req.params.usuarioId || ""
+        ).trim();
+
+      if (!usuarioId) {
+        return res.status(400).json({
+          erro: "ID do usuário não informado."
+        });
+      }
+
+      const atualR = await db.query(
+        `SELECT *
+         FROM usuarios_legado
+         WHERE usuario_id=$1
+         LIMIT 1`,
+        [usuarioId]
+      );
+
+      if (!atualR.rows.length) {
+        return res.status(404).json({
+          erro: "Usuário não encontrado."
+        });
+      }
+
+      const atual =
+        atualR.rows[0];
+
+      const dados =
+        payloadUsuarioCrm(
+          req.body || {},
+          atual
+        );
+
+      await verificarDuplicidadeUsuarioCrm({
+        usuarioId,
+        email: dados.email,
+        login: dados.login
+      });
+
+      const p =
+        dados.permissoes;
+
+      const valores = [
+        dados.nome,
+        dados.email,
+        dados.login,
+        dados.perfil,
+        dados.status,
+        dados.idFuncionario || null,
+        p.PODE_DASHBOARD,
+        p.PODE_CLIENTES,
+        p.PODE_JORNADA,
+        p.PODE_FINANCEIRO,
+        p.PODE_PRODUTOS,
+        true,
+        p.PODE_FUNCIONARIOS,
+        p.PODE_RELATORIOS,
+        p.PODE_CONFIGURACOES,
+        p.PODE_USUARIOS,
+        usuarioId
+      ];
+
+      let sql =
+        `UPDATE usuarios_legado
+         SET
+           nome=$1,
+           email=$2,
+           login=$3,
+           perfil=$4,
+           status=$5,
+           id_funcionario=$6,
+           pode_dashboard=$7,
+           pode_clientes=$8,
+           pode_jornada=$9,
+           pode_financeiro=$10,
+           pode_produtos=$11,
+           pode_agenda=$12,
+           pode_funcionarios=$13,
+           pode_relatorios=$14,
+           pode_configuracoes=$15,
+           pode_usuarios=$16,
+           data_atualizacao=NOW()`;
+
+      if (dados.senhaTemporaria) {
+        validarSenhaUsuarioCrm(
+          dados.senhaTemporaria
+        );
+
+        const salt =
+          gerarSaltUsuarioCrm();
+
+        const hash =
+          hashSenhaLegada(
+            dados.senhaTemporaria,
+            salt
+          );
+
+        valores.splice(
+          valores.length - 1,
+          0,
+          hash,
+          salt
+        );
+
+        sql +=
+          `,
+           senha_hash=$17,
+           senha_salt=$18,
+           primeiro_acesso=TRUE,
+           ultima_troca_senha=NOW()
+           WHERE usuario_id=$19
+           RETURNING *`;
+
+      } else {
+        sql +=
+          `
+           WHERE usuario_id=$17
+           RETURNING *`;
+      }
+
+      const atualizado =
+        await db.query(
+          sql,
+          valores
+        );
+
+      return res.json({
+        sucesso: true,
+        mensagem:
+          "Usuário atualizado com sucesso.",
+        usuario:
+          usuarioAdminPublicoCrm(
+            atualizado.rows[0]
+          )
+      });
+
+    } catch (erro) {
+      console.error(
+        "PATCH /crm-usuarios/:usuarioId:",
+        erro
+      );
+
+      const status =
+        Number(erro?.statusCode) || 500;
+
+      return res.status(status).json({
+        erro:
+          status >= 500
+            ? "Erro ao atualizar usuário."
+            : String(erro?.message || erro)
+      });
+    }
+  }
+);
+
+router.post(
+  "/crm-usuarios/:usuarioId/senha-temporaria",
+  verificarTokenCrm,
+  async (req, res) => {
+    try {
+      await exigirPermissaoUsuariosCrm(req);
+
+      const usuarioId =
+        String(
+          req.params.usuarioId || ""
+        ).trim();
+
+      const existe =
+        await db.query(
+          `SELECT usuario_id
+           FROM usuarios_legado
+           WHERE usuario_id=$1
+           LIMIT 1`,
+          [usuarioId]
+        );
+
+      if (!existe.rows.length) {
+        return res.status(404).json({
+          erro: "Usuário não encontrado."
+        });
+      }
+
+      const senhaTemporaria =
+        gerarSenhaTemporariaCrm();
+
+      validarSenhaUsuarioCrm(
+        senhaTemporaria
+      );
+
+      const salt =
+        gerarSaltUsuarioCrm();
+
+      const hash =
+        hashSenhaLegada(
+          senhaTemporaria,
+          salt
+        );
+
+      await db.query(
+        `UPDATE usuarios_legado
+         SET
+           senha_hash=$1,
+           senha_salt=$2,
+           primeiro_acesso=TRUE,
+           ultima_troca_senha=NOW(),
+           data_atualizacao=NOW()
+         WHERE usuario_id=$3`,
+        [
+          hash,
+          salt,
+          usuarioId
+        ]
+      );
+
+      return res.json({
+        sucesso: true,
+        mensagem:
+          "Nova senha temporária gerada.",
+        senhaTemporaria
+      });
+
+    } catch (erro) {
+      console.error(
+        "POST /crm-usuarios/:usuarioId/senha-temporaria:",
+        erro
+      );
+
+      const status =
+        Number(erro?.statusCode) || 500;
+
+      return res.status(status).json({
+        erro:
+          status >= 500
+            ? "Erro ao gerar senha temporária."
+            : String(erro?.message || erro)
+      });
+    }
+  }
+);
+
+
 /* ROTAS TÉCNICAS EXISTENTES - preservadas */
 router.post("/login", async (req, res) => {
   try {
