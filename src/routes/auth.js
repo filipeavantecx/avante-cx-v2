@@ -260,6 +260,178 @@ router.post("/crm-login", async (req, res) => {
   }
 });
 
+
+/* ============================================================
+   PRIMEIRO ACESSO CRM - DEFINIR NOVA SENHA
+   Usa o MESMO JWT emitido por /crm-login.
+   ============================================================ */
+
+router.post(
+  "/crm-primeiro-acesso/senha",
+  verificarTokenCrm,
+  async (req, res) => {
+    try {
+      const senha =
+        String(
+          req.body?.senha ||
+          ""
+        );
+
+      validarSenhaUsuarioCrm(
+        senha
+      );
+
+      const usuarioR =
+        await db.query(
+          `SELECT *
+           FROM usuarios_legado
+           WHERE usuario_id=$1
+           LIMIT 1`,
+          [req.usuarioCrm.id]
+        );
+
+      if (!usuarioR.rows.length) {
+        return res.status(401).json({
+          autenticado: false,
+          erro: "Usuário não encontrado."
+        });
+      }
+
+      const usuarioAtual =
+        usuarioR.rows[0];
+
+      if (
+        String(
+          usuarioAtual.status ||
+          ""
+        )
+          .trim()
+          .toUpperCase() !== "ATIVO"
+      ) {
+        return res.status(403).json({
+          autenticado: false,
+          erro: "Usuário inativo."
+        });
+      }
+
+      /*
+       * A rota é exclusiva para primeiro acesso.
+       * Evita reutilização indevida do endpoint depois
+       * que a senha definitiva já foi criada.
+       */
+      if (
+        !boolSistema(
+          usuarioAtual.primeiro_acesso
+        )
+      ) {
+        return res.status(409).json({
+          erro:
+            "O primeiro acesso deste usuário já foi concluído."
+        });
+      }
+
+      const salt =
+        gerarSaltUsuarioCrm();
+
+      const hash =
+        hashSenhaLegada(
+          senha,
+          salt
+        );
+
+      const atualizadoR =
+        await db.query(
+          `UPDATE usuarios_legado
+           SET
+             senha_hash=$1,
+             senha_salt=$2,
+             primeiro_acesso=FALSE,
+             ultima_troca_senha=NOW(),
+             data_atualizacao=NOW()
+           WHERE usuario_id=$3
+           RETURNING *`,
+          [
+            hash,
+            salt,
+            req.usuarioCrm.id
+          ]
+        );
+
+      const atualizado =
+        atualizadoR.rows[0];
+
+      const usuarioPublico =
+        montarUsuarioPublico(
+          atualizado
+        );
+
+      /*
+       * Emite um JWT novo usando EXATAMENTE o mesmo
+       * segredo/issuer/audience do login comum.
+       */
+      const novoToken =
+        jwt.sign(
+          {
+            tipo: "crm",
+            id:
+              atualizado.usuario_id,
+            login:
+              atualizado.login || "",
+            email:
+              atualizado.email || "",
+            perfil:
+              usuarioPublico.perfil
+          },
+          segredoCrmJwt(),
+          {
+            expiresIn:
+              CRM_TOKEN_TTL,
+            issuer:
+              "avante-cx",
+            audience:
+              "avante-cx-web"
+          }
+        );
+
+      return res.json({
+        sucesso: true,
+        mensagem:
+          "Nova senha definida com sucesso.",
+        sessionToken:
+          novoToken,
+        usuario:
+          usuarioPublico,
+        primeiroAcesso:
+          false
+      });
+
+    } catch (erro) {
+      console.error(
+        "POST /crm-primeiro-acesso/senha:",
+        erro
+      );
+
+      const status =
+        Number(
+          erro?.statusCode
+        ) || 500;
+
+      return res
+        .status(status)
+        .json({
+          erro:
+            status >= 500
+              ? "Erro ao concluir o primeiro acesso."
+              : String(
+                  erro?.message ||
+                  erro
+                )
+        });
+    }
+  }
+);
+
+
 router.get("/crm-me", verificarTokenCrm, async (req, res) => {
   try {
     const resultado = await db.query(`
