@@ -432,6 +432,243 @@ router.post(
 );
 
 
+
+/* ============================================================
+   CONFIGURAÇÕES / STATUS DO SISTEMA - Node/PostgreSQL
+   Usa o mesmo JWT CRM do login.
+   ============================================================ */
+
+async function exigirPermissaoConfiguracoesCrm(req) {
+  const r = await db.query(
+    `SELECT *
+     FROM usuarios_legado
+     WHERE usuario_id=$1
+     LIMIT 1`,
+    [req.usuarioCrm.id]
+  );
+
+  if (!r.rows.length) {
+    const erro = new Error("Usuário não encontrado.");
+    erro.statusCode = 401;
+    throw erro;
+  }
+
+  const usuario = r.rows[0];
+
+  if (
+    String(usuario.status || "")
+      .trim()
+      .toUpperCase() !== "ATIVO"
+  ) {
+    const erro = new Error("Usuário inativo.");
+    erro.statusCode = 403;
+    throw erro;
+  }
+
+  const permissoes = resolverPermissoes(usuario);
+
+  if (!permissoes.PODE_CONFIGURACOES) {
+    const erro = new Error(
+      "Você não possui permissão para acessar Configurações."
+    );
+    erro.statusCode = 403;
+    throw erro;
+  }
+
+  return usuario;
+}
+
+async function contarTabelaConfigCrm(tabela) {
+  try {
+    const r = await db.query(
+      `SELECT COUNT(*)::int AS total FROM ${tabela}`
+    );
+
+    const total =
+      Number(r.rows?.[0]?.total || 0);
+
+    return {
+      online: true,
+      ok: true,
+      sucesso: true,
+      total,
+      registros: total
+    };
+
+  } catch (erro) {
+    console.error(
+      "Status Configurações - " + tabela + ":",
+      erro
+    );
+
+    return {
+      online: false,
+      ok: false,
+      sucesso: false,
+      total: 0,
+      registros: 0,
+      erro: "Módulo temporariamente indisponível."
+    };
+  }
+}
+
+router.get(
+  "/crm-config-status",
+  verificarTokenCrm,
+  async (req, res) => {
+    try {
+      await exigirPermissaoConfiguracoesCrm(req);
+
+      const inicio = Date.now();
+
+      const [
+        clientes,
+        leads,
+        oportunidades,
+        bancos,
+        receber,
+        pagar,
+        fluxo,
+        comissoes,
+        jornadaBase,
+        metas,
+        atividades,
+        sessoes,
+        agenda,
+        funcionarios,
+        usuarios
+      ] = await Promise.all([
+        contarTabelaConfigCrm("clientes"),
+        contarTabelaConfigCrm("leads"),
+        contarTabelaConfigCrm("oportunidades"),
+        contarTabelaConfigCrm("bancos_financeiro"),
+        contarTabelaConfigCrm("contas_receber"),
+        contarTabelaConfigCrm("contas_pagar"),
+        contarTabelaConfigCrm("fluxo_caixa"),
+        contarTabelaConfigCrm("comissoes"),
+        contarTabelaConfigCrm("jornada"),
+        contarTabelaConfigCrm("metas"),
+        contarTabelaConfigCrm("atividades"),
+        contarTabelaConfigCrm("sessoes"),
+        contarTabelaConfigCrm("agenda"),
+        contarTabelaConfigCrm("funcionarios"),
+        contarTabelaConfigCrm("usuarios_legado")
+      ]);
+
+      const financeiroOnline =
+        bancos.online &&
+        receber.online &&
+        pagar.online &&
+        fluxo.online &&
+        comissoes.online;
+
+      const financeiroTotal =
+        bancos.total +
+        receber.total +
+        pagar.total +
+        fluxo.total +
+        comissoes.total;
+
+      const jornadaOnline =
+        jornadaBase.online &&
+        metas.online &&
+        atividades.online &&
+        sessoes.online;
+
+      const jornadaTotal =
+        jornadaBase.total +
+        metas.total +
+        atividades.total +
+        sessoes.total;
+
+      const modulos = {
+        clientes,
+        leads,
+        oportunidades,
+
+        financeiro: {
+          online: financeiroOnline,
+          ok: financeiroOnline,
+          sucesso: financeiroOnline,
+          total: financeiroTotal,
+          registros: financeiroTotal,
+          detalhes: {
+            bancos_financeiro: bancos.total,
+            contas_receber: receber.total,
+            contas_pagar: pagar.total,
+            fluxo_caixa: fluxo.total,
+            comissoes: comissoes.total
+          }
+        },
+
+        jornada: {
+          online: jornadaOnline,
+          ok: jornadaOnline,
+          sucesso: jornadaOnline,
+          total: jornadaTotal,
+          registros: jornadaTotal,
+          detalhes: {
+            jornada: jornadaBase.total,
+            metas: metas.total,
+            atividades: atividades.total,
+            sessoes: sessoes.total
+          }
+        },
+
+        sessoes,
+        agenda,
+        funcionarios,
+        usuarios
+      };
+
+      const falhas =
+        Object.keys(modulos)
+          .filter(
+            (nome) =>
+              modulos[nome]?.online !== true
+          );
+
+      return res.json({
+        sucesso: falhas.length === 0,
+        status:
+          falhas.length === 0
+            ? "OK"
+            : "ATENCAO",
+        fonte: "API_POSTGRESQL",
+        modulos,
+
+        // Compatibilidade direta com versões antigas da tela
+        ...modulos,
+
+        falhas,
+        atualizadoEm:
+          new Date().toISOString(),
+        tempoMs:
+          Date.now() - inicio
+      });
+
+    } catch (erro) {
+      console.error(
+        "GET /crm-config-status:",
+        erro
+      );
+
+      const status =
+        Number(erro?.statusCode) || 500;
+
+      return res
+        .status(status)
+        .json({
+          erro:
+            status >= 500
+              ? "Erro ao verificar o status do sistema."
+              : String(erro?.message || erro)
+        });
+    }
+  }
+);
+
+
 router.get("/crm-me", verificarTokenCrm, async (req, res) => {
   try {
     const resultado = await db.query(`
