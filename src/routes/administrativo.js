@@ -1017,6 +1017,3 @@ router.patch("/funcionarios/:id/reativar", async (req,res) => {
     });
   }
 });
-
-
-
