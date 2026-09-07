@@ -1767,198 +1767,362 @@ router.get("/me", verificarToken, async (req, res) => {
 
 /* ============================================================
    RELATÓRIOS CRM - Node/PostgreSQL
+   Visual dinâmico + filtros de período + PDF no frontend.
    ============================================================ */
+
+function relatoriosPeriodoCrm_(req) {
+  const periodo = String(req.query.periodo || "MES_ATUAL").trim().toUpperCase();
+  const hoje = new Date();
+  const fim = new Date(Date.UTC(
+    hoje.getUTCFullYear(),
+    hoje.getUTCMonth(),
+    hoje.getUTCDate(),
+    23,59,59
+  ));
+
+  let inicio = null;
+
+  if (periodo === "HOJE") {
+    inicio = new Date(Date.UTC(
+      hoje.getUTCFullYear(),
+      hoje.getUTCMonth(),
+      hoje.getUTCDate(),
+      0,0,0
+    ));
+  } else if (periodo === "7_DIAS") {
+    inicio = new Date(fim);
+    inicio.setUTCDate(inicio.getUTCDate() - 6);
+    inicio.setUTCHours(0,0,0,0);
+  } else if (periodo === "30_DIAS") {
+    inicio = new Date(fim);
+    inicio.setUTCDate(inicio.getUTCDate() - 29);
+    inicio.setUTCHours(0,0,0,0);
+  } else if (periodo === "PERSONALIZADO") {
+    const de = String(req.query.de || "").trim();
+    const ate = String(req.query.ate || "").trim();
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(de) ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(ate)) {
+      const erro = new Error("Informe as datas inicial e final.");
+      erro.statusCode = 400;
+      throw erro;
+    }
+
+    inicio = new Date(de + "T00:00:00.000Z");
+    const fimCustom = new Date(ate + "T23:59:59.999Z");
+
+    return {
+      periodo,
+      inicio,
+      fim:fimCustom,
+      label:
+        new Intl.DateTimeFormat("pt-BR",{timeZone:"UTC"}).format(inicio) +
+        " a " +
+        new Intl.DateTimeFormat("pt-BR",{timeZone:"UTC"}).format(fimCustom)
+    };
+  } else {
+    inicio = new Date(Date.UTC(
+      hoje.getUTCFullYear(),
+      hoje.getUTCMonth(),
+      1,
+      0,0,0
+    ));
+  }
+
+  const nomes = {
+    HOJE:"Hoje",
+    "7_DIAS":"Últimos 7 dias",
+    "30_DIAS":"Últimos 30 dias",
+    MES_ATUAL:"Mês atual"
+  };
+
+  return {
+    periodo: nomes[periodo] ? periodo : "MES_ATUAL",
+    inicio,
+    fim,
+    label: nomes[periodo] || nomes.MES_ATUAL
+  };
+}
 
 router.get(
   "/crm-relatorios",
   verificarTokenCrm,
   async (req, res) => {
     try {
-      const usuarioR =
-        await db.query(
-          `SELECT
-             usuario_id,
-             perfil,
-             status,
-             pode_relatorios
-           FROM usuarios_legado
-           WHERE usuario_id=$1
-           LIMIT 1`,
-          [req.usuarioCrm.id]
-        );
+      const usuarioR = await db.query(
+        `SELECT *
+         FROM usuarios_legado
+         WHERE usuario_id=$1
+         LIMIT 1`,
+        [req.usuarioCrm.id]
+      );
 
       if (!usuarioR.rows.length) {
-        return res.status(401).json({
-          erro:"Usuário não encontrado."
-        });
+        return res.status(401).json({ erro:"Usuário não encontrado." });
       }
 
-      const usuario =
-        usuarioR.rows[0];
+      const usuario = usuarioR.rows[0];
 
-      if (
-        String(usuario.status || "")
-          .trim()
-          .toUpperCase() !== "ATIVO"
-      ) {
+      if (String(usuario.status || "").trim().toUpperCase() !== "ATIVO") {
+        return res.status(403).json({ erro:"Usuário inativo." });
+      }
+
+      const permissoes = resolverPermissoes(usuario);
+
+      if (!permissoes.PODE_RELATORIOS) {
         return res.status(403).json({
-          erro:"Usuário inativo."
+          erro:"Você não possui permissão para acessar Relatórios."
         });
       }
 
-      const perfil =
-        String(usuario.perfil || "")
-          .trim()
-          .toUpperCase();
+      const podeComercial = permissoes.PODE_CLIENTES === true;
+      const podeFinanceiro = permissoes.PODE_FINANCEIRO === true;
+      const periodo = relatoriosPeriodoCrm_(req);
 
-      const permitido =
-        usuario.pode_relatorios === true ||
-        ["ADMINISTRADOR","GESTOR"]
-          .includes(perfil);
+      const params = [
+        periodo.inicio.toISOString(),
+        periodo.fim.toISOString()
+      ];
 
-      if (!permitido) {
-        return res.status(403).json({
-          erro:
-            "Você não possui permissão para acessar Relatórios."
-        });
+      const numeroSeguro = async (sql,p=[]) => {
+        const r = await db.query(sql,p);
+        return Number(r.rows?.[0]?.total || 0);
+      };
+
+      const valorSeguro = async (sql,p=[]) => {
+        const r = await db.query(sql,p);
+        return Number(r.rows?.[0]?.valor || 0);
+      };
+
+      let comercial = null;
+      let financeiro = null;
+
+      if (podeComercial) {
+        const [
+          clientes,
+          clientesAtivos,
+          leadsPeriodo,
+          abertas,
+          ganhas,
+          perdidas,
+          valorPipeline,
+          valorVendas
+        ] = await Promise.all([
+          numeroSeguro(`SELECT COUNT(*)::int AS total FROM clientes`),
+
+          numeroSeguro(
+            `SELECT COUNT(*)::int AS total
+             FROM clientes
+             WHERE
+               COALESCE(ativo,FALSE)=TRUE
+               OR UPPER(COALESCE(status_cliente,status,''))='ATIVO'`
+          ),
+
+          numeroSeguro(
+            `SELECT COUNT(*)::int AS total
+             FROM leads
+             WHERE
+               COALESCE(data_entrada,criado_em,atualizado_em)
+               BETWEEN $1::timestamptz AND $2::timestamptz`,
+            params
+          ),
+
+          numeroSeguro(
+            `SELECT COUNT(*)::int AS total
+             FROM oportunidades
+             WHERE
+               UPPER(COALESCE(status,''))='ABERTA'
+               AND COALESCE(data_criacao,criado_em,atualizado_em)
+               BETWEEN $1::timestamptz AND $2::timestamptz`,
+            params
+          ),
+
+          numeroSeguro(
+            `SELECT COUNT(*)::int AS total
+             FROM oportunidades
+             WHERE
+               UPPER(COALESCE(status,'')) IN
+                 ('FECHADA','FECHADO','FECHADO_GANHO','GANHA','GANHO','VENDIDO','VENDA')
+               AND COALESCE(data_fechamento,data_criacao,criado_em,atualizado_em)
+               BETWEEN $1::timestamptz AND $2::timestamptz`,
+            params
+          ),
+
+          numeroSeguro(
+            `SELECT COUNT(*)::int AS total
+             FROM oportunidades
+             WHERE
+               UPPER(COALESCE(status,'')) IN ('PERDIDA','FECHADO_PERDIDO')
+               AND COALESCE(data_fechamento,data_criacao,criado_em,atualizado_em)
+               BETWEEN $1::timestamptz AND $2::timestamptz`,
+            params
+          ),
+
+          valorSeguro(
+            `SELECT COALESCE(SUM(COALESCE(valor,0)),0)::numeric AS valor
+             FROM oportunidades
+             WHERE
+               UPPER(COALESCE(status,''))='ABERTA'
+               AND COALESCE(data_criacao,criado_em,atualizado_em)
+               BETWEEN $1::timestamptz AND $2::timestamptz`,
+            params
+          ),
+
+          valorSeguro(
+            `SELECT COALESCE(SUM(COALESCE(valor,0)),0)::numeric AS valor
+             FROM oportunidades
+             WHERE
+               UPPER(COALESCE(status,'')) IN
+                 ('FECHADA','FECHADO','FECHADO_GANHO','GANHA','GANHO','VENDIDO','VENDA')
+               AND COALESCE(data_fechamento,data_criacao,criado_em,atualizado_em)
+               BETWEEN $1::timestamptz AND $2::timestamptz`,
+            params
+          )
+        ]);
+
+        const finalizadas = ganhas + perdidas;
+
+        comercial = {
+          clientes,
+          clientesAtivos,
+          leads:leadsPeriodo,
+          oportunidadesAbertas:abertas,
+          oportunidadesGanhas:ganhas,
+          oportunidadesPerdidas:perdidas,
+          vendas:ganhas,
+          valorPipeline,
+          valorVendas,
+          taxaConversao:
+            finalizadas > 0
+              ? Number(((ganhas/finalizadas)*100).toFixed(2))
+              : 0
+        };
       }
 
-      const valorSeguro =
-        async (sql) => {
-          try {
-            const r =
-              await db.query(sql);
+      if (podeFinanceiro) {
+        const [
+          receitaRecebida,
+          receitaPendente,
+          despesasPagas,
+          despesasPendentes
+        ] = await Promise.all([
+          valorSeguro(
+            `SELECT COALESCE(SUM(
+               CASE
+                 WHEN UPPER(COALESCE(status,''))='PAGO'
+                 THEN COALESCE(NULLIF(valor_pago,0),valor_final,valor,0)
+                 ELSE COALESCE(valor_pago,0)
+               END
+             ),0)::numeric AS valor
+             FROM contas_receber
+             WHERE
+               UPPER(COALESCE(status,'')) <> 'CANCELADO'
+               AND COALESCE(data_pagamento,data_vencimento,data_emissao,criado_em)
+               BETWEEN $1::timestamptz AND $2::timestamptz`,
+            params
+          ),
 
-            return Number(
-              r.rows?.[0]?.valor ||
-              0
-            );
-          } catch (e) {
-            console.warn(
-              "Relatórios valor ignorado:",
-              e?.message || e
-            );
+          valorSeguro(
+            `SELECT COALESCE(SUM(
+               COALESCE(
+                 saldo_aberto,
+                 GREATEST(
+                   COALESCE(valor_final,valor,0)-COALESCE(valor_pago,0),
+                   0
+                 )
+               )
+             ),0)::numeric AS valor
+             FROM contas_receber
+             WHERE
+               UPPER(COALESCE(status,'')) NOT IN ('PAGO','CANCELADO')
+               AND COALESCE(data_vencimento,data_emissao,criado_em)
+               BETWEEN $1::timestamptz AND $2::timestamptz`,
+            params
+          ),
 
-            return 0;
-          }
+          valorSeguro(
+            `SELECT COALESCE(SUM(
+               CASE
+                 WHEN UPPER(COALESCE(status,''))='PAGO'
+                 THEN COALESCE(NULLIF(valor_pago,0),valor_final,valor,0)
+                 ELSE COALESCE(valor_pago,0)
+               END
+             ),0)::numeric AS valor
+             FROM contas_pagar
+             WHERE
+               UPPER(COALESCE(status,'')) <> 'CANCELADO'
+               AND COALESCE(data_pagamento,data_vencimento,data_emissao,criado_em)
+               BETWEEN $1::timestamptz AND $2::timestamptz`,
+            params
+          ),
+
+          valorSeguro(
+            `SELECT COALESCE(SUM(
+               GREATEST(
+                 COALESCE(valor_final,valor,0)-COALESCE(valor_pago,0),
+                 0
+               )
+             ),0)::numeric AS valor
+             FROM contas_pagar
+             WHERE
+               UPPER(COALESCE(status,'')) NOT IN ('PAGO','CANCELADO')
+               AND COALESCE(data_vencimento,data_emissao,criado_em)
+               BETWEEN $1::timestamptz AND $2::timestamptz`,
+            params
+          )
+        ]);
+
+        financeiro = {
+          receitaRecebida,
+          receitaPendente,
+          despesasPagas,
+          despesasPendentes,
+          saldoRealizado:receitaRecebida-despesasPagas
         };
-
-      const numeroSeguro =
-        async (sql) => {
-          try {
-            const r =
-              await db.query(sql);
-
-            return Number(
-              r.rows?.[0]?.total ||
-              0
-            );
-          } catch (e) {
-            console.warn(
-              "Relatórios contagem ignorada:",
-              e?.message || e
-            );
-
-            return 0;
-          }
-        };
-
-      const statusGanhos =
-        `('GANHO','GANHA','FECHADO','FECHADA','VENDIDO','VENDA')`;
-
-      const statusPerdidos =
-        `('PERDIDO','PERDIDA','CANCELADO','CANCELADA')`;
-
-      const [
-        valorPipeline,
-        vendas,
-        totalOportunidades,
-        receitaPendente,
-        recebido,
-        pago
-      ] = await Promise.all([
-        valorSeguro(
-          `SELECT
-             COALESCE(
-               SUM(COALESCE(valor,0)),
-               0
-             )::numeric AS valor
-           FROM oportunidades
-           WHERE UPPER(COALESCE(status,'')) NOT IN
-             ${statusGanhos}
-           AND UPPER(COALESCE(status,'')) NOT IN
-             ${statusPerdidos}`
-        ),
-
-        numeroSeguro(
-          `SELECT COUNT(*)::int AS total
-           FROM oportunidades
-           WHERE UPPER(COALESCE(status,'')) IN
-             ${statusGanhos}`
-        ),
-
-        numeroSeguro(
-          `SELECT COUNT(*)::int AS total
-           FROM oportunidades`
-        ),
-
-        valorSeguro(
-          `SELECT
-             COALESCE(
-               SUM(COALESCE(saldo_aberto,0)),
-               0
-             )::numeric AS valor
-           FROM contas_receber
-           WHERE UPPER(COALESCE(status,'')) <> 'CANCELADO'`
-        ),
-
-        valorSeguro(
-          `SELECT
-             COALESCE(
-               SUM(COALESCE(valor_pago,0)),
-               0
-             )::numeric AS valor
-           FROM contas_receber`
-        ),
-
-        valorSeguro(
-          `SELECT
-             COALESCE(
-               SUM(COALESCE(valor_pago,0)),
-               0
-             )::numeric AS valor
-           FROM contas_pagar`
-        )
-      ]);
-
-      const taxaConversao =
-        totalOportunidades > 0
-          ? (
-              vendas /
-              totalOportunidades
-            ) * 100
-          : 0;
+      }
 
       return res.json({
         sucesso:true,
         fonte:"API_POSTGRESQL",
-        valorPipeline,
-        vendas,
-        taxaConversao,
-        receitaPendente,
-        saldoRealizado:
-          recebido - pago
+        periodo:{
+          codigo:periodo.periodo,
+          label:periodo.label,
+          de:periodo.inicio.toISOString(),
+          ate:periodo.fim.toISOString()
+        },
+        comercialDisponivel:podeComercial,
+        financeiroDisponivel:podeFinanceiro,
+        comercial,
+        financeiro,
+
+        valorPipeline:comercial?.valorPipeline ?? null,
+        vendas:comercial?.vendas ?? null,
+        taxaConversao:comercial?.taxaConversao ?? null,
+        receitaPendente:financeiro?.receitaPendente ?? null,
+        saldoRealizado:financeiro?.saldoRealizado ?? null,
+
+        geradoPor:{
+          nome:usuario.nome || "",
+          email:usuario.email || "",
+          perfil:usuario.perfil || ""
+        },
+        atualizadoEm:new Date().toISOString()
       });
 
     } catch (erro) {
-      console.error(
-        "Erro em /crm-relatorios:",
-        erro
-      );
+      console.error("Erro em /crm-relatorios:",erro);
 
-      return res.status(500).json({
+      const status = Number(erro?.statusCode) || 500;
+
+      return res.status(status).json({
         erro:
-          "Erro ao carregar relatórios."
+          status >= 500
+            ? "Erro ao carregar relatórios."
+            : String(erro?.message || erro),
+        detalhe:
+          process.env.NODE_ENV === "production"
+            ? undefined
+            : String(erro?.message || erro)
       });
     }
   }
