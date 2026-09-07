@@ -818,16 +818,53 @@ router.get(
            ORDER BY nome ASC NULLS LAST, usuario_id ASC`
         ),
         db.query(
-          `SELECT
-             funcionario_id,
-             nome_completo,
-             email,
-             status
+          `SELECT *
            FROM funcionarios
-           WHERE UPPER(COALESCE(status,'ATIVO'))='ATIVO'
-           ORDER BY nome_completo ASC`
-        ).catch(() => ({ rows: [] }))
+           ORDER BY nome_completo ASC NULLS LAST, funcionario_id ASC`
+        ).catch((erro) => {
+          console.error(
+            "Erro ao carregar funcionários para Usuários e Acessos:",
+            erro
+          );
+          return { rows: [] };
+        })
       ]);
+
+      const funcionariosAtivos =
+        (funcionariosR.rows || [])
+          .filter((f) => {
+            const status =
+              String(
+                f.status ||
+                f.STATUS ||
+                "ATIVO"
+              )
+                .trim()
+                .toUpperCase();
+
+            return status !== "INATIVO";
+          })
+          .map((f) => ({
+            FUNCIONARIO_ID:
+              f.funcionario_id ||
+              f.FUNCIONARIO_ID ||
+              f.id ||
+              "",
+            NOME_COMPLETO:
+              f.nome_completo ||
+              f.NOME_COMPLETO ||
+              f.nome ||
+              f.NOME ||
+              "",
+            EMAIL:
+              f.email ||
+              f.EMAIL ||
+              ""
+          }))
+          .filter((f) =>
+            String(f.FUNCIONARIO_ID || "").trim() &&
+            String(f.NOME_COMPLETO || "").trim()
+          );
 
       return res.json({
         sucesso: true,
@@ -838,11 +875,7 @@ router.get(
           Object.keys(PERFIS_AVANTE)
             .filter((perfil) => perfil !== "SEM_ACESSO"),
         funcionarios:
-          (funcionariosR.rows || []).map((f) => ({
-            FUNCIONARIO_ID: f.funcionario_id || "",
-            NOME_COMPLETO: f.nome_completo || "",
-            EMAIL: f.email || ""
-          }))
+          funcionariosAtivos
       });
 
     } catch (erro) {
