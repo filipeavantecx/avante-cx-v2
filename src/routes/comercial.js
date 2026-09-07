@@ -261,7 +261,12 @@ function montarProdutoCatalogo(body = {}, atual = {}) {
     formas_pagamento: textoNull(campo(body,"FORMAS_PAGAMENTO","formas_pagamento")) ?? atual.formas_pagamento ?? null,
     link: textoNull(campo(body,"LINK","link")) ?? atual.link ?? null,
     observacoes: textoNull(campo(body,"OBSERVACOES","observacoes")) ?? atual.observacoes ?? null,
-    ativo: boolCatalogo(campo(body,"ATIVO","ativo"), atual.ativo ?? true)
+    ativo: boolCatalogo(
+      campo(body,"ATIVO","ativo"),
+      campo(body,"STATUS","status") !== undefined
+        ? String(campo(body,"STATUS","status") || "").trim().toUpperCase() === "ATIVO"
+        : (atual.ativo ?? true)
+    )
   };
 }
 
@@ -279,7 +284,12 @@ function montarPlanoCatalogo(body = {}, atual = {}) {
     periodicidade: textoNull(campo(body,"PERIODICIDADE","periodicidade")) ?? atual.periodicidade ?? null,
     parcelamento_max: numeroNull(campo(body,"PARCELAMENTO_MAX","parcelamento_max")) ?? atual.parcelamento_max ?? null,
     observacoes: textoNull(campo(body,"OBSERVACOES","observacoes")) ?? atual.observacoes ?? null,
-    ativo: boolCatalogo(campo(body,"ATIVO","ativo"), atual.ativo ?? true)
+    ativo: boolCatalogo(
+      campo(body,"ATIVO","ativo"),
+      campo(body,"STATUS","status") !== undefined
+        ? String(campo(body,"STATUS","status") || "").trim().toUpperCase() === "ATIVO"
+        : (atual.ativo ?? true)
+    )
   };
 }
 
@@ -297,7 +307,12 @@ function montarMentorCatalogo(body = {}, atual = {}) {
     comissao_percentual: comissao ?? atual.comissao_percentual ?? atual.comissao ?? null,
     meta: numeroNull(campo(body,"META","meta")) ?? atual.meta ?? null,
     observacoes: textoNull(campo(body,"OBSERVACOES","observacoes")) ?? atual.observacoes ?? null,
-    ativo: boolCatalogo(campo(body,"ATIVO","ativo"), atual.ativo ?? true)
+    ativo: boolCatalogo(
+      campo(body,"ATIVO","ativo"),
+      campo(body,"STATUS","status") !== undefined
+        ? String(campo(body,"STATUS","status") || "").trim().toUpperCase() === "ATIVO"
+        : (atual.ativo ?? true)
+    )
   };
 }
 
@@ -544,6 +559,7 @@ router.post("/oportunidades/importar", async (req, res) => {
 
 router.get("/mentores", async (req,res) => {
   try {
+    await garantirSchemaCatalogo_();
     const r=await db.query("SELECT * FROM mentores ORDER BY nome ASC");
     res.json({ total:r.rows.length, mentores:r.rows });
   } catch(e) {
@@ -638,6 +654,7 @@ router.post("/mentores/importar", async (req,res) => {
 
 router.get("/produtos", async (req,res) => {
   try {
+    await garantirSchemaCatalogo_();
     const r=await db.query("SELECT * FROM produtos ORDER BY nome ASC");
     res.json({ total:r.rows.length, produtos:r.rows });
   } catch(e) {
@@ -737,6 +754,7 @@ router.post("/produtos/importar", async (req,res) => {
 
 router.get("/planos", async (req,res) => {
   try {
+    await garantirSchemaCatalogo_();
     const r=await db.query("SELECT * FROM planos ORDER BY nome ASC");
     res.json({ total:r.rows.length, planos:r.rows });
   } catch(e) {
