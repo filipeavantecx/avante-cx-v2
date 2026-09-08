@@ -3,6 +3,7 @@ import AppLayout from './components/AppLayout'
 import ProtectedRoute from './components/ProtectedRoute'
 import { AuthProvider } from './context/AuthContext'
 import DashboardPage from './pages/DashboardPage'
+import ClientesPage from './pages/ClientesPage'
 import LoginPage from './pages/LoginPage'
 import PlaceholderPage from './pages/PlaceholderPage'
 
@@ -21,7 +22,7 @@ export default function App() {
             }
           >
             <Route index element={<DashboardPage />} />
-            <Route path="clientes" element={<PlaceholderPage title="Clientes" />} />
+            <Route path="clientes" element={<ClientesPage />} />
             <Route path="jornada" element={<PlaceholderPage title="Jornada" />} />
             <Route path="agenda" element={<PlaceholderPage title="Agenda" />} />
             <Route path="financeiro" element={<PlaceholderPage title="Financeiro" />} />

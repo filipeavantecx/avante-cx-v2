@@ -81,3 +81,12 @@ export async function meCrm() {
 export async function dashboardCrm() {
   return apiFetch('/auth/crm-dashboard')
 }
+
+
+export async function listarClientes() {
+  return apiFetch('/clientes')
+}
+
+export async function obterCliente(id) {
+  return apiFetch(`/clientes/${encodeURIComponent(id)}`)
+}
