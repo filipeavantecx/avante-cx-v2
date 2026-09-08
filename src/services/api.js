@@ -158,3 +158,20 @@ export async function cancelarCompromissoAgenda(id) {
     method: 'PATCH'
   })
 }
+
+// Financeiro v2.0
+export async function listarContasReceber() { return apiFetch('/contas-receber') }
+export async function criarContaReceber(dados) { return apiFetch('/contas-receber', { method:'POST', body:JSON.stringify(dados) }) }
+export async function atualizarContaReceber(id,dados) { return apiFetch(`/contas-receber/${encodeURIComponent(id)}`, { method:'PUT', body:JSON.stringify(dados) }) }
+export async function cancelarContaReceber(id) { return apiFetch(`/contas-receber/${encodeURIComponent(id)}/cancelar`, { method:'PATCH' }) }
+export async function registrarRecebimento(id,dados) { return apiFetch(`/contas-receber/${encodeURIComponent(id)}/receber`, { method:'POST', body:JSON.stringify(dados) }) }
+export async function listarContasPagar() { return apiFetch('/contas-pagar') }
+export async function criarContaPagar(dados) { return apiFetch('/contas-pagar', { method:'POST', body:JSON.stringify(dados) }) }
+export async function atualizarContaPagar(id,dados) { return apiFetch(`/contas-pagar/${encodeURIComponent(id)}`, { method:'PUT', body:JSON.stringify(dados) }) }
+export async function cancelarContaPagar(id) { return apiFetch(`/contas-pagar/${encodeURIComponent(id)}/cancelar`, { method:'PATCH' }) }
+export async function registrarPagamento(id,dados) { return apiFetch(`/contas-pagar/${encodeURIComponent(id)}/pagar`, { method:'POST', body:JSON.stringify(dados) }) }
+export async function listarFluxoCaixa() { return apiFetch('/fluxo-caixa') }
+export async function criarLancamentoFluxo(dados) { return apiFetch('/fluxo-caixa', { method:'POST', body:JSON.stringify(dados) }) }
+export async function listarBancosFinanceiro() { return apiFetch('/bancos-financeiro') }
+export async function gerarCobrancaInter(id,dados={}) { return apiFetch(`/financeiro/inter/contas-receber/${encodeURIComponent(id)}/gerar`, { method:'POST', body:JSON.stringify(dados) }) }
+export async function sincronizarCobrancaInter(id) { return apiFetch(`/financeiro/inter/contas-receber/${encodeURIComponent(id)}/sincronizar`, { method:'POST', body:'{}' }) }

@@ -6,6 +6,7 @@ import DashboardPage from './pages/DashboardPage'
 import ClientesPage from './pages/ClientesPage'
 import JornadaPage from './pages/JornadaPage'
 import AgendaPage from './pages/AgendaPage'
+import FinanceiroPage from './pages/FinanceiroPage'
 import LoginPage from './pages/LoginPage'
 import PlaceholderPage from './pages/PlaceholderPage'
 
@@ -27,7 +28,7 @@ export default function App() {
             <Route path="clientes" element={<ClientesPage />} />
             <Route path="jornada" element={<JornadaPage />} />
             <Route path="agenda" element={<AgendaPage />} />
-            <Route path="financeiro" element={<PlaceholderPage title="Financeiro" />} />
+            <Route path="financeiro" element={<FinanceiroPage />} />
             <Route path="catalogo" element={<PlaceholderPage title="Produtos / Serviços" />} />
             <Route path="funcionarios" element={<PlaceholderPage title="Funcionários" />} />
             <Route path="relatorios" element={<PlaceholderPage title="Relatórios" />} />
