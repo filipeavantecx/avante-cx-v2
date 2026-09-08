@@ -109,3 +109,23 @@ export async function atualizarCliente(id, dados) {
 export async function resumoJornadaCliente(clienteId) {
   return apiFetch(`/crm-jornada/resumo/${encodeURIComponent(clienteId)}`)
 }
+
+export async function criarMetaJornada(dados) {
+  return apiFetch('/crm-jornada/metas', { method: 'POST', body: JSON.stringify(dados) })
+}
+
+export async function atualizarMetaJornada(id, dados) {
+  return apiFetch(`/crm-jornada/metas/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(dados) })
+}
+
+export async function criarAtividadeJornada(dados) {
+  return apiFetch('/crm-jornada/atividades', { method: 'POST', body: JSON.stringify(dados) })
+}
+
+export async function atualizarAtividadeJornada(id, dados) {
+  return apiFetch(`/crm-jornada/atividades/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(dados) })
+}
+
+export async function criarSessaoJornada(dados) {
+  return apiFetch('/crm-jornada/sessoes', { method: 'POST', body: JSON.stringify(dados) })
+}
