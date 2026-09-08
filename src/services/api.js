@@ -90,3 +90,18 @@ export async function listarClientes() {
 export async function obterCliente(id) {
   return apiFetch(`/clientes/${encodeURIComponent(id)}`)
 }
+
+
+export async function criarCliente(dados) {
+  return apiFetch('/clientes', {
+    method: 'POST',
+    body: JSON.stringify(dados)
+  })
+}
+
+export async function atualizarCliente(id, dados) {
+  return apiFetch(`/clientes/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify(dados)
+  })
+}

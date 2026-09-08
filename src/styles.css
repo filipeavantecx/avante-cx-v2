@@ -520,3 +520,127 @@ button, input { font: inherit; }
   .modal-backdrop { padding: 10px; }
   .client-modal { padding: 18px; max-height: calc(100vh - 20px); }
 }
+
+/* Clientes v2 - cadastro e edição */
+.clients-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.primary-button {
+  border: 1px solid #e21f68;
+  border-radius: 10px;
+  padding: 10px 15px;
+  background: #e21f68;
+  color: #fff;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.primary-button:hover { filter: brightness(.96); }
+.primary-button:disabled { opacity: .6; cursor: wait; }
+
+.clients-feedback {
+  margin: 0;
+}
+
+.success-box {
+  border: 1px solid #b7e7c6;
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: #effbf3;
+  color: #216e39;
+  font-weight: 700;
+}
+
+.clients-actions-cell {
+  white-space: nowrap;
+}
+
+.client-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid #edf0f4;
+}
+
+.client-form-modal {
+  width: min(960px, 100%);
+}
+
+.client-form-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.client-form-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.client-form-field span {
+  color: #596274;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+
+.client-form-field input,
+.client-form-field select,
+.client-form-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #d8deea;
+  border-radius: 10px;
+  background: #fff;
+  color: #101522;
+  padding: 10px 12px;
+  font: inherit;
+  outline: none;
+}
+
+.client-form-field input,
+.client-form-field select {
+  min-height: 42px;
+}
+
+.client-form-field textarea {
+  resize: vertical;
+  min-height: 100px;
+}
+
+.client-form-field input:focus,
+.client-form-field select:focus,
+.client-form-field textarea:focus {
+  border-color: #ff1b6f;
+  box-shadow: 0 0 0 3px rgba(255, 27, 111, .08);
+}
+
+.client-form-field-wide {
+  grid-column: span 2;
+}
+
+.client-form-field-full {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 900px) {
+  .client-form-grid { grid-template-columns: 1fr 1fr; }
+  .client-form-field-wide { grid-column: 1 / -1; }
+}
+
+@media (max-width: 620px) {
+  .clients-heading-actions { flex-direction: column; align-items: stretch; }
+  .client-form-grid { grid-template-columns: 1fr; }
+  .client-form-field-wide,
+  .client-form-field-full { grid-column: auto; }
+  .client-modal-footer { flex-direction: column-reverse; }
+}
