@@ -105,3 +105,7 @@ export async function atualizarCliente(id, dados) {
     body: JSON.stringify(dados)
   })
 }
+
+export async function resumoJornadaCliente(clienteId) {
+  return apiFetch(`/crm-jornada/resumo/${encodeURIComponent(clienteId)}`)
+}
