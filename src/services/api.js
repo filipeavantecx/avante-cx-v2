@@ -129,3 +129,32 @@ export async function atualizarAtividadeJornada(id, dados) {
 export async function criarSessaoJornada(dados) {
   return apiFetch('/crm-jornada/sessoes', { method: 'POST', body: JSON.stringify(dados) })
 }
+
+
+export async function carregarAgendaModulo(periodoDias = 30) {
+  return apiFetch(`/crm-agenda/modulo?periodoDias=${encodeURIComponent(periodoDias)}`)
+}
+
+export async function statusGoogleAgenda() {
+  return apiFetch('/crm-agenda/google-status')
+}
+
+export async function criarCompromissoAgenda(dados) {
+  return apiFetch('/crm-agenda', {
+    method: 'POST',
+    body: JSON.stringify(dados)
+  })
+}
+
+export async function atualizarCompromissoAgenda(id, dados) {
+  return apiFetch(`/crm-agenda/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify(dados)
+  })
+}
+
+export async function cancelarCompromissoAgenda(id) {
+  return apiFetch(`/crm-agenda/${encodeURIComponent(id)}/cancelar`, {
+    method: 'PATCH'
+  })
+}
