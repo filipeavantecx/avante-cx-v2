@@ -28,9 +28,7 @@ button, input { font: inherit; }
 
 /* =========================================================
    AVANTE CX v2.0 — Login executivo
-   Referência visual aprovada em 08/09/2026.
-   O painel direito é HTML/CSS funcional; a arte aprovada é
-   utilizada somente no painel visual esquerdo.
+   Ajuste para exibir a arte completa sem cortes
    ========================================================= */
 
 .sr-only {
@@ -49,7 +47,7 @@ button, input { font: inherit; }
   min-height: 100vh;
   width: 100%;
   display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(470px, .92fr);
+  grid-template-columns: minmax(0, 1.22fr) minmax(420px, 0.78fr);
   background: #070707;
   overflow: hidden;
 }
@@ -57,8 +55,14 @@ button, input { font: inherit; }
 .login-v2-visual {
   min-height: 100vh;
   position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(18px, 2vw, 28px);
+  background:
+    radial-gradient(circle at 8% 10%, rgba(255, 73, 156, 0.10), transparent 20%),
+    linear-gradient(180deg, #060607 0%, #070707 100%);
   overflow: hidden;
-  background: #080707;
 }
 
 .login-v2-visual::after {
@@ -67,26 +71,28 @@ button, input { font: inherit; }
   inset: 0;
   pointer-events: none;
   background:
-    linear-gradient(90deg, transparent 72%, rgba(7, 7, 7, .72) 100%),
-    linear-gradient(180deg, transparent 70%, rgba(7, 7, 7, .18) 100%);
+    linear-gradient(90deg, rgba(0, 0, 0, 0.08) 0%, rgba(0, 0, 0, 0.12) 100%);
 }
 
 .login-v2-visual-image {
-  position: absolute;
-  inset: 0;
+  position: relative;
+  display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  max-width: 100%;
+  max-height: calc(100vh - 36px);
+  object-fit: contain;
   object-position: center center;
   user-select: none;
   -webkit-user-drag: none;
+  filter: drop-shadow(0 18px 35px rgba(0, 0, 0, 0.18));
 }
 
 .login-v2-access {
   min-height: 100vh;
   display: grid;
   place-items: center;
-  padding: clamp(28px, 4vw, 72px);
+  padding: clamp(24px, 3vw, 42px);
   position: relative;
   isolation: isolate;
   background:
@@ -101,12 +107,17 @@ button, input { font: inherit; }
   top: 0;
   bottom: 0;
   width: 1px;
-  background: linear-gradient(180deg, transparent, rgba(246, 92, 169, .35), transparent);
+  background: linear-gradient(
+    180deg,
+    transparent,
+    rgba(246, 92, 169, .35),
+    transparent
+  );
 }
 
 .login-v2-card {
-  width: min(680px, 100%);
-  padding: clamp(42px, 5vw, 72px) clamp(34px, 4.6vw, 66px);
+  width: min(430px, 100%);
+  padding: clamp(34px, 3.4vw, 52px) clamp(28px, 3vw, 40px);
   border-radius: 30px;
   border: 1px solid rgba(255, 111, 181, .92);
   background:
@@ -120,14 +131,14 @@ button, input { font: inherit; }
 
 .login-v2-heading {
   text-align: center;
-  margin-bottom: 34px;
+  margin-bottom: 28px;
 }
 
 .login-v2-heading h1 {
   margin: 0;
   color: #fff;
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: clamp(36px, 3.1vw, 50px);
+  font-size: clamp(32px, 2.6vw, 48px);
   line-height: 1.08;
   font-weight: 700;
   letter-spacing: -.025em;
@@ -137,7 +148,7 @@ button, input { font: inherit; }
   display: block;
   width: 64px;
   height: 2px;
-  margin: 22px auto 24px;
+  margin: 18px auto 20px;
   background: #f05a9f;
   border-radius: 999px;
   box-shadow: 0 0 18px rgba(240, 90, 159, .25);
@@ -146,25 +157,25 @@ button, input { font: inherit; }
 .login-v2-heading p {
   margin: 0;
   color: #d1d1d4;
-  font-size: clamp(17px, 1.3vw, 21px);
+  font-size: clamp(15px, 1.05vw, 18px);
   line-height: 1.55;
   font-weight: 400;
 }
 
 .login-v2-fields {
   display: grid;
-  gap: 20px;
+  gap: 14px;
 }
 
 .login-v2-field {
-  min-height: 70px;
+  min-height: 56px;
   display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) auto;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 14px;
-  padding: 0 20px;
+  gap: 12px;
+  padding: 0 16px;
   border: 1px solid rgba(255,255,255,.21);
-  border-radius: 15px;
+  border-radius: 13px;
   background: rgba(255,255,255,.012);
   transition: border-color .2s ease, box-shadow .2s ease, background .2s ease;
 }
@@ -177,8 +188,8 @@ button, input { font: inherit; }
 
 .login-v2-field-icon,
 .login-v2-eye {
-  width: 30px;
-  height: 30px;
+  width: 24px;
+  height: 24px;
   display: grid;
   place-items: center;
   color: #c6c6ca;
@@ -186,8 +197,8 @@ button, input { font: inherit; }
 
 .login-v2-field-icon svg,
 .login-v2-eye svg {
-  width: 25px;
-  height: 25px;
+  width: 20px;
+  height: 20px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.55;
@@ -202,8 +213,8 @@ button, input { font: inherit; }
   outline: 0;
   background: transparent;
   color: #fff;
-  font-size: 20px;
-  padding: 19px 0;
+  font-size: 16px;
+  padding: 16px 0;
 }
 
 .login-v2-field input::placeholder {
@@ -229,20 +240,20 @@ button, input { font: inherit; }
 }
 
 .login-v2-options {
-  margin: 24px 0 30px;
+  margin: 18px 0 24px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
+  gap: 16px;
 }
 
 .login-v2-remember {
   display: inline-flex;
   align-items: center;
-  gap: 11px;
+  gap: 10px;
   cursor: pointer;
   color: #f2f2f3;
-  font-size: 16px;
+  font-size: 14px;
   user-select: none;
   position: relative;
 }
@@ -254,15 +265,15 @@ button, input { font: inherit; }
 }
 
 .login-v2-check {
-  width: 28px;
-  height: 28px;
+  width: 22px;
+  height: 22px;
   display: grid;
   place-items: center;
-  border-radius: 7px;
+  border-radius: 6px;
   border: 1px solid rgba(255,255,255,.22);
   background: rgba(255,255,255,.04);
   color: transparent;
-  font-size: 19px;
+  font-size: 15px;
   font-weight: 800;
   line-height: 1;
   transition: .18s ease;
@@ -290,7 +301,7 @@ button, input { font: inherit; }
 }
 
 .login-v2-link {
-  font-size: 16px;
+  font-size: 14px;
 }
 
 .login-v2-link:hover,
@@ -303,7 +314,7 @@ button, input { font: inherit; }
 }
 
 .login-v2-message {
-  margin: -12px 0 18px;
+  margin: -8px 0 16px;
   padding: 11px 14px;
   border-radius: 10px;
   font-size: 13px;
@@ -324,16 +335,16 @@ button, input { font: inherit; }
 
 .login-v2-submit {
   width: 100%;
-  min-height: 70px;
+  min-height: 58px;
   border: 0;
   border-radius: 999px;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 20px;
+  gap: 16px;
   background: linear-gradient(90deg, #ff7fba 0%, #f34d9a 100%);
   color: #090909;
-  font-size: 20px;
+  font-size: 17px;
   font-weight: 800;
   cursor: pointer;
   box-shadow:
@@ -360,14 +371,14 @@ button, input { font: inherit; }
 }
 
 .login-v2-arrow {
-  font-size: 31px;
+  font-size: 28px;
   line-height: 1;
   transform: translateY(-1px);
 }
 
 .login-v2-divider {
   height: 1px;
-  margin: 52px 0 29px;
+  margin: 28px 0 18px;
   background: rgba(255,255,255,.24);
 }
 
@@ -375,7 +386,7 @@ button, input { font: inherit; }
   margin: 0;
   color: #d7d7da;
   text-align: center;
-  font-size: 16px;
+  font-size: 14px;
   line-height: 1.5;
 }
 
@@ -383,21 +394,17 @@ button, input { font: inherit; }
   font-size: inherit;
 }
 
-@media (max-width: 1120px) {
+@media (max-width: 1180px) {
   .login-v2-screen {
-    grid-template-columns: .95fr 1.05fr;
+    grid-template-columns: minmax(0, 1.12fr) minmax(390px, 0.88fr);
   }
 
-  .login-v2-access {
-    padding: 30px;
-  }
-
-  .login-v2-card {
-    padding: 46px 38px;
+  .login-v2-visual {
+    padding: 16px;
   }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 980px) {
   .login-v2-screen {
     display: block;
     min-height: 100vh;
@@ -409,11 +416,16 @@ button, input { font: inherit; }
     position: fixed;
     inset: 0;
     min-height: 100vh;
-    opacity: .22;
+    opacity: .20;
+    padding: 20px;
   }
 
   .login-v2-visual::after {
     background: rgba(5,5,6,.72);
+  }
+
+  .login-v2-visual-image {
+    max-height: 100vh;
   }
 
   .login-v2-access {
@@ -422,11 +434,13 @@ button, input { font: inherit; }
     background: transparent;
   }
 
-  .login-v2-access::before { display: none; }
+  .login-v2-access::before {
+    display: none;
+  }
 
   .login-v2-card {
     width: min(620px, 100%);
-    padding: 42px 30px;
+    padding: 38px 26px;
     border-radius: 24px;
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
@@ -435,43 +449,45 @@ button, input { font: inherit; }
 
 @media (max-width: 560px) {
   .login-v2-card {
-    padding: 36px 22px 30px;
+    padding: 32px 20px 26px;
     border-radius: 20px;
   }
 
   .login-v2-heading h1 {
-    font-size: 32px;
+    font-size: 30px;
   }
 
   .login-v2-heading p,
   .login-v2-field input {
-    font-size: 16px;
+    font-size: 15px;
   }
 
-  .login-v2-desktop-break { display: none; }
+  .login-v2-desktop-break {
+    display: none;
+  }
 
   .login-v2-field {
-    min-height: 62px;
-    border-radius: 13px;
-    padding: 0 15px;
+    min-height: 54px;
+    border-radius: 12px;
+    padding: 0 14px;
   }
 
   .login-v2-options {
     align-items: flex-start;
     flex-direction: column;
-    gap: 14px;
+    gap: 12px;
   }
 
   .login-v2-submit {
-    min-height: 62px;
+    min-height: 56px;
   }
 
   .login-v2-divider {
-    margin: 36px 0 24px;
+    margin: 26px 0 18px;
   }
 
   .login-v2-admin {
-    font-size: 14px;
+    font-size: 13px;
   }
 }
 
