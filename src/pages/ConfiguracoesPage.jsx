@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { CalendarCheck2, CheckCircle2, Database, RefreshCw, ShieldCheck, UserRound, Wrench } from 'lucide-react'
+import { CalendarCheck2, CheckCircle2, Database, RefreshCw, ShieldCheck, Wrench } from 'lucide-react'
+import BrandLogo from '../components/BrandLogo'
+import Avatar, { getPhotoSource } from '../components/Avatar'
 import { statusConfiguracaoCrm, listarBancosFinanceiro, statusGoogleAgenda, meCrm } from '../services/api'
 
 const rotulos={clientes:'Clientes',leads:'Leads',oportunidades:'Oportunidades',financeiro:'Financeiro',jornada:'Jornada',sessoes:'Sessões',agenda:'Agenda',funcionarios:'Funcionários',usuarios:'Usuários'}
@@ -36,8 +38,8 @@ export default function ConfiguracoesPage(){
 
     <div className="settings-grid top">
       <article className="panel settings-card"><span className="eyebrow pink">SISTEMA</span><h2>Informações gerais</h2><div className="settings-lines"><div><span>Projeto</span><b>AVANTE</b></div><div><span>Sistema</span><b>AVANTE CX</b></div><div><span>Versão</span><b>2.0</b></div><div><span>API</span><b>{d.status?.status||'ONLINE'}</b></div></div></article>
-      <article className="panel settings-card"><span className="eyebrow pink">USUÁRIO CONECTADO</span><h2>Conta e perfil</h2><div className="connected-user"><div className="user-avatar"><UserRound size={20}/></div><div><b>{usuario.nome||usuario.NOME||'Usuário AVANTE CX'}</b><span>{usuario.email||usuario.EMAIL||'Sessão autenticada'}</span><small>{usuario.perfil||usuario.PERFIL||'Perfil ativo'}</small></div></div></article>
-      <article className="panel settings-card"><span className="eyebrow pink">IDENTIDADE VISUAL</span><h2>Marca AVANTE CX</h2><div className="identity-preview"><div className="brand-mark">A</div><div><b>AVANTE CX</b><span>CRM DE GESTÃO · VERSÃO 2.0</span></div></div><p className="muted">Identidade preservada no frontend v2.0, sem sobrescrever arquivos da versão anterior.</p></article>
+      <article className="panel settings-card"><span className="eyebrow pink">USUÁRIO CONECTADO</span><h2>Conta e perfil</h2><div className="connected-user"><Avatar name={usuario.nome||usuario.NOME||'Usuário AVANTE CX'} src={getPhotoSource(usuario)} size="lg"/><div><b>{usuario.nome||usuario.NOME||'Usuário AVANTE CX'}</b><span>{usuario.email||usuario.EMAIL||'Sessão autenticada'}</span><small>{usuario.perfil||usuario.PERFIL||'Perfil ativo'}</small></div></div></article>
+      <article className="panel settings-card"><span className="eyebrow pink">IDENTIDADE VISUAL</span><h2>Marca AVANTE CX</h2><div className="identity-preview identity-preview-brand"><BrandLogo inverse={false}/></div><p className="muted">Logo oficial da experiência AVANTE CX v2.0 aplicada na navegação e nas telas administrativas.</p></article>
       <article className="panel settings-card"><span className="eyebrow pink">GOOGLE AGENDA</span><h2>Integração de reuniões e sessões</h2><div className="integration-status"><CalendarCheck2 size={22}/><div><b>{d.google?.conectado===true||d.google?.ok===true?'Conectado':'Verificar conexão'}</b><span>Calendário sincronizado com a Agenda AVANTE CX.</span></div></div><button className="btn-secondary full" onClick={()=>nav('/agenda')}>Abrir Google Agenda no sistema</button></article>
     </div>
 

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { listarUsuariosCrm, criarUsuarioCrm, atualizarUsuarioCrm, redefinirSenhaUsuarioCrm } from '../services/api'
+import { Camera, ImagePlus, Trash2 } from 'lucide-react'
+import { listarUsuariosCrm, criarUsuarioCrm, atualizarUsuarioCrm, redefinirSenhaUsuarioCrm, atualizarFuncionario } from '../services/api'
+import Avatar, { getPhotoSource, imageFileToOptimizedDataUrl } from '../components/Avatar'
 
 const perms=['PODE_DASHBOARD','PODE_CLIENTES','PODE_JORNADA','PODE_FINANCEIRO','PODE_PRODUTOS','PODE_AGENDA','PODE_FUNCIONARIOS','PODE_RELATORIOS','PODE_CONFIGURACOES','PODE_USUARIOS']
 const perfilPadrao={
@@ -10,31 +12,83 @@ const perfilPadrao={
   COLABORADOR:{PODE_DASHBOARD:true,PODE_CLIENTES:true,PODE_JORNADA:true,PODE_FINANCEIRO:false,PODE_PRODUTOS:false,PODE_AGENDA:true,PODE_FUNCIONARIOS:false,PODE_RELATORIOS:false,PODE_CONFIGURACOES:false,PODE_USUARIOS:false},
   VISUALIZADOR:{PODE_DASHBOARD:true,PODE_CLIENTES:true,PODE_JORNADA:false,PODE_FINANCEIRO:false,PODE_PRODUTOS:false,PODE_AGENDA:true,PODE_FUNCIONARIOS:false,PODE_RELATORIOS:true,PODE_CONFIGURACOES:false,PODE_USUARIOS:false}
 }
-const criarNovo=()=>({nome:'',email:'',login:'',perfil:'GESTOR',status:'ATIVO',idFuncionario:'',senhaTemporaria:'',permissoes:{...perfilPadrao.GESTOR}})
+const criarNovo=()=>({nome:'',email:'',login:'',perfil:'GESTOR',status:'ATIVO',idFuncionario:'',senhaTemporaria:'',fotoPreview:'',fotoPendente:'',removerFoto:false,permissoes:{...perfilPadrao.GESTOR}})
 
 export default function UsuariosPage(){
   const [d,setD]=useState({usuarios:[],perfis:[],funcionarios:[]}),[q,setQ]=useState(''),[ed,setEd]=useState(null),[erro,setErro]=useState('')
-  async function load(){try{setErro('');const r=await listarUsuariosCrm();const usuarios=(r.usuarios||[]).map(x=>({raw:x,usuarioId:x.USUARIO_ID,nome:x.NOME,email:x.EMAIL,login:x.LOGIN,perfil:x.PERFIL,status:x.STATUS,idFuncionario:x.ID_FUNCIONARIO,primeiroAcesso:x.PRIMEIRO_ACESSO,temSenha:x.TEM_SENHA,ultimoAcesso:x.ULTIMO_ACESSO,permissoes:Object.fromEntries(perms.map(p=>[p,x[p]===true]))}));setD({...r,usuarios})}catch(e){setErro(e.message)}}
+
+  async function load(){
+    try{
+      setErro('')
+      const r=await listarUsuariosCrm()
+      const funcionarios=r.funcionarios||[]
+      const porId=new Map(funcionarios.map(f=>[String(f.FUNCIONARIO_ID||f.funcionario_id||f.id||''),f]))
+      const usuarios=(r.usuarios||[]).map(x=>{
+        const idFuncionario=x.ID_FUNCIONARIO||x.id_funcionario||''
+        const funcionario=porId.get(String(idFuncionario))||{}
+        const foto=getPhotoSource(x)||getPhotoSource(funcionario)
+        return {
+          raw:x,usuarioId:x.USUARIO_ID||x.usuario_id||x.id,nome:x.NOME||x.nome,email:x.EMAIL||x.email,login:x.LOGIN||x.login,
+          perfil:x.PERFIL||x.perfil,status:x.STATUS||x.status,idFuncionario,primeiroAcesso:x.PRIMEIRO_ACESSO??x.primeiro_acesso,
+          temSenha:x.TEM_SENHA??x.tem_senha,ultimoAcesso:x.ULTIMO_ACESSO||x.ultimo_acesso,foto,
+          permissoes:Object.fromEntries(perms.map(p=>[p,x[p]===true||x[p.toLowerCase()]===true]))
+        }
+      })
+      setD({...r,funcionarios,usuarios})
+    }catch(e){setErro(e.message)}
+  }
+
   useEffect(()=>{load()},[])
   const lista=useMemo(()=>(d.usuarios||[]).filter(x=>JSON.stringify(x).toLowerCase().includes(q.toLowerCase())),[d,q])
+
   function mudarPerfil(perfil){const base=perfilPadrao[perfil]||perfilPadrao.VISUALIZADOR;setEd({...ed,perfil,permissoes:{...base,PODE_AGENDA:true}})}
-  async function save(){try{const id=ed.usuarioId;const payload={nome:ed.nome,email:ed.email,login:ed.login,perfil:ed.perfil,status:ed.status,idFuncionario:ed.idFuncionario,senhaTemporaria:ed.senhaTemporaria||'',...ed.permissoes,PODE_AGENDA:true};id?await atualizarUsuarioCrm(id,payload):await criarUsuarioCrm(payload);setEd(null);await load()}catch(e){setErro(e.message)}}
+
+  async function selecionarFoto(event){
+    const file=event.target.files?.[0]
+    if(!file)return
+    try{
+      const dataUrl=await imageFileToOptimizedDataUrl(file,{maxSize:360,quality:.76})
+      setEd(v=>({...v,fotoPreview:dataUrl,fotoPendente:dataUrl,removerFoto:false}))
+    }catch(e){setErro(e.message);event.target.value=''}
+  }
+
+  async function save(){
+    try{
+      setErro('')
+      if((ed.fotoPendente||ed.removerFoto)&&!ed.idFuncionario){
+        throw new Error('Para salvar a foto do usuário, vincule este usuário a um funcionário. A v2.0 usa a mesma foto do cadastro de funcionário, evitando imagens duplicadas.')
+      }
+      const id=ed.usuarioId
+      const payload={nome:ed.nome,email:ed.email,login:ed.login,perfil:ed.perfil,status:ed.status,idFuncionario:ed.idFuncionario,senhaTemporaria:ed.senhaTemporaria||'',...ed.permissoes,PODE_AGENDA:true}
+      id?await atualizarUsuarioCrm(id,payload):await criarUsuarioCrm(payload)
+
+      if(ed.idFuncionario&&(ed.fotoPendente||ed.removerFoto)){
+        await atualizarFuncionario(ed.idFuncionario,{foto_data_url:ed.removerFoto?'':ed.fotoPendente})
+      }
+      setEd(null)
+      await load()
+    }catch(e){setErro(e.message)}
+  }
+
   async function senha(x){if(!confirm('Gerar uma nova senha temporária para este usuário?'))return;try{const r=await redefinirSenhaUsuarioCrm(x.usuarioId);alert('Nova senha temporária: '+(r.senhaTemporaria||'gerada com sucesso'))}catch(e){setErro(e.message)}}
+
   return <>
-    <div className="page-heading row-between"><div><span className="eyebrow">SEGURANÇA V2.0</span><h1>Usuários e Acessos</h1><p>Perfis, vínculo com funcionário e permissões preservados conforme a versão anterior.</p></div><button className="btn-primary" onClick={()=>setEd(criarNovo())}>+ Novo usuário</button></div>
+    <div className="page-heading row-between"><div><span className="eyebrow">SEGURANÇA V2.0</span><h1>Usuários e Acessos</h1><p>Perfis, foto, vínculo com funcionário e permissões preservados conforme a versão anterior.</p></div><button className="btn-primary" onClick={()=>setEd(criarNovo())}>+ Novo usuário</button></div>
     {erro&&<div className="error-box">{erro}</div>}
     <div className="kpi-grid compact user-kpis"><article className="kpi-card"><span>Total</span><strong>{d.usuarios.length}</strong><small>Usuários cadastrados</small></article><article className="kpi-card"><span>Ativos</span><strong>{d.usuarios.filter(x=>String(x.status).toUpperCase()!=='INATIVO').length}</strong><small>Acesso liberado</small></article><article className="kpi-card"><span>Administradores</span><strong>{d.usuarios.filter(x=>x.perfil==='ADMINISTRADOR').length}</strong><small>Acesso total</small></article><article className="kpi-card"><span>Primeiro acesso</span><strong>{d.usuarios.filter(x=>x.primeiroAcesso===true).length}</strong><small>Senha temporária</small></article></div>
-    <article className="panel"><input className="search-input" placeholder="Buscar usuário..." value={q} onChange={e=>setQ(e.target.value)}/><div className="data-table"><div className="table-row table-head"><span>Usuário</span><span>Login</span><span>Perfil / status</span><span>Senha / último acesso</span><span>Ações</span></div>{lista.map(x=><div className="table-row" key={x.usuarioId}><span><b>{x.nome}</b><small>{x.email}</small></span><span>{x.login}</span><span>{x.perfil}<small>{x.status}</small></span><span>{x.temSenha?(x.primeiroAcesso?'Temporária':'Definida'):'Não cadastrada'}<small>{x.ultimoAcesso?new Date(x.ultimoAcesso).toLocaleString('pt-BR'):'Sem acesso registrado'}</small></span><span className="actions"><button onClick={()=>setEd({...x,senhaTemporaria:''})}>Editar</button><button onClick={()=>senha(x)}>Senha</button></span></div>)}</div></article>
-    {ed&&<div className="modal-backdrop"><div className="modal-card wide"><div className="modal-head"><h2>{ed.usuarioId?'Editar':'Novo'} usuário</h2><button onClick={()=>setEd(null)}>×</button></div><div className="form-grid">
-      <label>Nome<input value={ed.nome??''} onChange={e=>setEd({...ed,nome:e.target.value})}/></label>
-      <label>E-mail<input value={ed.email??''} onChange={e=>setEd({...ed,email:e.target.value})}/></label>
-      <label>Login<input value={ed.login??''} onChange={e=>setEd({...ed,login:e.target.value})}/></label>
-      <label>Perfil<select value={ed.perfil||'GESTOR'} onChange={e=>mudarPerfil(e.target.value)}>{(d.perfis||Object.keys(perfilPadrao)).map(p=><option key={p}>{p}</option>)}</select></label>
-      <label>Status<select value={ed.status||'ATIVO'} onChange={e=>setEd({...ed,status:e.target.value})}><option>ATIVO</option><option>INATIVO</option></select></label>
-      <label>Funcionário vinculado<select value={ed.idFuncionario||''} onChange={e=>setEd({...ed,idFuncionario:e.target.value})}><option value="">Sem vínculo</option>{(d.funcionarios||[]).map(f=><option key={f.FUNCIONARIO_ID} value={f.FUNCIONARIO_ID}>{f.NOME_COMPLETO}</option>)}</select></label>
-      <label>{ed.usuarioId?'Nova senha temporária (opcional)':'Senha temporária'}<input type="password" value={ed.senhaTemporaria||''} onChange={e=>setEd({...ed,senhaTemporaria:e.target.value})}/></label>
-    </div>
-    <h3>Permissões</h3><div className="permission-grid">{perms.map(p=><label key={p}><input type="checkbox" disabled={p==='PODE_AGENDA'} checked={p==='PODE_AGENDA'||ed.permissoes?.[p]===true} onChange={e=>setEd({...ed,permissoes:{...(ed.permissoes||{}),[p]:e.target.checked,PODE_AGENDA:true}})}/>{p.replace('PODE_','').replaceAll('_',' ')}</label>)}</div>
-    <div className="modal-actions"><button className="btn-secondary" onClick={()=>setEd(null)}>Cancelar</button><button className="btn-primary" onClick={save}>Salvar</button></div></div></div>}
+    <article className="panel"><input className="search-input" placeholder="Buscar usuário..." value={q} onChange={e=>setQ(e.target.value)}/><div className="data-table"><div className="table-row table-head"><span>Usuário</span><span>Login</span><span>Perfil / status</span><span>Senha / último acesso</span><span>Ações</span></div>{lista.map(x=><div className="table-row" key={x.usuarioId}><span className="person-cell"><Avatar name={x.nome} src={x.foto} size="sm"/><span><b>{x.nome}</b><small>{x.email}</small></span></span><span>{x.login}</span><span>{x.perfil}<small>{x.status}</small></span><span>{x.temSenha?(x.primeiroAcesso?'Temporária':'Definida'):'Não cadastrada'}<small>{x.ultimoAcesso?new Date(x.ultimoAcesso).toLocaleString('pt-BR'):'Sem acesso registrado'}</small></span><span className="actions"><button onClick={()=>setEd({...x,senhaTemporaria:'',fotoPreview:x.foto||'',fotoPendente:'',removerFoto:false})}>Editar</button><button onClick={()=>senha(x)}>Senha</button></span></div>)}</div></article>
+    {ed&&<div className="modal-backdrop"><div className="modal-card wide"><div className="modal-head"><h2>{ed.usuarioId?'Editar':'Novo'} usuário</h2><button onClick={()=>setEd(null)}>×</button></div>
+      <div className="profile-editor"><Avatar name={ed.nome} src={ed.removerFoto?'':(ed.fotoPendente||ed.fotoPreview)} size="xl"/><div className="profile-editor-actions"><b>Foto do usuário</b><span>A foto é sincronizada com o funcionário vinculado.</span><div><label className="btn-secondary file-button"><ImagePlus size={15}/>Selecionar foto<input type="file" accept="image/jpeg,image/png,image/webp" onChange={selecionarFoto}/></label>{(ed.fotoPendente||ed.fotoPreview)&&<button className="btn-secondary danger-soft" type="button" onClick={()=>setEd(v=>({...v,fotoPendente:'',fotoPreview:'',removerFoto:true}))}><Trash2 size={15}/>Remover</button>}</div></div></div>
+      <div className="form-grid">
+        <label>Nome<input value={ed.nome??''} onChange={e=>setEd({...ed,nome:e.target.value})}/></label>
+        <label>E-mail<input value={ed.email??''} onChange={e=>setEd({...ed,email:e.target.value})}/></label>
+        <label>Login<input value={ed.login??''} onChange={e=>setEd({...ed,login:e.target.value})}/></label>
+        <label>Perfil<select value={ed.perfil||'GESTOR'} onChange={e=>mudarPerfil(e.target.value)}>{(d.perfis||Object.keys(perfilPadrao)).map(p=><option key={p}>{p}</option>)}</select></label>
+        <label>Status<select value={ed.status||'ATIVO'} onChange={e=>setEd({...ed,status:e.target.value})}><option>ATIVO</option><option>INATIVO</option></select></label>
+        <label>Funcionário vinculado<select value={ed.idFuncionario||''} onChange={e=>{const id=e.target.value;const f=(d.funcionarios||[]).find(item=>String(item.FUNCIONARIO_ID||item.funcionario_id||item.id)===String(id));setEd({...ed,idFuncionario:id,fotoPreview:ed.fotoPendente?ed.fotoPreview:getPhotoSource(f||{})})}}><option value="">Sem vínculo</option>{(d.funcionarios||[]).map(f=><option key={f.FUNCIONARIO_ID||f.funcionario_id||f.id} value={f.FUNCIONARIO_ID||f.funcionario_id||f.id}>{f.NOME_COMPLETO||f.nome_completo||f.nome}</option>)}</select></label>
+        <label>{ed.usuarioId?'Nova senha temporária (opcional)':'Senha temporária'}<input type="password" value={ed.senhaTemporaria||''} onChange={e=>setEd({...ed,senhaTemporaria:e.target.value})}/></label>
+      </div>
+      <h3>Permissões</h3><div className="permission-grid">{perms.map(p=><label key={p}><input type="checkbox" disabled={p==='PODE_AGENDA'} checked={p==='PODE_AGENDA'||ed.permissoes?.[p]===true} onChange={e=>setEd({...ed,permissoes:{...(ed.permissoes||{}),[p]:e.target.checked,PODE_AGENDA:true}})}/>{p.replace('PODE_','').replaceAll('_',' ')}</label>)}</div>
+      <div className="modal-actions"><button className="btn-secondary" onClick={()=>setEd(null)}>Cancelar</button><button className="btn-primary" onClick={save}>Salvar</button></div></div></div>}
   </>
 }
