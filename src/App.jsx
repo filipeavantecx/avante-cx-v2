@@ -14,4 +14,24 @@ import UsuariosPage from './pages/UsuariosPage'
 import ConfiguracoesPage from './pages/ConfiguracoesPage'
 import LoginPage from './pages/LoginPage'
 
-export default function App(){return <BrowserRouter><AuthProvider><Routes><Route path="/login" element={<LoginPage/>}/><Route element={<ProtectedRoute><AppLayout/></ProtectedRoute>}><Route index element={<DashboardPage/>}/><Route path="clientes" element={<ClientesPage/>}/><Route path="jornada" element={<JornadaPage/>}/><Route path="agenda" element={<AgendaPage/>}/><Route path="financeiro" element={<FinanceiroPage/>}/><Route path="catalogo" element={<CatalogoPage/>}/><Route path="funcionarios" element={<FuncionariosPage/>}/><Route path="relatorios" element={<RelatoriosPage/>}/><Route path="usuarios" element={<UsuariosPage/>}/><Route path="configuracoes" element={<ConfiguracoesPage/>}/></Route></Routes></AuthProvider></BrowserRouter>}
+const guard = (permission, component) => (
+  <ProtectedRoute permission={permission}>{component}</ProtectedRoute>
+)
+
+export default function App(){
+  return <BrowserRouter><AuthProvider><Routes>
+    <Route path="/login" element={<LoginPage/>}/>
+    <Route element={<ProtectedRoute><AppLayout/></ProtectedRoute>}>
+      <Route index element={guard('PODE_DASHBOARD', <DashboardPage/>)}/>
+      <Route path="clientes" element={guard('PODE_CLIENTES', <ClientesPage/>)}/>
+      <Route path="jornada" element={guard('PODE_JORNADA', <JornadaPage/>)}/>
+      <Route path="agenda" element={guard('PODE_AGENDA', <AgendaPage/>)}/>
+      <Route path="financeiro" element={guard('PODE_FINANCEIRO', <FinanceiroPage/>)}/>
+      <Route path="catalogo" element={guard('PODE_PRODUTOS', <CatalogoPage/>)}/>
+      <Route path="funcionarios" element={guard('PODE_FUNCIONARIOS', <FuncionariosPage/>)}/>
+      <Route path="relatorios" element={guard('PODE_RELATORIOS', <RelatoriosPage/>)}/>
+      <Route path="usuarios" element={guard('PODE_USUARIOS', <UsuariosPage/>)}/>
+      <Route path="configuracoes" element={guard('PODE_CONFIGURACOES', <ConfiguracoesPage/>)}/>
+    </Route>
+  </Routes></AuthProvider></BrowserRouter>
+}

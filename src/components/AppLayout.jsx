@@ -1,6 +1,5 @@
 import {
   CalendarDays,
-  ChartNoAxesCombined,
   CircleDollarSign,
   ContactRound,
   FileChartColumn,
@@ -16,20 +15,21 @@ import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
 const menu = [
-  ['/', 'Dashboard', Gauge],
-  ['/clientes', 'Clientes', ContactRound],
-  ['/jornada', 'Jornada', Waypoints],
-  ['/agenda', 'Agenda', CalendarDays],
-  ['/financeiro', 'Financeiro', CircleDollarSign],
-  ['/catalogo', 'Produtos / Serviços', PackageOpen],
-  ['/funcionarios', 'Funcionários', UsersRound],
-  ['/relatorios', 'Relatórios', FileChartColumn],
-  ['/usuarios', 'Usuários e Acessos', ShieldCheck],
-  ['/configuracoes', 'Configurações', Settings]
+  ['/', 'Dashboard', Gauge, 'PODE_DASHBOARD'],
+  ['/clientes', 'Clientes', ContactRound, 'PODE_CLIENTES'],
+  ['/jornada', 'Jornada', Waypoints, 'PODE_JORNADA'],
+  ['/agenda', 'Agenda', CalendarDays, 'PODE_AGENDA'],
+  ['/financeiro', 'Financeiro', CircleDollarSign, 'PODE_FINANCEIRO'],
+  ['/catalogo', 'Produtos / Serviços', PackageOpen, 'PODE_PRODUTOS'],
+  ['/funcionarios', 'Funcionários', UsersRound, 'PODE_FUNCIONARIOS'],
+  ['/relatorios', 'Relatórios', FileChartColumn, 'PODE_RELATORIOS'],
+  ['/usuarios', 'Usuários e Acessos', ShieldCheck, 'PODE_USUARIOS'],
+  ['/configuracoes', 'Configurações', Settings, 'PODE_CONFIGURACOES']
 ]
 
 export default function AppLayout() {
   const { user, logout } = useAuth()
+  const permissoes = user?.permissoes || {}
 
   return (
     <div className="app-shell">
@@ -43,19 +43,21 @@ export default function AppLayout() {
         </div>
 
         <nav>
-          {menu.map(([to, label, Icon]) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={to === '/'}
-              className={({ isActive }) =>
-                isActive ? 'menu-link active' : 'menu-link'
-              }
-            >
-              <Icon size={17} />
-              <span>{label}</span>
-            </NavLink>
-          ))}
+          {menu
+            .filter(([, , , permissao]) => permissoes[permissao] === true)
+            .map(([to, label, Icon]) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={to === '/'}
+                className={({ isActive }) =>
+                  isActive ? 'menu-link active' : 'menu-link'
+                }
+              >
+                <Icon size={17} />
+                <span>{label}</span>
+              </NavLink>
+            ))}
         </nav>
 
         <button className="logout-button" onClick={logout}>
