@@ -175,3 +175,37 @@ export async function criarLancamentoFluxo(dados) { return apiFetch('/fluxo-caix
 export async function listarBancosFinanceiro() { return apiFetch('/bancos-financeiro') }
 export async function gerarCobrancaInter(id,dados={}) { return apiFetch(`/financeiro/inter/contas-receber/${encodeURIComponent(id)}/gerar`, { method:'POST', body:JSON.stringify(dados) }) }
 export async function sincronizarCobrancaInter(id) { return apiFetch(`/financeiro/inter/contas-receber/${encodeURIComponent(id)}/sincronizar`, { method:'POST', body:'{}' }) }
+
+// Catálogo v2.0
+export async function listarProdutos(){ return apiFetch('/produtos') }
+export async function criarProduto(dados){ return apiFetch('/produtos',{method:'POST',body:JSON.stringify(dados)}) }
+export async function atualizarProduto(id,dados){ return apiFetch(`/produtos/${encodeURIComponent(id)}`,{method:'PUT',body:JSON.stringify(dados)}) }
+export async function alternarProduto(id,ativar){ return apiFetch(`/produtos/${encodeURIComponent(id)}/${ativar?'ativar':'inativar'}`,{method:'PATCH'}) }
+export async function listarPlanos(){ return apiFetch('/planos') }
+export async function criarPlano(dados){ return apiFetch('/planos',{method:'POST',body:JSON.stringify(dados)}) }
+export async function atualizarPlano(id,dados){ return apiFetch(`/planos/${encodeURIComponent(id)}`,{method:'PUT',body:JSON.stringify(dados)}) }
+export async function alternarPlano(id,ativar){ return apiFetch(`/planos/${encodeURIComponent(id)}/${ativar?'ativar':'inativar'}`,{method:'PATCH'}) }
+export async function listarMentores(){ return apiFetch('/mentores') }
+export async function criarMentor(dados){ return apiFetch('/mentores',{method:'POST',body:JSON.stringify(dados)}) }
+export async function atualizarMentor(id,dados){ return apiFetch(`/mentores/${encodeURIComponent(id)}`,{method:'PUT',body:JSON.stringify(dados)}) }
+export async function alternarMentor(id,ativar){ return apiFetch(`/mentores/${encodeURIComponent(id)}/${ativar?'ativar':'inativar'}`,{method:'PATCH'}) }
+
+// Funcionários
+export async function listarFuncionarios(){ return apiFetch('/funcionarios') }
+export async function criarFuncionario(dados){ return apiFetch('/funcionarios',{method:'POST',body:JSON.stringify(dados)}) }
+export async function atualizarFuncionario(id,dados){ return apiFetch(`/funcionarios/${encodeURIComponent(id)}`,{method:'PUT',body:JSON.stringify(dados)}) }
+export async function alternarFuncionario(id,ativar){ return apiFetch(`/funcionarios/${encodeURIComponent(id)}/${ativar?'reativar':'inativar'}`,{method:'PATCH'}) }
+
+// Relatórios
+export async function carregarRelatorios(periodo='MES_ATUAL'){ return apiFetch(`/auth/crm-relatorios?periodo=${encodeURIComponent(periodo)}`) }
+
+// Usuários e acessos
+export async function listarUsuariosCrm(){ return apiFetch('/auth/crm-usuarios') }
+export async function criarUsuarioCrm(dados){ return apiFetch('/auth/crm-usuarios',{method:'POST',body:JSON.stringify(dados)}) }
+export async function atualizarUsuarioCrm(id,dados){ return apiFetch(`/auth/crm-usuarios/${encodeURIComponent(id)}`,{method:'PATCH',body:JSON.stringify(dados)}) }
+export async function redefinirSenhaUsuarioCrm(id){ return apiFetch(`/auth/crm-usuarios/${encodeURIComponent(id)}/senha-temporaria`,{method:'POST',body:'{}'}) }
+
+// Configurações
+export async function statusConfiguracaoCrm(){ return apiFetch('/auth/crm-config-status') }
+export async function listarConfiguracoes(){ return apiFetch('/config-sistema') }
+export async function listarListasSistema(){ return apiFetch('/listas-sistema') }
