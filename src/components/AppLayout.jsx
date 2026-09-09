@@ -9,7 +9,8 @@ import {
   Settings,
   ShieldCheck,
   UsersRound,
-  Waypoints
+  Waypoints,
+  Clock3
 } from 'lucide-react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
@@ -30,6 +31,7 @@ const menu = [
 export default function AppLayout() {
   const { user, logout } = useAuth()
   const permissoes = user?.permissoes || {}
+  const agora = new Date()
 
   return (
     <div className="app-shell">
@@ -38,10 +40,11 @@ export default function AppLayout() {
           <div className="brand-mark">A</div>
           <div>
             <strong>AVANTE CX</strong>
-            <span>VERSÃO 2.0</span>
+            <span>CRM DE GESTÃO · 2.0</span>
           </div>
         </div>
 
+        <div className="sidebar-section-label">NAVEGAÇÃO</div>
         <nav>
           {menu
             .filter(([, , , permissao]) => permissoes[permissao] === true)
@@ -60,21 +63,25 @@ export default function AppLayout() {
             ))}
         </nav>
 
-        <button className="logout-button" onClick={logout}>
-          <LogOut size={17} />
-          Sair
-        </button>
+        <div className="sidebar-footer">
+          <div className="sidebar-version"><span>AVANTE CX</span><b>v2.0</b></div>
+          <button className="logout-button" onClick={logout}>
+            <LogOut size={17} />
+            Sair
+          </button>
+        </div>
       </aside>
 
       <main className="main-area">
         <header className="topbar">
-          <div>
+          <div className="topbar-user">
             <span className="eyebrow">AVANTE CX 2.0</span>
             <strong>{user?.nome || user?.login || 'Usuário'}</strong>
           </div>
-          <span className="profile-pill">
-            {user?.perfil || 'SEM PERFIL'}
-          </span>
+          <div className="topbar-meta">
+            <span className="topbar-clock"><Clock3 size={14}/>{agora.toLocaleDateString('pt-BR')}</span>
+            <span className="profile-pill">{user?.perfil || 'SEM PERFIL'}</span>
+          </div>
         </header>
 
         <section className="content">
