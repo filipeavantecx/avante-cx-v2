@@ -198,6 +198,8 @@ export default function ClientesPage() {
   const [anexosErro, setAnexosErro] = useState('')
   const [enviandoAnexo, setEnviandoAnexo] = useState(false)
   const [categoriaAnexo, setCategoriaAnexo] = useState('CONTRATO')
+  const [arquivosPendentes, setArquivosPendentes] = useState([])
+  const [arquivosPendentesErro, setArquivosPendentesErro] = useState('')
 
   async function carregarClientes() {
     setLoading(true)
@@ -279,6 +281,9 @@ export default function ClientesPage() {
     setModoForm('novo')
     setClienteBaseEdicao(null)
     setForm({ ...FORM_VAZIO })
+    setArquivosPendentes([])
+    setArquivosPendentesErro('')
+    setCategoriaAnexo('CONTRATO')
     setFormAberto(true)
   }
 
@@ -296,6 +301,9 @@ export default function ClientesPage() {
       setClienteBaseEdicao(completo)
       setForm(normalizarParaForm(completo))
       setModoForm('editar')
+      setArquivosPendentes([])
+      setArquivosPendentesErro('')
+      setCategoriaAnexo('CONTRATO')
       setFormAberto(true)
       setClienteSelecionado(null)
     } catch (e) {
@@ -411,6 +419,76 @@ export default function ClientesPage() {
     }
   }
 
+  function adicionarArquivosPendentes(listaArquivos) {
+    const lista = Array.from(listaArquivos || [])
+    if (!lista.length) return
+
+    const permitidos = [
+      'application/pdf',
+      'image/jpeg',
+      'image/png',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    ]
+    const maximo = 10 * 1024 * 1024
+    const validos = []
+    const rejeitados = []
+
+    lista.forEach((arquivo) => {
+      const extensaoValida = /\.(pdf|jpe?g|png|docx)$/i.test(arquivo.name || '')
+      if ((!permitidos.includes(arquivo.type) && !extensaoValida) || arquivo.size > maximo) {
+        rejeitados.push(arquivo.name || 'arquivo')
+        return
+      }
+      validos.push({
+        arquivo,
+        categoria: categoriaAnexo,
+        chave: `${arquivo.name}-${arquivo.size}-${arquivo.lastModified}-${Date.now()}-${Math.random()}`
+      })
+    })
+
+    if (validos.length) {
+      setArquivosPendentes((atuais) => [...atuais, ...validos])
+    }
+    setArquivosPendentesErro(
+      rejeitados.length
+        ? `Alguns arquivos não foram adicionados: ${rejeitados.join(', ')}. Use PDF, JPG, PNG ou DOCX com até 10 MB.`
+        : ''
+    )
+  }
+
+  function removerArquivoPendente(chave) {
+    setArquivosPendentes((atuais) => atuais.filter((item) => item.chave !== chave))
+  }
+
+  async function enviarArquivosPendentes(clienteId) {
+    if (!clienteId || arquivosPendentes.length === 0) return { enviados: 0, falhas: 0 }
+    let enviados = 0
+    let falhas = 0
+
+    for (const item of arquivosPendentes) {
+      try {
+        await anexarArquivoCliente(clienteId, item.arquivo, item.categoria)
+        enviados += 1
+      } catch {
+        falhas += 1
+      }
+    }
+
+    return { enviados, falhas }
+  }
+
+  function obterIdDaResposta(resposta, fallback = null) {
+    return (
+      resposta?.cliente?.id_cliente ||
+      resposta?.cliente?.id ||
+      resposta?.id_cliente ||
+      resposta?.id ||
+      fallback?.id_cliente ||
+      fallback?.id ||
+      null
+    )
+  }
+
   async function salvarCliente(e) {
     e.preventDefault()
     setErro('')
@@ -434,6 +512,7 @@ export default function ClientesPage() {
       }
 
       let resposta
+      let clienteId = null
 
       if (modoForm === 'editar') {
         const id = clienteBaseEdicao?.id_cliente || clienteBaseEdicao?.id
@@ -445,18 +524,38 @@ export default function ClientesPage() {
           ...clienteBaseEdicao,
           ...payloadForm
         })
+        clienteId = obterIdDaResposta(resposta, clienteBaseEdicao)
       } else {
         resposta = await criarCliente(payloadForm)
+        clienteId = obterIdDaResposta(resposta)
+      }
+
+      let mensagemArquivos = ''
+      if (arquivosPendentes.length) {
+        if (clienteId) {
+          const resultadoArquivos = await enviarArquivosPendentes(clienteId)
+          if (resultadoArquivos.enviados && !resultadoArquivos.falhas) {
+            mensagemArquivos = ` ${resultadoArquivos.enviados} arquivo(s) anexado(s) com sucesso.`
+          } else if (resultadoArquivos.enviados && resultadoArquivos.falhas) {
+            mensagemArquivos = ` ${resultadoArquivos.enviados} arquivo(s) anexado(s), mas ${resultadoArquivos.falhas} falharam.`
+          } else {
+            mensagemArquivos = ' Cliente salvo, mas a API ainda não aceitou os anexos.'
+          }
+        } else {
+          mensagemArquivos = ' Cliente salvo. Para anexar os arquivos, abra a ficha do cliente e tente novamente.'
+        }
       }
 
       setFormAberto(false)
       setClienteBaseEdicao(null)
       setForm({ ...FORM_VAZIO })
+      setArquivosPendentes([])
+      setArquivosPendentesErro('')
       setSucesso(
-        resposta?.mensagem ||
+        (resposta?.mensagem ||
           (modoForm === 'editar'
             ? 'Cliente atualizado com sucesso.'
-            : 'Cliente cadastrado com sucesso.')
+            : 'Cliente cadastrado com sucesso.')) + mensagemArquivos
       )
       await carregarClientes()
     } catch (e) {
@@ -744,6 +843,68 @@ export default function ClientesPage() {
                     onChange={(e) => alterarCampo('observacoes', e.target.value)}
                   />
                 </label>
+
+                <div className="client-form-field client-form-field-full client-form-files">
+                  <div className="client-form-files-title">
+                    <div>
+                      <span>Documentos e arquivos</span>
+                      <small>Anexe contratos, diagnósticos e outros documentos. Aceita PDF, JPG, PNG e DOCX de até 10 MB.</small>
+                    </div>
+                    <div className="client-files-upload">
+                      <select
+                        value={categoriaAnexo}
+                        onChange={(e) => setCategoriaAnexo(e.target.value)}
+                        disabled={salvando}
+                      >
+                        <option value="CONTRATO">Contrato</option>
+                        <option value="DIAGNOSTICO">Diagnóstico</option>
+                        <option value="OUTRO">Outro</option>
+                      </select>
+                      <label className="secondary-button client-file-picker">
+                        + Selecionar arquivo
+                        <input
+                          type="file"
+                          multiple
+                          accept=".pdf,application/pdf,.jpg,.jpeg,image/jpeg,.png,image/png,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                          disabled={salvando}
+                          onChange={(e) => {
+                            adicionarArquivosPendentes(e.target.files)
+                            e.target.value = ''
+                          }}
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  {arquivosPendentesErro && (
+                    <div className="api-message error client-files-message">{arquivosPendentesErro}</div>
+                  )}
+
+                  {arquivosPendentes.length === 0 ? (
+                    <div className="client-files-empty">Nenhum arquivo selecionado.</div>
+                  ) : (
+                    <div className="client-files-list client-form-files-list">
+                      {arquivosPendentes.map((item) => (
+                        <div className="client-file-row" key={item.chave}>
+                          <div>
+                            <strong>{item.arquivo.name}</strong>
+                            <span>{item.categoria} · {(item.arquivo.size / 1024 / 1024).toFixed(2)} MB</span>
+                          </div>
+                          <div className="client-file-actions">
+                            <button
+                              type="button"
+                              className="link-button danger-link"
+                              onClick={() => removerArquivoPendente(item.chave)}
+                              disabled={salvando}
+                            >
+                              Remover
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div className="client-modal-footer">
