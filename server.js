@@ -11,15 +11,45 @@ const dist = path.join(__dirname, 'dist')
 
 app.disable('x-powered-by')
 
+const csp = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: https:",
+  "font-src 'self'",
+  "connect-src 'self' https://avante-cx-api-production.up.railway.app https://app.avantecx.com.br",
+  "frame-ancestors 'none'"
+].join('; ')
+
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff')
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
+  res.setHeader('Content-Security-Policy', csp)
+  res.setHeader('X-Frame-Options', 'DENY')
+  res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
+  res.setHeader('Cache-Control', 'public, max-age=3600')
   next()
 })
 
+app.use('/assets', express.static(path.join(dist, 'assets'), {
+  index: false,
+  immutable: true,
+  maxAge: '1y',
+  setHeaders: (res) => {
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable')
+  }
+}))
+
 app.use(express.static(dist, { index: false, maxAge: '1h' }))
 
+app.get(['/', '/index.html'], (req, res) => {
+  res.setHeader('Cache-Control', 'no-store')
+  res.sendFile(path.join(dist, 'index.html'))
+})
+
 app.use((req, res) => {
+  res.setHeader('Cache-Control', 'no-store')
   res.sendFile(path.join(dist, 'index.html'))
 })
 
