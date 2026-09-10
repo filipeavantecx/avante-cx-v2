@@ -3,8 +3,53 @@ import {
   listarClientes,
   obterCliente,
   criarCliente,
-  atualizarCliente
+  atualizarCliente,
+  listarAnexosCliente,
+  anexarArquivoCliente,
+  excluirAnexoCliente,
+  baixarAnexoCliente
 } from '../services/api'
+
+
+
+function somenteDigitos(valor, limite) {
+  return String(valor ?? '').replace(/\D/g, '').slice(0, limite)
+}
+
+function mascararCpf(valor) {
+  const v = somenteDigitos(valor, 11)
+  return v
+    .replace(/^(\d{3})(\d)/, '$1.$2')
+    .replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3')
+    .replace(/(\d{3})(\d{1,2})$/, '$1-$2')
+}
+
+function mascararCnpj(valor) {
+  const v = somenteDigitos(valor, 14)
+  return v
+    .replace(/^(\d{2})(\d)/, '$1.$2')
+    .replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3')
+    .replace(/\.(\d{3})(\d)/, '.$1/$2')
+    .replace(/(\d{4})(\d{1,2})$/, '$1-$2')
+}
+
+function mascararTelefone(valor) {
+  const v = somenteDigitos(valor, 11)
+  if (!v) return ''
+  if (v.length <= 10) {
+    return v
+      .replace(/^(\d{2})(\d)/, '($1) $2')
+      .replace(/(\d{4})(\d{1,4})$/, '$1-$2')
+  }
+  return v
+    .replace(/^(\d{2})(\d)/, '($1) $2')
+    .replace(/(\d{5})(\d{1,4})$/, '$1-$2')
+}
+
+function mascararCep(valor) {
+  const v = somenteDigitos(valor, 8)
+  return v.replace(/^(\d{5})(\d)/, '$1-$2')
+}
 
 function texto(valor, fallback = '—') {
   const v = String(valor ?? '').trim()
@@ -123,6 +168,12 @@ function normalizarParaForm(cliente = {}) {
     form.status_cliente = cliente.status_cliente || 'INATIVO'
   }
 
+  form.cpf = mascararCpf(form.cpf)
+  form.cnpj = mascararCnpj(form.cnpj)
+  form.telefone = mascararTelefone(form.telefone)
+  form.whatsapp = mascararTelefone(form.whatsapp)
+  form.cep = mascararCep(form.cep)
+
   return form
 }
 
@@ -140,6 +191,13 @@ export default function ClientesPage() {
   const [clienteBaseEdicao, setClienteBaseEdicao] = useState(null)
   const [form, setForm] = useState(FORM_VAZIO)
   const [salvando, setSalvando] = useState(false)
+  const [consultandoCep, setConsultandoCep] = useState(false)
+  const [cepErro, setCepErro] = useState('')
+  const [anexos, setAnexos] = useState([])
+  const [anexosLoading, setAnexosLoading] = useState(false)
+  const [anexosErro, setAnexosErro] = useState('')
+  const [enviandoAnexo, setEnviandoAnexo] = useState(false)
+  const [categoriaAnexo, setCategoriaAnexo] = useState('CONTRATO')
 
   async function carregarClientes() {
     setLoading(true)
@@ -205,7 +263,9 @@ export default function ClientesPage() {
 
     try {
       const data = await obterCliente(id)
-      setClienteSelecionado(data?.cliente || cliente)
+      const selecionado = data?.cliente || cliente
+      setClienteSelecionado(selecionado)
+      carregarAnexos(selecionado)
     } catch (e) {
       setErro(e?.message || 'Não foi possível abrir a ficha do cliente.')
     } finally {
@@ -246,7 +306,109 @@ export default function ClientesPage() {
   }
 
   function alterarCampo(chave, valor) {
-    setForm((atual) => ({ ...atual, [chave]: valor }))
+    let novoValor = valor
+    if (chave === 'cpf') novoValor = mascararCpf(valor)
+    if (chave === 'cnpj') novoValor = mascararCnpj(valor)
+    if (chave === 'telefone' || chave === 'whatsapp') novoValor = mascararTelefone(valor)
+    if (chave === 'cep') novoValor = mascararCep(valor)
+    if (chave === 'estado') novoValor = String(valor || '').toUpperCase().slice(0, 2)
+    setForm((atual) => ({ ...atual, [chave]: novoValor }))
+  }
+
+  useEffect(() => {
+    const cep = somenteDigitos(form.cep, 8)
+    if (cep.length !== 8) {
+      setCepErro('')
+      return
+    }
+
+    const controller = new AbortController()
+    const timer = setTimeout(async () => {
+      setConsultandoCep(true)
+      setCepErro('')
+      try {
+        const response = await fetch(`https://viacep.com.br/ws/${cep}/json/`, { signal: controller.signal })
+        if (!response.ok) throw new Error('Falha na consulta do CEP')
+        const data = await response.json()
+        if (data?.erro) {
+          setCepErro('CEP não encontrado. Você pode preencher o endereço manualmente.')
+          return
+        }
+        setForm((atual) => ({
+          ...atual,
+          endereco: data.logradouro || atual.endereco,
+          cidade: data.localidade || atual.cidade,
+          estado: data.uf || atual.estado
+        }))
+      } catch (e) {
+        if (e?.name !== 'AbortError') setCepErro('Não foi possível consultar o CEP agora. Preencha o endereço manualmente.')
+      } finally {
+        setConsultandoCep(false)
+      }
+    }, 350)
+
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [form.cep])
+
+  async function carregarAnexos(cliente) {
+    const id = cliente?.id_cliente || cliente?.id
+    if (!id) return
+    setAnexosLoading(true)
+    setAnexosErro('')
+    try {
+      const data = await listarAnexosCliente(id)
+      setAnexos(Array.isArray(data?.anexos) ? data.anexos : Array.isArray(data) ? data : [])
+    } catch (e) {
+      setAnexos([])
+      if (e?.status === 404) {
+        setAnexosErro('O backend ainda não possui a rota de anexos. As demais funções do cliente continuam disponíveis.')
+      } else {
+        setAnexosErro(e?.message || 'Não foi possível carregar os anexos.')
+      }
+    } finally {
+      setAnexosLoading(false)
+    }
+  }
+
+  async function enviarAnexo(arquivo) {
+    const cliente = clienteSelecionado
+    const id = cliente?.id_cliente || cliente?.id
+    if (!id || !arquivo) return
+    const permitidos = ['application/pdf', 'image/jpeg', 'image/png', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']
+    if (!permitidos.includes(arquivo.type)) {
+      setAnexosErro('Formato não permitido. Use PDF, JPG, PNG ou DOCX.')
+      return
+    }
+    if (arquivo.size > 10 * 1024 * 1024) {
+      setAnexosErro('O arquivo deve ter no máximo 10 MB.')
+      return
+    }
+    setEnviandoAnexo(true)
+    setAnexosErro('')
+    try {
+      await anexarArquivoCliente(id, arquivo, categoriaAnexo)
+      await carregarAnexos(cliente)
+    } catch (e) {
+      setAnexosErro(e?.message || 'Não foi possível enviar o arquivo.')
+    } finally {
+      setEnviandoAnexo(false)
+    }
+  }
+
+  async function removerAnexo(anexo) {
+    const id = clienteSelecionado?.id_cliente || clienteSelecionado?.id
+    const anexoId = anexo?.id || anexo?.id_anexo
+    if (!id || !anexoId) return
+    if (!window.confirm('Excluir este arquivo?')) return
+    try {
+      await excluirAnexoCliente(id, anexoId)
+      await carregarAnexos(clienteSelecionado)
+    } catch (e) {
+      setAnexosErro(e?.message || 'Não foi possível excluir o arquivo.')
+    }
   }
 
   async function salvarCliente(e) {
@@ -437,17 +599,72 @@ export default function ClientesPage() {
 
             <div className="client-detail-grid">
               <CampoDetalhe label="Status" value={statusCliente(clienteSelecionado)} />
-              <CampoDetalhe label="Telefone" value={clienteSelecionado.telefone} />
-              <CampoDetalhe label="WhatsApp" value={clienteSelecionado.whatsapp} />
+              <CampoDetalhe label="Telefone" value={mascararTelefone(clienteSelecionado.telefone)} />
+              <CampoDetalhe label="WhatsApp" value={mascararTelefone(clienteSelecionado.whatsapp)} />
               <CampoDetalhe label="E-mail" value={clienteSelecionado.email} />
-              <CampoDetalhe label="CPF" value={clienteSelecionado.cpf} />
-              <CampoDetalhe label="CNPJ" value={clienteSelecionado.cnpj} />
+              <CampoDetalhe label="CPF" value={mascararCpf(clienteSelecionado.cpf)} />
+              <CampoDetalhe label="CNPJ" value={mascararCnpj(clienteSelecionado.cnpj)} />
               <CampoDetalhe label="Empresa" value={clienteSelecionado.empresa || clienteSelecionado.nome_fantasia} />
               <CampoDetalhe label="Cidade / UF" value={[clienteSelecionado.cidade, clienteSelecionado.estado].filter(Boolean).join(' / ')} />
               <CampoDetalhe label="Produto / Serviço" value={clienteSelecionado.produto_servico} />
               <CampoDetalhe label="Valor do contrato" value={formatarMoeda(clienteSelecionado.valor_contrato)} />
               <CampoDetalhe label="Responsável" value={clienteSelecionado.mentor_consultor || clienteSelecionado.responsavel} />
               <CampoDetalhe label="Etapa da jornada" value={clienteSelecionado.etapa_jornada} />
+            </div>
+
+            <div className="client-files-section">
+              <div className="client-files-head">
+                <div>
+                  <span>Documentos e arquivos</span>
+                  <small>Contratos, diagnósticos e outros documentos do cliente.</small>
+                </div>
+                <div className="client-files-upload">
+                  <select value={categoriaAnexo} onChange={(e) => setCategoriaAnexo(e.target.value)} disabled={enviandoAnexo}>
+                    <option value="CONTRATO">Contrato</option>
+                    <option value="DIAGNOSTICO">Diagnóstico</option>
+                    <option value="OUTRO">Outro</option>
+                  </select>
+                  <label className="secondary-button client-file-picker">
+                    {enviandoAnexo ? 'Enviando...' : '+ Anexar arquivo'}
+                    <input
+                      type="file"
+                      accept=".pdf,.jpg,.jpeg,.png,.docx"
+                      disabled={enviandoAnexo}
+                      onChange={(e) => {
+                        const arquivo = e.target.files?.[0]
+                        if (arquivo) enviarAnexo(arquivo)
+                        e.target.value = ''
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
+              {anexosErro && <div className="api-message error client-files-message">{anexosErro}</div>}
+              {anexosLoading ? (
+                <div className="client-files-empty">Carregando arquivos...</div>
+              ) : anexos.length === 0 ? (
+                <div className="client-files-empty">Nenhum arquivo anexado.</div>
+              ) : (
+                <div className="client-files-list">
+                  {anexos.map((anexo) => {
+                    const anexoId = anexo?.id || anexo?.id_anexo
+                    const nome = anexo?.nome_original || anexo?.nome_arquivo || anexo?.nome || 'Arquivo'
+                    const categoria = anexo?.categoria || anexo?.tipo || 'OUTRO'
+                    return (
+                      <div className="client-file-row" key={anexoId || nome}>
+                        <div>
+                          <strong>{nome}</strong>
+                          <span>{String(categoria).replaceAll('_', ' ')}</span>
+                        </div>
+                        <div className="client-file-actions">
+                          <button type="button" className="link-button" onClick={() => baixarAnexoCliente(clienteSelecionado.id_cliente || clienteSelecionado.id, anexoId, nome)}>Baixar</button>
+                          <button type="button" className="link-button danger-link" onClick={() => removerAnexo(anexo)}>Excluir</button>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
             </div>
 
             {clienteSelecionado.observacoes && (
@@ -500,7 +717,11 @@ export default function ClientesPage() {
                       value={form[chave] ?? ''}
                       onChange={(e) => alterarCampo(chave, e.target.value)}
                       required={Boolean(obrigatorio)}
+                      inputMode={['cpf','cnpj','telefone','whatsapp','cep'].includes(chave) ? 'numeric' : undefined}
+                      maxLength={chave === 'cpf' ? 14 : chave === 'cnpj' ? 18 : (chave === 'telefone' || chave === 'whatsapp') ? 15 : chave === 'cep' ? 9 : undefined}
                     />
+                    {chave === 'cep' && consultandoCep && <small className="field-helper">Consultando CEP...</small>}
+                    {chave === 'cep' && cepErro && <small className="field-helper error">{cepErro}</small>}
                   </label>
                 ))}
 

@@ -17,7 +17,7 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: https:",
   "font-src 'self'",
-  "connect-src 'self' https://avante-cx-api-production.up.railway.app https://app.avantecx.com.br",
+  "connect-src 'self' https://avante-cx-api-production.up.railway.app https://app.avantecx.com.br https://viacep.com.br",
   "frame-ancestors 'none'"
 ].join('; ')
 
@@ -28,7 +28,6 @@ app.use((req, res, next) => {
   res.setHeader('X-Frame-Options', 'DENY')
   res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
-  res.setHeader('Cache-Control', 'public, max-age=3600')
   next()
 })
 

@@ -32,8 +32,9 @@ export function clearToken() {
 export async function apiFetch(path, options = {}) {
   const token = getToken()
 
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData
   const headers = {
-    'Content-Type': 'application/json',
+    ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
     ...(options.headers || {})
   }
 
@@ -91,6 +92,45 @@ export async function obterCliente(id) {
   return apiFetch(`/clientes/${encodeURIComponent(id)}`)
 }
 
+
+
+
+// Anexos de clientes
+export async function listarAnexosCliente(id) {
+  return apiFetch(`/clientes/${encodeURIComponent(id)}/anexos`)
+}
+
+export async function anexarArquivoCliente(id, arquivo, categoria = 'OUTRO') {
+  const formData = new FormData()
+  formData.append('arquivo', arquivo)
+  formData.append('categoria', categoria)
+  return apiFetch(`/clientes/${encodeURIComponent(id)}/anexos`, {
+    method: 'POST',
+    body: formData
+  })
+}
+
+export async function excluirAnexoCliente(clienteId, anexoId) {
+  return apiFetch(`/clientes/${encodeURIComponent(clienteId)}/anexos/${encodeURIComponent(anexoId)}`, {
+    method: 'DELETE'
+  })
+}
+
+export async function baixarAnexoCliente(clienteId, anexoId, nomeArquivo = 'arquivo') {
+  const token = getToken()
+  const headers = token ? { Authorization: `Bearer ${token}` } : {}
+  const response = await fetch(`${API_BASE}/clientes/${encodeURIComponent(clienteId)}/anexos/${encodeURIComponent(anexoId)}/download`, { headers })
+  if (!response.ok) throw new Error('Não foi possível baixar o arquivo.')
+  const blob = await response.blob()
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = nomeArquivo || 'arquivo'
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+}
 
 export async function criarCliente(dados) {
   return apiFetch('/clientes', {
