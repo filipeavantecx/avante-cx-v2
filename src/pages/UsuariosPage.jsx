@@ -55,16 +55,31 @@ export default function UsuariosPage(){
   async function save(){
     try{
       setErro('')
-      if((ed.fotoPendente||ed.removerFoto)&&!ed.idFuncionario){
-        throw new Error('Para salvar a foto do usuário, vincule este usuário a um funcionário. A v2.0 usa a mesma foto do cadastro de funcionário, evitando imagens duplicadas.')
-      }
       const id=ed.usuarioId
-      const payload={nome:ed.nome,email:ed.email,login:ed.login,perfil:ed.perfil,status:ed.status,idFuncionario:ed.idFuncionario,senhaTemporaria:ed.senhaTemporaria||'',...ed.permissoes,PODE_AGENDA:true}
+      const payload={
+        nome:ed.nome,
+        email:ed.email,
+        login:ed.login,
+        perfil:ed.perfil,
+        status:ed.status,
+        idFuncionario:ed.idFuncionario,
+        senhaTemporaria:ed.senhaTemporaria||'',
+        ...ed.permissoes,
+        PODE_AGENDA:true
+      }
+
+      // A foto agora pode ser salva diretamente no usuário, mesmo sem funcionário vinculado.
+      // Quando houver vínculo, também sincronizamos o cadastro do funcionário.
+      if(ed.fotoPendente || ed.removerFoto){
+        payload.fotoUrl = ed.removerFoto ? '' : ed.fotoPendente
+      }
+
       id?await atualizarUsuarioCrm(id,payload):await criarUsuarioCrm(payload)
 
       if(ed.idFuncionario&&(ed.fotoPendente||ed.removerFoto)){
         await atualizarFuncionario(ed.idFuncionario,{foto_data_url:ed.removerFoto?'':ed.fotoPendente})
       }
+
       setEd(null)
       await load()
     }catch(e){setErro(e.message)}
@@ -78,7 +93,7 @@ export default function UsuariosPage(){
     <div className="kpi-grid compact user-kpis"><article className="kpi-card"><span>Total</span><strong>{d.usuarios.length}</strong><small>Usuários cadastrados</small></article><article className="kpi-card"><span>Ativos</span><strong>{d.usuarios.filter(x=>String(x.status).toUpperCase()!=='INATIVO').length}</strong><small>Acesso liberado</small></article><article className="kpi-card"><span>Administradores</span><strong>{d.usuarios.filter(x=>x.perfil==='ADMINISTRADOR').length}</strong><small>Acesso total</small></article><article className="kpi-card"><span>Primeiro acesso</span><strong>{d.usuarios.filter(x=>x.primeiroAcesso===true).length}</strong><small>Senha temporária</small></article></div>
     <article className="panel"><input className="search-input" placeholder="Buscar usuário..." value={q} onChange={e=>setQ(e.target.value)}/><div className="data-table"><div className="table-row table-head"><span>Usuário</span><span>Login</span><span>Perfil / status</span><span>Senha / último acesso</span><span>Ações</span></div>{lista.map(x=><div className="table-row" key={x.usuarioId}><span className="person-cell"><Avatar name={x.nome} src={x.foto} size="sm"/><span><b>{x.nome}</b><small>{x.email}</small></span></span><span>{x.login}</span><span>{x.perfil}<small>{x.status}</small></span><span>{x.temSenha?(x.primeiroAcesso?'Temporária':'Definida'):'Não cadastrada'}<small>{x.ultimoAcesso?new Date(x.ultimoAcesso).toLocaleString('pt-BR'):'Sem acesso registrado'}</small></span><span className="actions"><button onClick={()=>setEd({...x,senhaTemporaria:'',fotoPreview:x.foto||'',fotoPendente:'',removerFoto:false})}>Editar</button><button onClick={()=>senha(x)}>Senha</button></span></div>)}</div></article>
     {ed&&<div className="modal-backdrop"><div className="modal-card wide"><div className="modal-head"><h2>{ed.usuarioId?'Editar':'Novo'} usuário</h2><button onClick={()=>setEd(null)}>×</button></div>
-      <div className="profile-editor"><Avatar name={ed.nome} src={ed.removerFoto?'':(ed.fotoPendente||ed.fotoPreview)} size="xl"/><div className="profile-editor-actions"><b>Foto do usuário</b><span>A foto é sincronizada com o funcionário vinculado.</span><div><label className="btn-secondary file-button"><ImagePlus size={15}/>Selecionar foto<input type="file" accept="image/jpeg,image/png,image/webp" onChange={selecionarFoto}/></label>{(ed.fotoPendente||ed.fotoPreview)&&<button className="btn-secondary danger-soft" type="button" onClick={()=>setEd(v=>({...v,fotoPendente:'',fotoPreview:'',removerFoto:true}))}><Trash2 size={15}/>Remover</button>}</div></div></div>
+      <div className="profile-editor"><Avatar name={ed.nome} src={ed.removerFoto?'':(ed.fotoPendente||ed.fotoPreview)} size="xl"/><div className="profile-editor-actions"><b>Foto do usuário</b><span>A foto fica salva no usuário. Se houver funcionário vinculado, ela também é sincronizada.</span><div><label className="btn-secondary file-button"><ImagePlus size={15}/>Selecionar foto<input type="file" accept="image/jpeg,image/png,image/webp" onChange={selecionarFoto}/></label>{(ed.fotoPendente||ed.fotoPreview)&&<button className="btn-secondary danger-soft" type="button" onClick={()=>setEd(v=>({...v,fotoPendente:'',fotoPreview:'',removerFoto:true}))}><Trash2 size={15}/>Remover</button>}</div></div></div>
       <div className="form-grid">
         <label>Nome<input value={ed.nome??''} onChange={e=>setEd({...ed,nome:e.target.value})}/></label>
         <label>E-mail<input value={ed.email??''} onChange={e=>setEd({...ed,email:e.target.value})}/></label>
