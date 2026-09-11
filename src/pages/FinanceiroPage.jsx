@@ -295,7 +295,18 @@ export default function FinanceiroPage() {
       </div>
       <div className="fin-filters">
         <input value={busca} onChange={e=>setBusca(e.target.value)} placeholder="Buscar descrição, cliente, fornecedor, categoria..." />
-        {aba!=='fluxo'&&<select value={status} onChange={e=>setStatus(e.target.value)}><option value="TODOS">Todos os status</option><option value="PENDENTE">Pendente</option><option value="PARCIAL">Parcial</option><option value="PAGO">Pago</option><option value="CANCELADO">Cancelado</option></select>}
+        {aba!=='fluxo'&&(
+          <label className="fin-date-filter fin-status-filter">
+            <span>Status</span>
+            <select value={status} onChange={e=>setStatus(e.target.value)}>
+              <option value="TODOS">Todos os status</option>
+              <option value="PENDENTE">Pendente</option>
+              <option value="PARCIAL">Parcial</option>
+              <option value="PAGO">Pago</option>
+              <option value="CANCELADO">Cancelado</option>
+            </select>
+          </label>
+        )}
         <label className="fin-date-filter"><span>De</span><input type="date" value={dataInicio} onChange={e=>setDataInicio(e.target.value)} /></label>
         <label className="fin-date-filter"><span>Até</span><input type="date" value={dataFim} onChange={e=>setDataFim(e.target.value)} /></label>
         {(dataInicio||dataFim)&&<button type="button" className="fin-clear-filter" onClick={()=>{setDataInicio('');setDataFim('')}}>Limpar período</button>}

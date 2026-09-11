@@ -1153,3 +1153,7 @@ button, input { font: inherit; }
   .fin-filters{grid-template-columns:1fr 180px 1fr 1fr}
   .fin-clear-filter{grid-column:1/-1;width:max-content}
 }
+
+
+.fin-status-filter select{width:100%;min-width:0}
+.fin-status-filter{min-width:170px}
