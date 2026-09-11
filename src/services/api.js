@@ -142,6 +142,29 @@ export async function baixarAnexoCliente(clienteId, anexoId, nomeArquivo = 'arqu
   URL.revokeObjectURL(url)
 }
 
+
+// Clicksign — assinatura eletrônica de contratos
+export async function statusClicksign() {
+  return apiFetch('/clicksign/status')
+}
+
+export async function listarClicksignCliente(clienteId) {
+  return apiFetch(`/clicksign/clientes/${encodeURIComponent(clienteId)}`)
+}
+
+export async function enviarContratoClicksign(clienteId, dados) {
+  return apiFetch(`/clicksign/clientes/${encodeURIComponent(clienteId)}/enviar`, {
+    method: 'POST',
+    body: JSON.stringify(dados)
+  })
+}
+
+export async function sincronizarClicksign(clienteId, integracaoId) {
+  return apiFetch(`/clicksign/clientes/${encodeURIComponent(clienteId)}/${encodeURIComponent(integracaoId)}/sincronizar`, {
+    method: 'POST'
+  })
+}
+
 export async function criarCliente(dados) {
   return apiFetch('/clientes', {
     method: 'POST',

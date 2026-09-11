@@ -7,7 +7,10 @@ import {
   listarAnexosCliente,
   anexarArquivoCliente,
   excluirAnexoCliente,
-  baixarAnexoCliente
+  baixarAnexoCliente,
+  listarClicksignCliente,
+  enviarContratoClicksign,
+  sincronizarClicksign
 } from '../services/api'
 
 
@@ -209,6 +212,10 @@ export default function ClientesPage() {
   const [enviandoAnexo, setEnviandoAnexo] = useState(false)
   const [categoriaAnexo, setCategoriaAnexo] = useState('CONTRATO')
   const [anexosPendentes, setAnexosPendentes] = useState([])
+  const [clicksignIntegracoes, setClicksignIntegracoes] = useState([])
+  const [clicksignLoading, setClicksignLoading] = useState(false)
+  const [clicksignErro, setClicksignErro] = useState('')
+  const [clicksignEnviandoId, setClicksignEnviandoId] = useState(null)
 
   async function carregarClientes() {
     setLoading(true)
@@ -277,6 +284,7 @@ export default function ClientesPage() {
       const selecionado = data?.cliente || cliente
       setClienteSelecionado(selecionado)
       carregarAnexos(selecionado)
+      carregarClicksign(selecionado)
     } catch (e) {
       setErro(e?.message || 'Não foi possível abrir a ficha do cliente.')
     } finally {
@@ -292,6 +300,8 @@ export default function ClientesPage() {
     setForm({ ...FORM_VAZIO })
     setAnexosPendentes([])
     setAnexosErro('')
+    setClicksignIntegracoes([])
+    setClicksignErro('')
     setFormAberto(true)
   }
 
@@ -385,6 +395,78 @@ export default function ClientesPage() {
       }
     } finally {
       setAnexosLoading(false)
+    }
+  }
+
+  async function carregarClicksign(cliente) {
+    const id = cliente?.id_cliente || cliente?.id
+    if (!id) return
+    setClicksignLoading(true)
+    setClicksignErro('')
+    try {
+      const data = await listarClicksignCliente(id)
+      setClicksignIntegracoes(Array.isArray(data?.integracoes) ? data.integracoes : [])
+    } catch (e) {
+      setClicksignIntegracoes([])
+      if (e?.status === 503) {
+        setClicksignErro('Clicksign ainda não configurada no Railway.')
+      } else if (e?.status !== 404) {
+        setClicksignErro(e?.message || 'Não foi possível consultar a Clicksign.')
+      }
+    } finally {
+      setClicksignLoading(false)
+    }
+  }
+
+  function integracaoDoAnexo(anexoId) {
+    return clicksignIntegracoes.find((item) => String(item?.anexo_id) === String(anexoId)) || null
+  }
+
+  async function enviarParaClicksign(anexo) {
+    const cliente = clienteSelecionado
+    const clienteId = cliente?.id_cliente || cliente?.id
+    const anexoId = anexo?.id || anexo?.id_anexo
+    if (!clienteId || !anexoId) return
+
+    const email = String(cliente?.email || '').trim()
+    const nome = String(cliente?.nome_completo || '').trim()
+    if (!email || !email.includes('@')) {
+      setClicksignErro('Cadastre um e-mail válido no cliente antes de enviar o contrato para assinatura.')
+      return
+    }
+    if (nome.split(/\s+/).filter(Boolean).length < 2) {
+      setClicksignErro('Cadastre o nome completo do cliente antes de enviar para assinatura.')
+      return
+    }
+
+    if (!window.confirm(`Enviar este contrato para assinatura de ${nome} pelo e-mail ${email}?`)) return
+
+    setClicksignEnviandoId(anexoId)
+    setClicksignErro('')
+    try {
+      await enviarContratoClicksign(clienteId, {
+        anexo_id: anexoId,
+        signatario_nome: nome,
+        signatario_email: email,
+        signatario_cpf: cliente?.cpf || ''
+      })
+      await carregarClicksign(cliente)
+    } catch (e) {
+      setClicksignErro(e?.message || 'Não foi possível enviar o contrato para a Clicksign.')
+    } finally {
+      setClicksignEnviandoId(null)
+    }
+  }
+
+  async function sincronizarAssinatura(integracao) {
+    const clienteId = clienteSelecionado?.id_cliente || clienteSelecionado?.id
+    if (!clienteId || !integracao?.id) return
+    setClicksignErro('')
+    try {
+      await sincronizarClicksign(clienteId, integracao.id)
+      await carregarClicksign(clienteSelecionado)
+    } catch (e) {
+      setClicksignErro(e?.message || 'Não foi possível sincronizar o status da assinatura.')
     }
   }
 
@@ -716,6 +798,8 @@ export default function ClientesPage() {
                 </div>
               </div>
               {anexosErro && <div className="api-message error client-files-message">{anexosErro}</div>}
+              {clicksignErro && <div className="api-message error client-files-message">{clicksignErro}</div>}
+              {clicksignLoading && <div className="client-files-empty">Consultando assinaturas Clicksign...</div>}
               {anexosLoading ? (
                 <div className="client-files-empty">Carregando arquivos...</div>
               ) : anexos.length === 0 ? (
@@ -733,6 +817,26 @@ export default function ClientesPage() {
                           <span>{String(categoria).replaceAll('_', ' ')}</span>
                         </div>
                         <div className="client-file-actions">
+                          {String(categoria).toUpperCase() === 'CONTRATO' && (() => {
+                            const assinatura = integracaoDoAnexo(anexoId)
+                            return assinatura ? (
+                              <>
+                                <span className={`clicksign-badge clicksign-${String(assinatura.status || '').toLowerCase()}`}>
+                                  {String(assinatura.status || 'ENVIADO').replaceAll('_', ' ')}
+                                </span>
+                                <button type="button" className="link-button" onClick={() => sincronizarAssinatura(assinatura)}>Sincronizar</button>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                className="link-button clicksign-send"
+                                disabled={clicksignEnviandoId === anexoId}
+                                onClick={() => enviarParaClicksign(anexo)}
+                              >
+                                {clicksignEnviandoId === anexoId ? 'Enviando...' : 'Enviar para Clicksign'}
+                              </button>
+                            )
+                          })()}
                           <button type="button" className="link-button" onClick={() => baixarAnexoCliente(clienteSelecionado.id_cliente || clienteSelecionado.id, anexoId, nome)}>Baixar</button>
                           <button type="button" className="link-button danger-link" onClick={() => removerAnexo(anexo)}>Excluir</button>
                         </div>
