@@ -80,6 +80,7 @@ export default function FinanceiroPage() {
   const [editId, setEditId] = useState('')
   const [saving, setSaving] = useState(false)
   const [baixaConta, setBaixaConta] = useState(null)
+  const [interConta, setInterConta] = useState(null)
   const [lote, setLote] = useState({
     cliente_id:'', cliente_nome:'', descricao_base:'', parcela_inicial:1,
     quantidade:3, total_parcelas:3, valor:'', primeiro_vencimento:'',
@@ -262,11 +263,51 @@ export default function FinanceiroPage() {
     try { tipo==='receber' ? await cancelarContaReceber(idReceber(c)) : await cancelarContaPagar(idPagar(c)); setSucesso('Conta cancelada.'); await carregar() }
     catch(e) { setErro(e?.data?.detalhe || e?.message || 'Não foi possível cancelar.') }
   }
+  function abrirInter(c) {
+    const idCli = c?.cliente_id || c?.id_cliente || ''
+    const cli = clientes.find(x => String(clienteId(x)) === String(idCli))
+    const cpfCnpjCliente = cli?.cpf || cli?.CPF || cli?.cnpj || cli?.CNPJ || ''
+    setInterConta(c)
+    setForm({
+      cpfCnpj: c?.inter_pagador_cpf_cnpj || cpfCnpjCliente || '',
+      email: c?.inter_pagador_email || cli?.email || cli?.EMAIL || '',
+      telefone: c?.inter_pagador_telefone || cli?.telefone || cli?.TELEFONE || cli?.whatsapp || cli?.WHATSAPP || '',
+      endereco: c?.inter_pagador_endereco || cli?.endereco || cli?.ENDERECO || '',
+      numero: c?.inter_pagador_numero || '',
+      complemento: c?.inter_pagador_complemento || '',
+      bairro: c?.inter_pagador_bairro || '',
+      cidade: c?.inter_pagador_cidade || cli?.cidade || cli?.CIDADE || '',
+      uf: c?.inter_pagador_uf || cli?.estado || cli?.ESTADO || cli?.uf || cli?.UF || '',
+      cep: c?.inter_pagador_cep || cli?.cep || cli?.CEP || ''
+    })
+    setModal('inter')
+  }
+
+  async function salvarInter() {
+    setSaving(true); setErro(''); setSucesso('')
+    try {
+      if (!interConta) throw new Error('Conta a receber não selecionada.')
+      await gerarCobrancaInter(idReceber(interConta), { pagador: form })
+      setSucesso('Cobrança enviada ao Banco Inter.')
+      setModal('')
+      setInterConta(null)
+      await carregar()
+    } catch(e) {
+      setErro(e?.data?.detalhe || e?.message || 'Falha ao gerar cobrança Banco Inter.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   async function acaoInter(c,acao) {
     setErro(''); setSucesso('')
+    if (acao==='gerar') {
+      abrirInter(c)
+      return
+    }
     try {
-      if (acao==='gerar') { await gerarCobrancaInter(idReceber(c)); setSucesso('Cobrança enviada ao Banco Inter.') }
-      else { await sincronizarCobrancaInter(idReceber(c)); setSucesso('Cobrança sincronizada com o Banco Inter.') }
+      await sincronizarCobrancaInter(idReceber(c))
+      setSucesso('Cobrança sincronizada com o Banco Inter.')
       await carregar()
     } catch(e) { setErro(e?.data?.detalhe || e?.message || 'Falha na operação Banco Inter.') }
   }
@@ -347,6 +388,20 @@ export default function FinanceiroPage() {
       <Field label="Observações" full><textarea rows="2" value={lote.observacoes||''} onChange={e=>setLote({...lote,observacoes:e.target.value})}/></Field>
       <div className="fin-full fin-lote-actions"><button type="button" className="secondary-button" onClick={()=>{try{setErro('');gerarParcelasLote(lote)}catch(e){setErro(e.message)}}}>Gerar / atualizar prévia</button><small>As datas são geradas mês a mês e podem ser alteradas antes de salvar.</small></div>
       {parcelasLote.length>0&&<div className="fin-full fin-lote-preview"><div className="fin-lote-head"><strong>Prévia das parcelas</strong><span>{parcelasLote.length} lançamentos</span></div>{parcelasLote.map((p,i)=><div className="fin-lote-row" key={`${p.parcela_atual}-${i}`}><span className="fin-lote-num">{p.parcela_atual}/{p.total_parcelas}</span><input value={p.descricao} onChange={e=>atualizarParcelaLote(i,'descricao',e.target.value)} aria-label={`Descrição da parcela ${p.parcela_atual}`}/><input type="number" step="0.01" min="0" value={p.valor} onChange={e=>atualizarParcelaLote(i,'valor',e.target.value)} aria-label={`Valor da parcela ${p.parcela_atual}`}/><input type="date" value={p.data_vencimento} onChange={e=>atualizarParcelaLote(i,'data_vencimento',e.target.value)} aria-label={`Vencimento da parcela ${p.parcela_atual}`}/></div>)}</div>}
+    </div></Modal>}
+
+    {modal==='inter' && interConta && <Modal title="Dados do pagador — Banco Inter" eyebrow="GERAR BOLETO / PIX" onClose={()=>{setModal('');setInterConta(null)}} onSave={salvarInter} saving={saving} saveLabel="Gerar cobrança"><div className="fin-form-grid">
+      <div className="fin-full fin-inter-help">Confira os dados do pagador. O CPF/CNPJ deve ter 11 ou 14 dígitos. Os dados informados ficarão vinculados a esta conta a receber após a emissão.</div>
+      <Field label="CPF / CNPJ" full><input value={form.cpfCnpj||''} onChange={e=>setForm({...form,cpfCnpj:e.target.value})} placeholder="000.000.000-00 ou 00.000.000/0000-00"/></Field>
+      <Field label="E-mail"><input type="email" value={form.email||''} onChange={e=>setForm({...form,email:e.target.value})}/></Field>
+      <Field label="Telefone"><input value={form.telefone||''} onChange={e=>setForm({...form,telefone:e.target.value})} placeholder="(00) 00000-0000"/></Field>
+      <Field label="CEP"><input value={form.cep||''} onChange={e=>setForm({...form,cep:e.target.value})} placeholder="00000-000"/></Field>
+      <Field label="UF"><input maxLength="2" value={form.uf||''} onChange={e=>setForm({...form,uf:e.target.value.toUpperCase()})} placeholder="BA"/></Field>
+      <Field label="Cidade"><input value={form.cidade||''} onChange={e=>setForm({...form,cidade:e.target.value})}/></Field>
+      <Field label="Bairro"><input value={form.bairro||''} onChange={e=>setForm({...form,bairro:e.target.value})}/></Field>
+      <Field label="Endereço" full><input value={form.endereco||''} onChange={e=>setForm({...form,endereco:e.target.value})}/></Field>
+      <Field label="Número"><input value={form.numero||''} onChange={e=>setForm({...form,numero:e.target.value})}/></Field>
+      <Field label="Complemento"><input value={form.complemento||''} onChange={e=>setForm({...form,complemento:e.target.value})}/></Field>
     </div></Modal>}
 
     {modal==='fluxo' && <Modal title="Novo lançamento no fluxo" onClose={()=>setModal('')} onSave={salvar} saving={saving}><div className="fin-form-grid"><Field label="Tipo"><select value={form.tipo} onChange={e=>setForm({...form,tipo:e.target.value})}><option value="ENTRADA">Entrada</option><option value="SAIDA">Saída</option></select></Field><Field label="Data"><input type="date" value={form.data} onChange={e=>setForm({...form,data:e.target.value})}/></Field><Field label="Descrição" full><input autoFocus value={form.descricao} onChange={e=>setForm({...form,descricao:e.target.value})}/></Field><Field label="Valor"><input type="number" step="0.01" min="0" value={form.valor} onChange={e=>setForm({...form,valor:e.target.value})}/></Field><Field label="Categoria"><input value={form.categoria} onChange={e=>setForm({...form,categoria:e.target.value})}/></Field><Field label="Banco"><select value={form.banco_id} onChange={e=>setForm({...form,banco_id:e.target.value})}><option value="">Não informado</option>{bancos.filter(b=>b.ativo!==false).map(b=><option key={idBanco(b)} value={idBanco(b)}>{nomeBanco(b)}</option>)}</select></Field><Field label="Forma de pagamento"><input value={form.forma_pagamento} onChange={e=>setForm({...form,forma_pagamento:e.target.value})}/></Field><Field label="Observações" full><textarea rows="3" value={form.observacoes} onChange={e=>setForm({...form,observacoes:e.target.value})}/></Field></div></Modal>}

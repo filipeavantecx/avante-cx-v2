@@ -1158,17 +1158,12 @@ button, input { font: inherit; }
 .fin-status-filter select{width:100%;min-width:0}
 .fin-status-filter{min-width:170px}
 
-
-/* Clicksign — ficha do cliente */
-.clicksign-badge{
-  display:inline-flex;align-items:center;justify-content:center;
-  padding:6px 9px;border-radius:999px;font-size:9px;font-weight:800;
-  letter-spacing:.03em;text-transform:uppercase;white-space:nowrap;
-  background:#eef2f7;color:#475467;
+.fin-inter-help{
+  padding:10px 12px;
+  border:1px solid #f3d5e2;
+  background:#fff7fa;
+  color:#667085;
+  border-radius:9px;
+  font-size:12px;
+  line-height:1.45;
 }
-.clicksign-aguardando_assinatura,.clicksign-assinatura_registrada{background:#fff4e5;color:#9a5b00}
-.clicksign-assinado{background:#e9f8ef;color:#157347}
-.clicksign-cancelado{background:#feecec;color:#b42318}
-.clicksign-rascunho{background:#eef2f7;color:#475467}
-.clicksign-send{font-weight:800;color:#e31c63!important}
-@media(max-width:700px){.clicksign-badge{width:max-content}}
