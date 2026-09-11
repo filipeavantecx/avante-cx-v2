@@ -212,6 +212,7 @@ export async function cancelarCompromissoAgenda(id) {
 // Financeiro v2.0
 export async function listarContasReceber() { return apiFetch('/contas-receber') }
 export async function criarContaReceber(dados) { return apiFetch('/contas-receber', { method:'POST', body:JSON.stringify(dados) }) }
+export async function criarContasReceberLote(parcelas) { return apiFetch('/contas-receber/lote', { method:'POST', body:JSON.stringify({ parcelas }) }) }
 export async function atualizarContaReceber(id,dados) { return apiFetch(`/contas-receber/${encodeURIComponent(id)}`, { method:'PUT', body:JSON.stringify(dados) }) }
 export async function cancelarContaReceber(id) { return apiFetch(`/contas-receber/${encodeURIComponent(id)}/cancelar`, { method:'PATCH' }) }
 export async function registrarRecebimento(id,dados) { return apiFetch(`/contas-receber/${encodeURIComponent(id)}/receber`, { method:'POST', body:JSON.stringify(dados) }) }

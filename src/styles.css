@@ -1134,3 +1134,12 @@ button, input { font: inherit; }
 
 /* Clientes: anexos também no cadastro/edição */
 .client-form-files{border:1px solid #e1e6ee;border-radius:12px;padding:14px;background:#fbfcfe;margin-top:2px}.client-form-files-title{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}.client-form-files-title>div:first-child>span{display:block;font-size:11px;font-weight:800;text-transform:uppercase;color:#4b5565;letter-spacing:.04em}.client-form-files-title small{display:block;margin-top:4px;color:#7a8496;font-size:11px;text-transform:none;letter-spacing:0;font-weight:500}.client-form-files-list{margin-top:10px}@media(max-width:700px){.client-form-files-title{flex-direction:column;align-items:stretch}}
+
+
+.fin-lote-actions{display:flex;align-items:center;gap:12px;padding:4px 0}.fin-lote-actions small{color:#7a8496}
+.fin-lote-preview{border:1px solid #dde3ec;border-radius:10px;overflow:hidden;background:#fff}
+.fin-lote-head{display:flex;justify-content:space-between;align-items:center;padding:11px 12px;background:#fafbfc;border-bottom:1px solid #e7eaf0;font-size:11px}
+.fin-lote-head span{color:#7a8496}.fin-lote-row{display:grid;grid-template-columns:64px 1fr 120px 150px;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid #edf0f4}
+.fin-lote-row:last-child{border-bottom:0}.fin-lote-row input{width:100%;box-sizing:border-box;border:1px solid #cfd7e5;border-radius:7px;padding:9px 10px;font:inherit}
+.fin-lote-num{font-size:10px;font-weight:800;color:#e31c63;text-align:center}
+@media(max-width:700px){.fin-lote-row{grid-template-columns:56px 1fr}.fin-lote-row input:nth-of-type(2),.fin-lote-row input:nth-of-type(3){grid-column:2}}

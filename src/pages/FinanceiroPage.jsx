@@ -3,7 +3,8 @@ import {
   listarContasReceber, criarContaReceber, atualizarContaReceber, cancelarContaReceber,
   registrarRecebimento, listarContasPagar, criarContaPagar, atualizarContaPagar,
   cancelarContaPagar, registrarPagamento, listarFluxoCaixa, criarLancamentoFluxo,
-  listarBancosFinanceiro, listarClientes, gerarCobrancaInter, sincronizarCobrancaInter
+  listarBancosFinanceiro, listarClientes, gerarCobrancaInter, sincronizarCobrancaInter,
+  criarContasReceberLote
 } from '../services/api'
 
 const hoje = () => new Date().toISOString().slice(0, 10)
@@ -20,6 +21,16 @@ const idPagar = (c) => c?.pagar_id || c?.PAGAR_ID || c?.id || ''
 const idBanco = (b) => b?.banco_id || b?.BANCO_ID || b?.id || ''
 const nomeBanco = (b) => b?.nome || b?.NOME || b?.instituicao || b?.INSTITUICAO || idBanco(b)
 const listaDo = (r, chave) => Array.isArray(r?.[chave]) ? r[chave] : []
+
+function adicionarMesesISO(dataIso, meses) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dataIso || ''))) return ''
+  const [ano, mes, dia] = dataIso.split('-').map(Number)
+  const alvo = new Date(Date.UTC(ano, (mes - 1) + Number(meses || 0), 1))
+  const ultimoDia = new Date(Date.UTC(alvo.getUTCFullYear(), alvo.getUTCMonth() + 1, 0)).getUTCDate()
+  const d = Math.min(dia, ultimoDia)
+  return `${alvo.getUTCFullYear()}-${String(alvo.getUTCMonth()+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`
+}
+
 
 function classeStatus(status) {
   const s = String(status || '').toUpperCase()
@@ -67,6 +78,12 @@ export default function FinanceiroPage() {
   const [editId, setEditId] = useState('')
   const [saving, setSaving] = useState(false)
   const [baixaConta, setBaixaConta] = useState(null)
+  const [lote, setLote] = useState({
+    cliente_id:'', cliente_nome:'', descricao_base:'', parcela_inicial:1,
+    quantidade:3, total_parcelas:3, valor:'', primeiro_vencimento:'',
+    categoria:'', forma_pagamento:'', banco_id:'', documento:'', observacoes:''
+  })
+  const [parcelasLote, setParcelasLote] = useState([])
 
   async function carregar() {
     setLoading(true); setErro('')
@@ -117,6 +134,82 @@ export default function FinanceiroPage() {
   }
   function editarReceber(c) { setEditId(idReceber(c)); setForm({...c, data_emissao:String(c.data_emissao||'').slice(0,10), data_vencimento:String(c.data_vencimento||'').slice(0,10)}); setModal('receber') }
   function editarPagar(c) { setEditId(idPagar(c)); setForm({...c, data_emissao:String(c.data_emissao||'').slice(0,10), data_vencimento:String(c.data_vencimento||'').slice(0,10)}); setModal('pagar') }
+
+  function abrirLoteReceber() {
+    const inicial = {
+      cliente_id:'', cliente_nome:'', descricao_base:'', parcela_inicial:1,
+      quantidade:3, total_parcelas:3, valor:'', primeiro_vencimento:'',
+      categoria:'', forma_pagamento:'', banco_id:'', documento:'', observacoes:''
+    }
+    setEditId('')
+    setLote(inicial)
+    setParcelasLote([])
+    setModal('receber-lote')
+  }
+
+  function gerarParcelasLote(base = lote) {
+    const quantidade = Math.max(1, Math.min(60, Number(base.quantidade || 0)))
+    const inicial = Math.max(1, Number(base.parcela_inicial || 1))
+    const total = Math.max(inicial + quantidade - 1, Number(base.total_parcelas || 0))
+    if (!base.primeiro_vencimento) throw new Error('Informe o primeiro vencimento.')
+    if (!(Number(base.valor) > 0)) throw new Error('Informe um valor por parcela maior que zero.')
+    if (!base.descricao_base?.trim()) throw new Error('Informe a descrição base.')
+
+    const linhas = Array.from({length: quantidade}, (_, i) => {
+      const numero = inicial + i
+      return {
+        parcela_atual: numero,
+        total_parcelas: total,
+        descricao: `${base.descricao_base.trim()} - Parcela ${numero}/${total}`,
+        valor: String(base.valor),
+        data_vencimento: adicionarMesesISO(base.primeiro_vencimento, i)
+      }
+    })
+    setParcelasLote(linhas)
+    setLote({...base, quantidade, parcela_inicial:inicial, total_parcelas:total})
+  }
+
+  function atualizarParcelaLote(indice, campo, valor) {
+    setParcelasLote(prev => prev.map((p,i)=>i===indice?{...p,[campo]:valor}:p))
+  }
+
+  async function salvarLoteReceber() {
+    setSaving(true); setErro(''); setSucesso('')
+    try {
+      if (!lote.cliente_id) throw new Error('Selecione o cliente.')
+      if (!parcelasLote.length) throw new Error('Gere a prévia das parcelas antes de salvar.')
+      for (const p of parcelasLote) {
+        if (!p.descricao?.trim() || !p.data_vencimento || !(Number(p.valor)>0)) {
+          throw new Error('Revise descrição, valor e vencimento de todas as parcelas.')
+        }
+      }
+      const parcelas = parcelasLote.map(p => ({
+        cliente_id:lote.cliente_id,
+        id_cliente:lote.cliente_id,
+        cliente_nome:lote.cliente_nome,
+        descricao:p.descricao.trim(),
+        data_emissao:hoje(),
+        data_vencimento:p.data_vencimento,
+        valor:Number(p.valor),
+        categoria:lote.categoria || '',
+        forma_pagamento:lote.forma_pagamento || '',
+        banco_id:lote.banco_id || '',
+        documento:lote.documento || '',
+        observacoes:lote.observacoes || '',
+        parcela_atual:Number(p.parcela_atual),
+        total_parcelas:Number(p.total_parcelas),
+        recorrente:true,
+        frequencia:'MENSAL'
+      }))
+      const r = await criarContasReceberLote(parcelas)
+      setSucesso(r?.mensagem || `${parcelas.length} parcelas criadas com sucesso.`)
+      setModal('')
+      setParcelasLote([])
+      await carregar()
+    } catch(e) {
+      setErro(e?.data?.detalhe || e?.message || 'Não foi possível criar as parcelas.')
+    } finally { setSaving(false) }
+  }
 
   async function salvar() {
     setSaving(true); setErro(''); setSucesso('')
@@ -174,7 +267,7 @@ export default function FinanceiroPage() {
   const btnNovo = aba==='receber'?'+ Nova conta a receber':aba==='pagar'?'+ Nova conta a pagar':'+ Novo lançamento'
 
   return <div className="page-shell fin-page">
-    <div className="page-heading fin-heading"><div><p className="eyebrow pink">FINANCEIRO V2.0</p><h1>Financeiro</h1><p>Contas a receber, contas a pagar, fluxo de caixa e Banco Inter conectados à API Node/PostgreSQL.</p></div><div className="fin-head-actions"><button className="secondary-button" onClick={carregar}>Atualizar</button><button className="primary-button" onClick={abrirNovo}>{btnNovo}</button></div></div>
+    <div className="page-heading fin-heading"><div><p className="eyebrow pink">FINANCEIRO V2.0</p><h1>Financeiro</h1><p>Contas a receber, contas a pagar, fluxo de caixa e Banco Inter conectados à API Node/PostgreSQL.</p></div><div className="fin-head-actions"><button className="secondary-button" onClick={carregar}>Atualizar</button>{aba==='receber'&&<button className="secondary-button" onClick={abrirLoteReceber}>+ Várias parcelas</button>}<button className="primary-button" onClick={abrirNovo}>{btnNovo}</button></div></div>
 
     {erro && <div className="form-message error">{erro}</div>}
     {sucesso && <div className="form-message success">{sucesso}</div>}
@@ -213,6 +306,23 @@ export default function FinanceiroPage() {
       <Field label="Forma de pagamento"><select value={form.forma_pagamento||''} onChange={e=>setForm({...form,forma_pagamento:e.target.value})}><option value="">Não informada</option><option>PIX</option><option>BOLETO</option><option>CARTAO</option><option>DINHEIRO</option><option>TRANSFERENCIA</option><option>DEBITO_AUTOMATICO</option></select></Field>
       <Field label="Documento"><input value={form.documento||''} onChange={e=>setForm({...form,documento:e.target.value})}/></Field>
       <Field label="Observações" full><textarea rows="3" value={form.observacoes||''} onChange={e=>setForm({...form,observacoes:e.target.value})}/></Field>
+    </div></Modal>}
+
+    {modal==='receber-lote' && <Modal title="Lançar várias parcelas" eyebrow="CONTAS A RECEBER" onClose={()=>{setModal('');setParcelasLote([])}} onSave={salvarLoteReceber} saving={saving} saveLabel={`Salvar ${parcelasLote.length || ''} parcelas`.trim()}><div className="fin-form-grid">
+      <Field label="Cliente" full><select value={lote.cliente_id||''} onChange={e=>{const c=clientes.find(x=>String(clienteId(x))===e.target.value);setLote({...lote,cliente_id:e.target.value,cliente_nome:c?clienteNome(c):''});setParcelasLote([])}}><option value="">Selecione o cliente</option>{clientes.map(c=><option key={clienteId(c)} value={clienteId(c)}>{clienteNome(c)}</option>)}</select></Field>
+      <Field label="Descrição base" full><input value={lote.descricao_base||''} onChange={e=>{setLote({...lote,descricao_base:e.target.value});setParcelasLote([])}} placeholder="Ex.: Mentoria Empresarial"/></Field>
+      <Field label="Parcela inicial"><input type="number" min="1" value={lote.parcela_inicial} onChange={e=>{setLote({...lote,parcela_inicial:e.target.value});setParcelasLote([])}}/></Field>
+      <Field label="Quantidade a lançar"><input type="number" min="1" max="60" value={lote.quantidade} onChange={e=>{setLote({...lote,quantidade:e.target.value});setParcelasLote([])}}/></Field>
+      <Field label="Total de parcelas do contrato"><input type="number" min="1" value={lote.total_parcelas} onChange={e=>{setLote({...lote,total_parcelas:e.target.value});setParcelasLote([])}}/></Field>
+      <Field label="Valor por parcela"><input type="number" step="0.01" min="0" value={lote.valor} onChange={e=>{setLote({...lote,valor:e.target.value});setParcelasLote([])}}/></Field>
+      <Field label="Primeiro vencimento"><input type="date" value={lote.primeiro_vencimento} onChange={e=>{setLote({...lote,primeiro_vencimento:e.target.value});setParcelasLote([])}}/></Field>
+      <Field label="Categoria"><input value={lote.categoria||''} onChange={e=>setLote({...lote,categoria:e.target.value})}/></Field>
+      <Field label="Banco / Conta"><select value={lote.banco_id||''} onChange={e=>setLote({...lote,banco_id:e.target.value})}><option value="">Não informado</option>{bancos.filter(b=>b.ativo!==false).map(b=><option key={idBanco(b)} value={idBanco(b)}>{nomeBanco(b)}</option>)}</select></Field>
+      <Field label="Forma de pagamento"><select value={lote.forma_pagamento||''} onChange={e=>setLote({...lote,forma_pagamento:e.target.value})}><option value="">Não informada</option><option>PIX</option><option>BOLETO</option><option>CARTAO</option><option>DINHEIRO</option><option>TRANSFERENCIA</option><option>DEBITO_AUTOMATICO</option></select></Field>
+      <Field label="Documento"><input value={lote.documento||''} onChange={e=>setLote({...lote,documento:e.target.value})}/></Field>
+      <Field label="Observações" full><textarea rows="2" value={lote.observacoes||''} onChange={e=>setLote({...lote,observacoes:e.target.value})}/></Field>
+      <div className="fin-full fin-lote-actions"><button type="button" className="secondary-button" onClick={()=>{try{setErro('');gerarParcelasLote(lote)}catch(e){setErro(e.message)}}}>Gerar / atualizar prévia</button><small>As datas são geradas mês a mês e podem ser alteradas antes de salvar.</small></div>
+      {parcelasLote.length>0&&<div className="fin-full fin-lote-preview"><div className="fin-lote-head"><strong>Prévia das parcelas</strong><span>{parcelasLote.length} lançamentos</span></div>{parcelasLote.map((p,i)=><div className="fin-lote-row" key={`${p.parcela_atual}-${i}`}><span className="fin-lote-num">{p.parcela_atual}/{p.total_parcelas}</span><input value={p.descricao} onChange={e=>atualizarParcelaLote(i,'descricao',e.target.value)} aria-label={`Descrição da parcela ${p.parcela_atual}`}/><input type="number" step="0.01" min="0" value={p.valor} onChange={e=>atualizarParcelaLote(i,'valor',e.target.value)} aria-label={`Valor da parcela ${p.parcela_atual}`}/><input type="date" value={p.data_vencimento} onChange={e=>atualizarParcelaLote(i,'data_vencimento',e.target.value)} aria-label={`Vencimento da parcela ${p.parcela_atual}`}/></div>)}</div>}
     </div></Modal>}
 
     {modal==='fluxo' && <Modal title="Novo lançamento no fluxo" onClose={()=>setModal('')} onSave={salvar} saving={saving}><div className="fin-form-grid"><Field label="Tipo"><select value={form.tipo} onChange={e=>setForm({...form,tipo:e.target.value})}><option value="ENTRADA">Entrada</option><option value="SAIDA">Saída</option></select></Field><Field label="Data"><input type="date" value={form.data} onChange={e=>setForm({...form,data:e.target.value})}/></Field><Field label="Descrição" full><input autoFocus value={form.descricao} onChange={e=>setForm({...form,descricao:e.target.value})}/></Field><Field label="Valor"><input type="number" step="0.01" min="0" value={form.valor} onChange={e=>setForm({...form,valor:e.target.value})}/></Field><Field label="Categoria"><input value={form.categoria} onChange={e=>setForm({...form,categoria:e.target.value})}/></Field><Field label="Banco"><select value={form.banco_id} onChange={e=>setForm({...form,banco_id:e.target.value})}><option value="">Não informado</option>{bancos.filter(b=>b.ativo!==false).map(b=><option key={idBanco(b)} value={idBanco(b)}>{nomeBanco(b)}</option>)}</select></Field><Field label="Forma de pagamento"><input value={form.forma_pagamento} onChange={e=>setForm({...form,forma_pagamento:e.target.value})}/></Field><Field label="Observações" full><textarea rows="3" value={form.observacoes} onChange={e=>setForm({...form,observacoes:e.target.value})}/></Field></div></Modal>}
