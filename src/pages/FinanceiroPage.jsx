@@ -73,6 +73,8 @@ export default function FinanceiroPage() {
   const [sucesso, setSucesso] = useState('')
   const [busca, setBusca] = useState('')
   const [status, setStatus] = useState('TODOS')
+  const [dataInicio, setDataInicio] = useState('')
+  const [dataFim, setDataFim] = useState('')
   const [modal, setModal] = useState('')
   const [form, setForm] = useState({})
   const [editId, setEditId] = useState('')
@@ -121,10 +123,15 @@ export default function FinanceiroPage() {
     return origem.filter(c=>{
       const cs=String(c.status||'').toUpperCase()
       if (aba!=='fluxo' && st!=='TODOS' && cs!==st) return false
+
+      const dataRegistro = String(aba==='fluxo' ? (c.data || '') : (c.data_vencimento || '')).slice(0,10)
+      if (dataInicio && (!dataRegistro || dataRegistro < dataInicio)) return false
+      if (dataFim && (!dataRegistro || dataRegistro > dataFim)) return false
+
       if (!q) return true
       return Object.values(c).map(v=>String(v??'').toLowerCase()).join(' ').includes(q)
     })
-  },[aba,receber,pagar,fluxo,busca,status])
+  },[aba,receber,pagar,fluxo,busca,status,dataInicio,dataFim])
 
   function abrirNovo() {
     setEditId('')
@@ -286,7 +293,13 @@ export default function FinanceiroPage() {
         <button className={aba==='pagar'?'active':''} onClick={()=>{setAba('pagar');setStatus('TODOS')}}>Contas a pagar ({pagar.length})</button>
         <button className={aba==='fluxo'?'active':''} onClick={()=>{setAba('fluxo');setStatus('TODOS')}}>Fluxo de caixa ({fluxo.length})</button>
       </div>
-      <div className="fin-filters"><input value={busca} onChange={e=>setBusca(e.target.value)} placeholder="Buscar descrição, cliente, fornecedor, categoria..." />{aba!=='fluxo'&&<select value={status} onChange={e=>setStatus(e.target.value)}><option value="TODOS">Todos os status</option><option value="PENDENTE">Pendente</option><option value="PARCIAL">Parcial</option><option value="PAGO">Pago</option><option value="CANCELADO">Cancelado</option></select>}</div>
+      <div className="fin-filters">
+        <input value={busca} onChange={e=>setBusca(e.target.value)} placeholder="Buscar descrição, cliente, fornecedor, categoria..." />
+        {aba!=='fluxo'&&<select value={status} onChange={e=>setStatus(e.target.value)}><option value="TODOS">Todos os status</option><option value="PENDENTE">Pendente</option><option value="PARCIAL">Parcial</option><option value="PAGO">Pago</option><option value="CANCELADO">Cancelado</option></select>}
+        <label className="fin-date-filter"><span>De</span><input type="date" value={dataInicio} onChange={e=>setDataInicio(e.target.value)} /></label>
+        <label className="fin-date-filter"><span>Até</span><input type="date" value={dataFim} onChange={e=>setDataFim(e.target.value)} /></label>
+        {(dataInicio||dataFim)&&<button type="button" className="fin-clear-filter" onClick={()=>{setDataInicio('');setDataFim('')}}>Limpar período</button>}
+      </div>
 
       {loading ? <div className="fin-empty">Carregando financeiro...</div> : aba==='receber' ? <div className="fin-table-wrap"><table className="fin-table"><thead><tr><th>Vencimento</th><th>Descrição / Cliente</th><th>Valor</th><th>Pago</th><th>Saldo</th><th>Status</th><th>Banco Inter</th><th></th></tr></thead><tbody>{filtrados.map(c=>{const st=String(c.status||'PENDENTE').toUpperCase();const temInter=!!c.inter_codigo_solicitacao;return <tr key={idReceber(c)}><td>{dataBR(c.data_vencimento)}</td><td><strong>{txt(c.descricao)}</strong><small>{txt(c.cliente_nome || c.id_cliente,'Sem cliente')}</small></td><td>{moeda(c.valor_final??c.valor)}</td><td>{moeda(c.valor_pago)}</td><td>{moeda(c.saldo_aberto)}</td><td><span className={classeStatus(st)}>{st}</span></td><td><small className={temInter?'fin-inter-on':'fin-muted'}>{temInter?txt(c.inter_status,'EMITIDA'):'Não emitida'}</small></td><td><div className="fin-actions"><button onClick={()=>editarReceber(c)}>Editar</button>{!['PAGO','CANCELADO'].includes(st)&&<button onClick={()=>abrirBaixa(c,'receber')}>Receber</button>}{!['PAGO','CANCELADO'].includes(st)&&<button onClick={()=>acaoInter(c,temInter?'sync':'gerar')}>{temInter?'Sincronizar Inter':'Gerar Inter'}</button>}{!['PAGO','CANCELADO'].includes(st)&&<button className="danger" onClick={()=>cancelar(c,'receber')}>Cancelar</button>}</div></td></tr>})}</tbody></table>{!filtrados.length&&<div className="fin-empty">Nenhuma conta encontrada.</div>}</div>
       : aba==='pagar' ? <div className="fin-table-wrap"><table className="fin-table"><thead><tr><th>Vencimento</th><th>Descrição / Fornecedor</th><th>Plano de conta</th><th>Valor</th><th>Pago</th><th>Saldo</th><th>Status</th><th></th></tr></thead><tbody>{filtrados.map(c=>{const st=String(c.status||'PENDENTE').toUpperCase();return <tr key={idPagar(c)}><td>{dataBR(c.data_vencimento)}</td><td><strong>{txt(c.descricao)}</strong><small>{txt(c.fornecedor,'Sem fornecedor')}</small></td><td>{txt(c.plano_conta || c.centro_custo)}</td><td>{moeda(c.valor_final??c.valor)}</td><td>{moeda(c.valor_pago)}</td><td>{moeda(c.saldo_aberto)}</td><td><span className={classeStatus(st)}>{st}</span></td><td><div className="fin-actions"><button onClick={()=>editarPagar(c)}>Editar</button>{!['PAGO','CANCELADO'].includes(st)&&<button onClick={()=>abrirBaixa(c,'pagar')}>Pagar</button>}{!['PAGO','CANCELADO'].includes(st)&&<button className="danger" onClick={()=>cancelar(c,'pagar')}>Cancelar</button>}</div></td></tr>})}</tbody></table>{!filtrados.length&&<div className="fin-empty">Nenhuma conta encontrada.</div>}</div>
