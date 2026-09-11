@@ -113,6 +113,8 @@ const FORM_VAZIO = {
   responsavel: '',
   produto_servico: '',
   valor_contrato: '',
+  data_inicio_contrato: '',
+  data_fim_contrato: '',
   forma_pagamento: '',
   status_cliente: 'ATIVO',
   etapa_jornada: '',
@@ -144,6 +146,8 @@ const CAMPOS_FORM = [
   ['responsavel', 'Responsável', 'text'],
   ['produto_servico', 'Produto / Serviço', 'text'],
   ['valor_contrato', 'Valor do contrato', 'number'],
+  ['data_inicio_contrato', 'Início do contrato', 'date'],
+  ['data_fim_contrato', 'Fim do contrato', 'date'],
   ['forma_pagamento', 'Forma de pagamento', 'text'],
   ['etapa_jornada', 'Etapa da jornada', 'text'],
   ['mentor_consultor', 'Mentor / Consultor', 'text'],
@@ -161,6 +165,12 @@ function normalizarParaForm(cliente = {}) {
 
   if (form.data_nascimento) {
     form.data_nascimento = String(form.data_nascimento).slice(0, 10)
+  }
+  if (form.data_inicio_contrato) {
+    form.data_inicio_contrato = String(form.data_inicio_contrato).slice(0, 10)
+  }
+  if (form.data_fim_contrato) {
+    form.data_fim_contrato = String(form.data_fim_contrato).slice(0, 10)
   }
 
   if (cliente.ativo === false) {
@@ -198,8 +208,7 @@ export default function ClientesPage() {
   const [anexosErro, setAnexosErro] = useState('')
   const [enviandoAnexo, setEnviandoAnexo] = useState(false)
   const [categoriaAnexo, setCategoriaAnexo] = useState('CONTRATO')
-  const [arquivosPendentes, setArquivosPendentes] = useState([])
-  const [arquivosPendentesErro, setArquivosPendentesErro] = useState('')
+  const [anexosPendentes, setAnexosPendentes] = useState([])
 
   async function carregarClientes() {
     setLoading(true)
@@ -281,9 +290,8 @@ export default function ClientesPage() {
     setModoForm('novo')
     setClienteBaseEdicao(null)
     setForm({ ...FORM_VAZIO })
-    setArquivosPendentes([])
-    setArquivosPendentesErro('')
-    setCategoriaAnexo('CONTRATO')
+    setAnexosPendentes([])
+    setAnexosErro('')
     setFormAberto(true)
   }
 
@@ -300,10 +308,9 @@ export default function ClientesPage() {
       const completo = data?.cliente || cliente
       setClienteBaseEdicao(completo)
       setForm(normalizarParaForm(completo))
+      setAnexosPendentes([])
+      setAnexosErro('')
       setModoForm('editar')
-      setArquivosPendentes([])
-      setArquivosPendentesErro('')
-      setCategoriaAnexo('CONTRATO')
       setFormAberto(true)
       setClienteSelecionado(null)
     } catch (e) {
@@ -419,74 +426,45 @@ export default function ClientesPage() {
     }
   }
 
-  function adicionarArquivosPendentes(listaArquivos) {
-    const lista = Array.from(listaArquivos || [])
-    if (!lista.length) return
-
-    const permitidos = [
-      'application/pdf',
-      'image/jpeg',
-      'image/png',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-    ]
-    const maximo = 10 * 1024 * 1024
-    const validos = []
-    const rejeitados = []
-
-    lista.forEach((arquivo) => {
-      const extensaoValida = /\.(pdf|jpe?g|png|docx)$/i.test(arquivo.name || '')
-      if ((!permitidos.includes(arquivo.type) && !extensaoValida) || arquivo.size > maximo) {
-        rejeitados.push(arquivo.name || 'arquivo')
-        return
-      }
-      validos.push({
-        arquivo,
-        categoria: categoriaAnexo,
-        chave: `${arquivo.name}-${arquivo.size}-${arquivo.lastModified}-${Date.now()}-${Math.random()}`
-      })
-    })
-
-    if (validos.length) {
-      setArquivosPendentes((atuais) => [...atuais, ...validos])
+  function adicionarAnexoPendente(arquivo) {
+    if (!arquivo) return
+    const permitidos = ['application/pdf', 'image/jpeg', 'image/png', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']
+    if (!permitidos.includes(arquivo.type)) {
+      setAnexosErro('Formato não permitido. Use PDF, JPG, PNG ou DOCX.')
+      return
     }
-    setArquivosPendentesErro(
-      rejeitados.length
-        ? `Alguns arquivos não foram adicionados: ${rejeitados.join(', ')}. Use PDF, JPG, PNG ou DOCX com até 10 MB.`
-        : ''
-    )
+    if (arquivo.size > 10 * 1024 * 1024) {
+      setAnexosErro('O arquivo deve ter no máximo 10 MB.')
+      return
+    }
+    setAnexosErro('')
+    setAnexosPendentes((atual) => [...atual, {
+      idLocal: `${Date.now()}-${Math.random()}`,
+      arquivo,
+      categoria: categoriaAnexo
+    }])
   }
 
-  function removerArquivoPendente(chave) {
-    setArquivosPendentes((atuais) => atuais.filter((item) => item.chave !== chave))
+  function removerAnexoPendente(idLocal) {
+    setAnexosPendentes((atual) => atual.filter((item) => item.idLocal !== idLocal))
   }
 
-  async function enviarArquivosPendentes(clienteId) {
-    if (!clienteId || arquivosPendentes.length === 0) return { enviados: 0, falhas: 0 }
+  async function enviarAnexosPendentes(clienteId) {
+    if (!clienteId || anexosPendentes.length === 0) return { enviados: 0, falhas: 0 }
     let enviados = 0
     let falhas = 0
-
-    for (const item of arquivosPendentes) {
+    for (const item of anexosPendentes) {
       try {
         await anexarArquivoCliente(clienteId, item.arquivo, item.categoria)
         enviados += 1
-      } catch {
+      } catch (e) {
         falhas += 1
+        if (e?.status === 401) {
+          throw new Error('Sua sessão expirou ou não foi aceita pela rota de anexos. O cliente foi salvo, mas o arquivo não foi enviado. Entre novamente no sistema e tente anexar pela ficha do cliente.')
+        }
       }
     }
-
     return { enviados, falhas }
-  }
-
-  function obterIdDaResposta(resposta, fallback = null) {
-    return (
-      resposta?.cliente?.id_cliente ||
-      resposta?.cliente?.id ||
-      resposta?.id_cliente ||
-      resposta?.id ||
-      fallback?.id_cliente ||
-      fallback?.id ||
-      null
-    )
   }
 
   async function salvarCliente(e) {
@@ -512,7 +490,6 @@ export default function ClientesPage() {
       }
 
       let resposta
-      let clienteId = null
 
       if (modoForm === 'editar') {
         const id = clienteBaseEdicao?.id_cliente || clienteBaseEdicao?.id
@@ -524,38 +501,36 @@ export default function ClientesPage() {
           ...clienteBaseEdicao,
           ...payloadForm
         })
-        clienteId = obterIdDaResposta(resposta, clienteBaseEdicao)
       } else {
         resposta = await criarCliente(payloadForm)
-        clienteId = obterIdDaResposta(resposta)
       }
 
-      let mensagemArquivos = ''
-      if (arquivosPendentes.length) {
-        if (clienteId) {
-          const resultadoArquivos = await enviarArquivosPendentes(clienteId)
-          if (resultadoArquivos.enviados && !resultadoArquivos.falhas) {
-            mensagemArquivos = ` ${resultadoArquivos.enviados} arquivo(s) anexado(s) com sucesso.`
-          } else if (resultadoArquivos.enviados && resultadoArquivos.falhas) {
-            mensagemArquivos = ` ${resultadoArquivos.enviados} arquivo(s) anexado(s), mas ${resultadoArquivos.falhas} falharam.`
-          } else {
-            mensagemArquivos = ' Cliente salvo, mas a API ainda não aceitou os anexos.'
-          }
-        } else {
-          mensagemArquivos = ' Cliente salvo. Para anexar os arquivos, abra a ficha do cliente e tente novamente.'
+      const clienteIdSalvo =
+        (modoForm === 'editar' ? (clienteBaseEdicao?.id_cliente || clienteBaseEdicao?.id) : null) ||
+        resposta?.cliente?.id_cliente ||
+        resposta?.cliente?.id ||
+        resposta?.id_cliente ||
+        resposta?.id
+
+      if (anexosPendentes.length > 0) {
+        if (!clienteIdSalvo) {
+          throw new Error('O cliente foi salvo, mas a API não retornou o identificador necessário para vincular os anexos. Abra a ficha do cliente e anexe os arquivos por lá.')
+        }
+        const resultadoAnexos = await enviarAnexosPendentes(clienteIdSalvo)
+        if (resultadoAnexos.falhas > 0) {
+          throw new Error(`Cliente salvo, mas ${resultadoAnexos.falhas} arquivo(s) não puderam ser enviado(s). Tente novamente pela ficha do cliente.`)
         }
       }
 
       setFormAberto(false)
       setClienteBaseEdicao(null)
       setForm({ ...FORM_VAZIO })
-      setArquivosPendentes([])
-      setArquivosPendentesErro('')
+      setAnexosPendentes([])
       setSucesso(
-        (resposta?.mensagem ||
+        resposta?.mensagem ||
           (modoForm === 'editar'
             ? 'Cliente atualizado com sucesso.'
-            : 'Cliente cadastrado com sucesso.')) + mensagemArquivos
+            : 'Cliente cadastrado com sucesso.')
       )
       await carregarClientes()
     } catch (e) {
@@ -707,6 +682,8 @@ export default function ClientesPage() {
               <CampoDetalhe label="Cidade / UF" value={[clienteSelecionado.cidade, clienteSelecionado.estado].filter(Boolean).join(' / ')} />
               <CampoDetalhe label="Produto / Serviço" value={clienteSelecionado.produto_servico} />
               <CampoDetalhe label="Valor do contrato" value={formatarMoeda(clienteSelecionado.valor_contrato)} />
+              <CampoDetalhe label="Início do contrato" value={clienteSelecionado.data_inicio_contrato ? String(clienteSelecionado.data_inicio_contrato).slice(0, 10).split('-').reverse().join('/') : ''} />
+              <CampoDetalhe label="Fim do contrato" value={clienteSelecionado.data_fim_contrato ? String(clienteSelecionado.data_fim_contrato).slice(0, 10).split('-').reverse().join('/') : ''} />
               <CampoDetalhe label="Responsável" value={clienteSelecionado.mentor_consultor || clienteSelecionado.responsavel} />
               <CampoDetalhe label="Etapa da jornada" value={clienteSelecionado.etapa_jornada} />
             </div>
@@ -843,68 +820,53 @@ export default function ClientesPage() {
                     onChange={(e) => alterarCampo('observacoes', e.target.value)}
                   />
                 </label>
+              </div>
 
-                <div className="client-form-field client-form-field-full client-form-files">
-                  <div className="client-form-files-title">
-                    <div>
-                      <span>Documentos e arquivos</span>
-                      <small>Anexe contratos, diagnósticos e outros documentos. Aceita PDF, JPG, PNG e DOCX de até 10 MB.</small>
-                    </div>
-                    <div className="client-files-upload">
-                      <select
-                        value={categoriaAnexo}
-                        onChange={(e) => setCategoriaAnexo(e.target.value)}
-                        disabled={salvando}
-                      >
-                        <option value="CONTRATO">Contrato</option>
-                        <option value="DIAGNOSTICO">Diagnóstico</option>
-                        <option value="OUTRO">Outro</option>
-                      </select>
-                      <label className="secondary-button client-file-picker">
-                        + Selecionar arquivo
-                        <input
-                          type="file"
-                          multiple
-                          accept=".pdf,application/pdf,.jpg,.jpeg,image/jpeg,.png,image/png,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                          disabled={salvando}
-                          onChange={(e) => {
-                            adicionarArquivosPendentes(e.target.files)
-                            e.target.value = ''
-                          }}
-                        />
-                      </label>
-                    </div>
+              <div className="client-files-section client-files-form-section">
+                <div className="client-files-head">
+                  <div>
+                    <span>Documentos e arquivos</span>
+                    <small>Adicione contratos, diagnósticos, PDFs, imagens ou DOCX. Máximo de 10 MB por arquivo.</small>
                   </div>
-
-                  {arquivosPendentesErro && (
-                    <div className="api-message error client-files-message">{arquivosPendentesErro}</div>
-                  )}
-
-                  {arquivosPendentes.length === 0 ? (
-                    <div className="client-files-empty">Nenhum arquivo selecionado.</div>
-                  ) : (
-                    <div className="client-files-list client-form-files-list">
-                      {arquivosPendentes.map((item) => (
-                        <div className="client-file-row" key={item.chave}>
-                          <div>
-                            <strong>{item.arquivo.name}</strong>
-                            <span>{item.categoria} · {(item.arquivo.size / 1024 / 1024).toFixed(2)} MB</span>
-                          </div>
-                          <div className="client-file-actions">
-                            <button
-                              type="button"
-                              className="link-button danger-link"
-                              onClick={() => removerArquivoPendente(item.chave)}
-                              disabled={salvando}
-                            >
-                              Remover
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                  <div className="client-files-upload">
+                    <select value={categoriaAnexo} onChange={(e) => setCategoriaAnexo(e.target.value)} disabled={salvando}>
+                      <option value="CONTRATO">Contrato</option>
+                      <option value="DIAGNOSTICO">Diagnóstico</option>
+                      <option value="OUTRO">Outro</option>
+                    </select>
+                    <label className="secondary-button client-file-picker">
+                      + Anexar arquivo
+                      <input
+                        type="file"
+                        accept=".pdf,.jpg,.jpeg,.png,.docx,application/pdf,image/jpeg,image/png,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                        disabled={salvando}
+                        onChange={(e) => {
+                          const arquivo = e.target.files?.[0]
+                          if (arquivo) adicionarAnexoPendente(arquivo)
+                          e.target.value = ''
+                        }}
+                      />
+                    </label>
+                  </div>
                 </div>
+                {anexosErro && <div className="api-message error client-files-message">{anexosErro}</div>}
+                {anexosPendentes.length === 0 ? (
+                  <div className="client-files-empty">Nenhum arquivo selecionado para envio.</div>
+                ) : (
+                  <div className="client-files-list">
+                    {anexosPendentes.map((item) => (
+                      <div className="client-file-row" key={item.idLocal}>
+                        <div>
+                          <strong>{item.arquivo.name}</strong>
+                          <span>{item.categoria} · {(item.arquivo.size / 1024 / 1024).toFixed(2)} MB</span>
+                        </div>
+                        <div className="client-file-actions">
+                          <button type="button" className="link-button danger-link" onClick={() => removerAnexoPendente(item.idLocal)} disabled={salvando}>Remover</button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="client-modal-footer">

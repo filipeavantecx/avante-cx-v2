@@ -45,6 +45,15 @@ export function AuthProvider({ children }) {
     restore()
   }, [])
 
+  useEffect(() => {
+    function handleSessionExpired() {
+      setUser(null)
+    }
+
+    window.addEventListener('avante:session-expired', handleSessionExpired)
+    return () => window.removeEventListener('avante:session-expired', handleSessionExpired)
+  }, [])
+
   async function login(identificador, senha, remember) {
     const data = await loginCrm(identificador, senha)
 

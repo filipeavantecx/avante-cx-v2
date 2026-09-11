@@ -55,10 +55,20 @@ export async function apiFetch(path, options = {}) {
   }
 
   if (!response.ok) {
+    const isLogin = path === '/auth/crm-login'
+    const isUnauthorized = response.status === 401
+
+    if (isUnauthorized && token && !isLogin) {
+      clearToken()
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('avante:session-expired'))
+      }
+    }
+
     const error = new Error(
-      data.erro ||
-      data.mensagem ||
-      'Falha de comunicação com a API AVANTE CX.'
+      isUnauthorized && !isLogin
+        ? 'Sua sessão expirou ou não foi aceita. Entre novamente no AVANTE CX.'
+        : (data.erro || data.mensagem || 'Falha de comunicação com a API AVANTE CX.')
     )
     error.status = response.status
     error.data = data
