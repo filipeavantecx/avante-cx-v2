@@ -266,7 +266,7 @@ export default function FinanceiroPage() {
   function abrirInter(c) {
     const idCli = c?.cliente_id || c?.id_cliente || ''
     const cli = clientes.find(x => String(clienteId(x)) === String(idCli))
-    const cpfCnpjCliente = cli?.cpf || cli?.CPF || cli?.cnpj || cli?.CNPJ || ''
+    const cpfCnpjCliente = cli?.cnpj || cli?.CNPJ || cli?.cpf || cli?.CPF || ''
     setInterConta(c)
     setForm({
       cpfCnpj: c?.inter_pagador_cpf_cnpj || cpfCnpjCliente || '',
