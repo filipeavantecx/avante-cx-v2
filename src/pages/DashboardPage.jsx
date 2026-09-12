@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { CalendarDays, RefreshCw, Sparkles, UsersRound, WalletCards } from 'lucide-react'
+import { BellRing, CakeSlice, CalendarDays, CircleAlert, CircleCheckBig, RefreshCw, Sparkles, UsersRound, WalletCards } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import {
   dashboardCrm,
   carregarAgendaModulo,
   listarContasReceber,
   listarContasPagar,
+  listarFluxoCaixa,
   listarProdutos,
   listarFuncionarios,
   listarClientes
@@ -57,11 +58,21 @@ function formatDataCurta(x){
 }
 function listaDe(r,chaves){for(const k of chaves){if(Array.isArray(r?.[k]))return r[k]}return []}
 
+
+function dataIsoLocal_(v){return String(v||'').slice(0,10)}
+function diasAteAniversario_(iso){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(iso))return 9999
+  const [,m,d]=iso.split('-').map(Number);const hoje=new Date();hoje.setHours(0,0,0,0)
+  let alvo=new Date(hoje.getFullYear(),m-1,d);alvo.setHours(0,0,0,0)
+  if(alvo<hoje)alvo=new Date(hoje.getFullYear()+1,m-1,d)
+  return Math.round((alvo-hoje)/86400000)
+}
+
 export default function DashboardPage(){
   const {user}=useAuth()
   const nav=useNavigate()
   const [dash,setDash]=useState(null)
-  const [extra,setExtra]=useState({agenda:[],receber:[],pagar:[],produtos:[],funcionarios:[],clientes:[]})
+  const [extra,setExtra]=useState({agenda:[],receber:[],pagar:[],fluxo:[],produtos:[],funcionarios:[],clientes:[]})
   const [erro,setErro]=useState('')
   const [carregando,setCarregando]=useState(false)
   const [frase,setFrase]=useState(()=>fraseAleatoria())
@@ -69,11 +80,12 @@ export default function DashboardPage(){
   async function load(){
     try{
       setCarregando(true);setErro('')
-      const [raw,agenda,rec,pag,prod,func,clientes]=await Promise.all([
+      const [raw,agenda,rec,pag,fluxo,prod,func,clientes]=await Promise.all([
         dashboardCrm().catch(()=>({})),
         carregarAgendaModulo(30).catch(()=>({})),
         listarContasReceber().catch(()=>({})),
         listarContasPagar().catch(()=>({})),
+        listarFluxoCaixa().catch(()=>({})),
         listarProdutos().catch(()=>({})),
         listarFuncionarios().catch(()=>({})),
         listarClientes().catch(()=>({}))
@@ -88,6 +100,7 @@ export default function DashboardPage(){
         agenda:agendaFinal,
         receber:listaDe(rec,['contas_receber','contasReceber','itens']),
         pagar:listaDe(pag,['contas_pagar','contasPagar','itens']),
+        fluxo:listaDe(fluxo,['fluxo_caixa','fluxoCaixa','itens']),
         produtos:listaDe(prod,['produtos','itens']),
         funcionarios:listaDe(func,['funcionarios','itens']),
         clientes:listaDe(clientes,['clientes','itens'])
@@ -108,6 +121,20 @@ export default function DashboardPage(){
   },0)
   const statusEntries=useMemo(()=>Object.entries(status).filter(([,v])=>Number(v)>0),[status])
   const maiorStatus=Math.max(1,...statusEntries.map(([,v])=>Number(v)||0))
+  const notificacoes=useMemo(()=>{
+    const hojeIso=new Date().toISOString().slice(0,10)
+    const aniversarios=extra.clientes.map(c=>({
+      nome:c.nome_completo||c.NOME_COMPLETO||c.nome||'Cliente',
+      dias:diasAteAniversario_(dataIsoLocal_(c.data_nascimento||c.DATA_NASCIMENTO))
+    })).filter(x=>x.dias>=0&&x.dias<=7).sort((a,b)=>a.dias-b.dias)
+    const atrasados=extra.receber.filter(c=>{
+      const st=String(c.status||'').toUpperCase();const venc=dataIsoLocal_(c.data_vencimento)
+      return venc&&venc<hojeIso&&!['PAGO','CANCELADO'].includes(st)&&Number(c.saldo_aberto??c.valor_final??c.valor??0)>0
+    }).sort((a,b)=>String(a.data_vencimento).localeCompare(String(b.data_vencimento)))
+    const recebidos=extra.fluxo.filter(x=>String(x.tipo||'').toUpperCase()==='ENTRADA'&&String(x.origem||'').toUpperCase()==='CONTAS_RECEBER')
+      .sort((a,b)=>String(b.data||b.criado_em||'').localeCompare(String(a.data||a.criado_em||''))).slice(0,5)
+    return {aniversarios,atrasados,recebidos}
+  },[extra.clientes,extra.receber,extra.fluxo])
 
   return <>
     <section className="dashboard-hero">
@@ -132,6 +159,22 @@ export default function DashboardPage(){
       <article className="kpi-card"><span>Vendas</span><strong>{resumo.vendas??0}</strong><small>Conversões registradas</small></article>
       <article className="kpi-card kpi-dark"><span>Receita recebida</span><strong>{money(resumo.receitaRecebida)}</strong><small>Financeiro realizado</small></article>
     </div>
+
+
+    <section className="dashboard-notifications panel">
+      <div className="panel-title-row"><div><span className="eyebrow pink">NOTIFICAÇÕES</span><h2>O que precisa da sua atenção</h2></div><BellRing size={20}/></div>
+      <div className="dash-notification-grid">
+        <button onClick={()=>nav('/aniversariantes')} className="dash-notification-card birthday-note"><CakeSlice size={19}/><span><b>{notificacoes.aniversarios.length}</b><small>Aniversariantes nos próximos 7 dias</small></span></button>
+        <button onClick={()=>nav('/financeiro')} className="dash-notification-card overdue-note"><CircleAlert size={19}/><span><b>{notificacoes.atrasados.length}</b><small>Contas a receber em atraso</small></span></button>
+        <button onClick={()=>nav('/financeiro')} className="dash-notification-card received-note"><CircleCheckBig size={19}/><span><b>{notificacoes.recebidos.length}</b><small>Recebimentos recentes</small></span></button>
+      </div>
+      <div className="dash-notification-feed">
+        {notificacoes.aniversarios.slice(0,2).map((x,i)=><div key={`ani-${i}`}><CakeSlice size={14}/><span><b>{x.nome}</b><small>{x.dias===0?'Aniversário hoje':x.dias===1?'Aniversário amanhã':`Aniversário em ${x.dias} dias`}</small></span></div>)}
+        {notificacoes.atrasados.slice(0,2).map((x,i)=><div key={`atr-${i}`}><CircleAlert size={14}/><span><b>{x.cliente_nome||x.descricao||'Conta a receber'}</b><small>Vencida em {formatDataCurta({data:x.data_vencimento})} • {money(x.saldo_aberto??x.valor_final??x.valor)}</small></span></div>)}
+        {notificacoes.recebidos.slice(0,2).map((x,i)=><div key={`rec-${i}`}><CircleCheckBig size={14}/><span><b>{x.descricao||'Pagamento recebido'}</b><small>{money(x.valor||x.entrada)} recebido em {dataIsoLocal_(x.data||x.criado_em).split('-').reverse().join('/')}</small></span></div>)}
+        {!notificacoes.aniversarios.length&&!notificacoes.atrasados.length&&!notificacoes.recebidos.length&&<div className="dash-notification-empty">Nenhuma notificação relevante no momento.</div>}
+      </div>
+    </section>
 
     <div className="dashboard-grid enhanced">
       <article className="panel operational-panel">

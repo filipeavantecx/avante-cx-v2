@@ -114,6 +114,17 @@ export default function FinanceiroPage() {
     return {rAberto,rPago,pAberto,pPago,caixa:entradas-saidas}
   },[receber,pagar,fluxo])
 
+  const notificacoesFinanceiras = useMemo(()=>{
+    const hojeIso=hoje()
+    const atrasados=receber.filter(c=>{
+      const st=String(c.status||'').toUpperCase();const venc=String(c.data_vencimento||'').slice(0,10)
+      return venc&&venc<hojeIso&&!['PAGO','CANCELADO'].includes(st)&&num(c.saldo_aberto??c.valor_final??c.valor)>0
+    }).sort((a,b)=>String(a.data_vencimento).localeCompare(String(b.data_vencimento)))
+    const recebimentos=fluxo.filter(x=>String(x.tipo||'').toUpperCase()==='ENTRADA'&&String(x.origem||'').toUpperCase()==='CONTAS_RECEBER')
+      .sort((a,b)=>String(b.data||b.criado_em||'').localeCompare(String(a.data||a.criado_em||''))).slice(0,12)
+    return {atrasados,recebimentos,totalAtrasado:atrasados.reduce((s,c)=>s+num(c.saldo_aberto??c.valor_final??c.valor),0)}
+  },[receber,fluxo])
+
   function clienteNome(c) { return c?.NOME_COMPLETO || c?.nome_completo || c?.nome || c?.RAZAO_SOCIAL || c?.razao_social || '' }
   function clienteId(c) { return c?.ID_CLIENTE || c?.id_cliente || c?.cliente_id || c?.id || '' }
   function nomeBancoId(id) { const b=bancos.find(x=>String(idBanco(x))===String(id)); return b?nomeBanco(b):'—' }
@@ -319,6 +330,24 @@ export default function FinanceiroPage() {
 
     {erro && <div className="form-message error">{erro}</div>}
     {sucesso && <div className="form-message success">{sucesso}</div>}
+
+
+    <section className="fin-notification-center">
+      <div className="fin-notification-summary">
+        <div><span>CONTAS EM ATRASO</span><strong>{notificacoesFinanceiras.atrasados.length}</strong><small>{moeda(notificacoesFinanceiras.totalAtrasado)} em aberto</small></div>
+        <div><span>RECEBIMENTOS RECENTES</span><strong>{notificacoesFinanceiras.recebimentos.length}</strong><small>últimos lançamentos encontrados</small></div>
+      </div>
+      <div className="fin-notification-lists">
+        <article><div className="fin-notification-title"><strong>⚠️ Atrasados</strong><span>{notificacoesFinanceiras.atrasados.length}</span></div>
+          {notificacoesFinanceiras.atrasados.slice(0,6).map(c=><button key={idReceber(c)} onClick={()=>{setAba('receber');setBusca(c.cliente_nome||c.descricao||'')}}><span><b>{txt(c.cliente_nome||c.descricao)}</b><small>Venceu em {dataBR(c.data_vencimento)}</small></span><strong>{moeda(c.saldo_aberto??c.valor_final??c.valor)}</strong></button>)}
+          {!notificacoesFinanceiras.atrasados.length&&<p>Nenhuma conta em atraso.</p>}
+        </article>
+        <article><div className="fin-notification-title"><strong>✅ Pagamentos recebidos</strong><span>{notificacoesFinanceiras.recebimentos.length}</span></div>
+          {notificacoesFinanceiras.recebimentos.slice(0,6).map((x,i)=><div className="fin-received-item" key={x.fluxo_id||x.id||i}><span><b>{txt(x.descricao,'Recebimento')}</b><small>{dataBR(x.data||x.criado_em)} • {txt(x.forma_pagamento,'Forma não informada')}</small></span><strong>{moeda(x.valor||x.entrada)}</strong></div>)}
+          {!notificacoesFinanceiras.recebimentos.length&&<p>Nenhum recebimento encontrado.</p>}
+        </article>
+      </div>
+    </section>
 
     <div className="fin-kpis">
       <div className="fin-kpi"><span>A RECEBER EM ABERTO</span><strong>{moeda(resumo.rAberto)}</strong></div>

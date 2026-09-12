@@ -1,5 +1,6 @@
 import {
   CalendarDays,
+  CakeSlice,
   CircleDollarSign,
   ContactRound,
   FileChartColumn,
@@ -22,6 +23,7 @@ const menu = [
   ['/clientes', 'Clientes', ContactRound, 'PODE_CLIENTES'],
   ['/jornada', 'Jornada', Waypoints, 'PODE_JORNADA'],
   ['/agenda', 'Agenda', CalendarDays, 'PODE_AGENDA'],
+  ['/aniversariantes', 'Aniversariantes', CakeSlice, 'PODE_CLIENTES'],
   ['/financeiro', 'Financeiro', CircleDollarSign, 'PODE_FINANCEIRO'],
   ['/catalogo', 'Produtos / Serviços', PackageOpen, 'PODE_PRODUTOS'],
   ['/funcionarios', 'Funcionários', UsersRound, 'PODE_FUNCIONARIOS'],
