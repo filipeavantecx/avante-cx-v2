@@ -1,0 +1,440 @@
+import { useEffect, useMemo, useState } from 'react'
+import {
+  listarContasReceber, criarContaReceber, atualizarContaReceber, cancelarContaReceber,
+  registrarRecebimento, listarContasPagar, criarContaPagar, atualizarContaPagar,
+  cancelarContaPagar, registrarPagamento, listarFluxoCaixa, criarLancamentoFluxo,
+  listarBancosFinanceiro, listarClientes, gerarCobrancaInter, sincronizarCobrancaInter,
+  criarContasReceberLote
+} from '../services/api'
+
+const hoje = () => new Date().toISOString().slice(0, 10)
+const num = (v) => Number(v || 0)
+const moeda = (v) => num(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+const dataBR = (v) => {
+  const s = String(v || '').slice(0, 10)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return '—'
+  const [a,m,d] = s.split('-'); return `${d}/${m}/${a}`
+}
+const txt = (v, f='—') => String(v ?? '').trim() || f
+const idReceber = (c) => c?.receber_id || c?.RECEBER_ID || c?.id || ''
+const idPagar = (c) => c?.pagar_id || c?.PAGAR_ID || c?.id || ''
+const idBanco = (b) => b?.banco_id || b?.BANCO_ID || b?.id || ''
+const nomeBanco = (b) => b?.nome || b?.NOME || b?.instituicao || b?.INSTITUICAO || idBanco(b)
+const listaDo = (r, chave) => Array.isArray(r?.[chave]) ? r[chave] : []
+
+function adicionarMesesISO(dataIso, meses) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dataIso || ''))) return ''
+  const [ano, mes, dia] = dataIso.split('-').map(Number)
+  const alvo = new Date(Date.UTC(ano, (mes - 1) + Number(meses || 0), 1))
+  const ultimoDia = new Date(Date.UTC(alvo.getUTCFullYear(), alvo.getUTCMonth() + 1, 0)).getUTCDate()
+  const d = Math.min(dia, ultimoDia)
+  return `${alvo.getUTCFullYear()}-${String(alvo.getUTCMonth()+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`
+}
+
+
+function classeStatus(status) {
+  const s = String(status || '').toUpperCase()
+  if (s === 'PAGO') return 'fin-badge fin-ok'
+  if (s === 'PARCIAL') return 'fin-badge fin-warn'
+  if (s === 'CANCELADO') return 'fin-badge fin-danger'
+  return 'fin-badge fin-pending'
+}
+
+const receberVazio = {
+  cliente_id:'', cliente_nome:'', descricao:'', data_emissao:hoje(), data_vencimento:'', valor:'',
+  categoria:'', competencia:'', forma_pagamento:'', banco_id:'', documento:'', observacoes:''
+}
+const pagarVazio = {
+  fornecedor:'', descricao:'', data_emissao:hoje(), data_vencimento:'', valor:'', categoria:'',
+  plano_conta:'', competencia:'', forma_pagamento:'', banco_id:'', documento:'', observacoes:''
+}
+const fluxoVazio = { tipo:'ENTRADA', data:hoje(), descricao:'', valor:'', categoria:'', banco_id:'', forma_pagamento:'', observacoes:'' }
+
+function Modal({ title, eyebrow='FINANCEIRO V2.0', children, onClose, onSave, saving, saveLabel='Salvar' }) {
+  return <div className="modal-backdrop" onMouseDown={(e)=>e.target===e.currentTarget&&onClose()}>
+    <div className="client-modal client-form-modal fin-modal">
+      <div className="client-modal-header"><div><p className="eyebrow pink">{eyebrow}</p><h2>{title}</h2></div><button className="modal-close" onClick={onClose}>×</button></div>
+      {children}
+      <div className="client-modal-footer"><button className="secondary-button" onClick={onClose} disabled={saving}>Cancelar</button><button className="primary-button" onClick={onSave} disabled={saving}>{saving?'Salvando...':saveLabel}</button></div>
+    </div>
+  </div>
+}
+function Field({label, children, full=false}) { return <label className={`fin-field ${full?'fin-full':''}`}><span>{label}</span>{children}</label> }
+
+export default function FinanceiroPage() {
+  const [aba, setAba] = useState('receber')
+  const [receber, setReceber] = useState([])
+  const [pagar, setPagar] = useState([])
+  const [fluxo, setFluxo] = useState([])
+  const [bancos, setBancos] = useState([])
+  const [clientes, setClientes] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [erro, setErro] = useState('')
+  const [sucesso, setSucesso] = useState('')
+  const [busca, setBusca] = useState('')
+  const [status, setStatus] = useState('TODOS')
+  const [dataInicio, setDataInicio] = useState('')
+  const [dataFim, setDataFim] = useState('')
+  const [modal, setModal] = useState('')
+  const [form, setForm] = useState({})
+  const [editId, setEditId] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [baixaConta, setBaixaConta] = useState(null)
+  const [interConta, setInterConta] = useState(null)
+  const [lote, setLote] = useState({
+    cliente_id:'', cliente_nome:'', descricao_base:'', parcela_inicial:1,
+    quantidade:3, total_parcelas:3, valor:'', primeiro_vencimento:'',
+    categoria:'', forma_pagamento:'', banco_id:'', documento:'', observacoes:''
+  })
+  const [parcelasLote, setParcelasLote] = useState([])
+
+  async function carregar() {
+    setLoading(true); setErro('')
+    try {
+      const [rr, rp, rf, rb, rc] = await Promise.all([
+        listarContasReceber(), listarContasPagar(), listarFluxoCaixa(), listarBancosFinanceiro(), listarClientes()
+      ])
+      setReceber(listaDo(rr,'contas_receber'))
+      setPagar(listaDo(rp,'contas_pagar'))
+      setFluxo(listaDo(rf,'fluxo_caixa'))
+      setBancos(listaDo(rb,'bancos_financeiro'))
+      setClientes(Array.isArray(rc?.clientes) ? rc.clientes : Array.isArray(rc) ? rc : [])
+    } catch(e) { setErro(e?.message || 'Não foi possível carregar o Financeiro.') }
+    finally { setLoading(false) }
+  }
+  useEffect(()=>{ carregar() },[])
+
+  const resumo = useMemo(()=>{
+    const rAberto = receber.filter(c=>!['PAGO','CANCELADO'].includes(String(c.status||'').toUpperCase())).reduce((s,c)=>s+num(c.saldo_aberto ?? c.valor_final ?? c.valor),0)
+    const rPago = receber.reduce((s,c)=>s+num(c.valor_pago),0)
+    const pAberto = pagar.filter(c=>!['PAGO','CANCELADO'].includes(String(c.status||'').toUpperCase())).reduce((s,c)=>s+num(c.saldo_aberto ?? c.valor_final ?? c.valor),0)
+    const pPago = pagar.reduce((s,c)=>s+num(c.valor_pago),0)
+    const entradas = fluxo.reduce((s,c)=>s+num(c.entrada || (String(c.tipo).toUpperCase()==='ENTRADA'?c.valor:0)),0)
+    const saidas = fluxo.reduce((s,c)=>s+num(c.saida || (String(c.tipo).toUpperCase()==='SAIDA'?c.valor:0)),0)
+    return {rAberto,rPago,pAberto,pPago,caixa:entradas-saidas}
+  },[receber,pagar,fluxo])
+
+  const notificacoesFinanceiras = useMemo(()=>{
+    const hojeIso=hoje()
+    const atrasados=receber.filter(c=>{
+      const st=String(c.status||'').toUpperCase();const venc=String(c.data_vencimento||'').slice(0,10)
+      return venc&&venc<hojeIso&&!['PAGO','CANCELADO'].includes(st)&&num(c.saldo_aberto??c.valor_final??c.valor)>0
+    }).sort((a,b)=>String(a.data_vencimento).localeCompare(String(b.data_vencimento)))
+    const recebimentos=fluxo.filter(x=>String(x.tipo||'').toUpperCase()==='ENTRADA'&&String(x.origem||'').toUpperCase()==='CONTAS_RECEBER')
+      .sort((a,b)=>String(b.data||b.criado_em||'').localeCompare(String(a.data||a.criado_em||''))).slice(0,12)
+    return {atrasados,recebimentos,totalAtrasado:atrasados.reduce((s,c)=>s+num(c.saldo_aberto??c.valor_final??c.valor),0)}
+  },[receber,fluxo])
+
+  function clienteNome(c) { return c?.NOME_COMPLETO || c?.nome_completo || c?.nome || c?.RAZAO_SOCIAL || c?.razao_social || '' }
+  function clienteId(c) { return c?.ID_CLIENTE || c?.id_cliente || c?.cliente_id || c?.id || '' }
+  function nomeBancoId(id) { const b=bancos.find(x=>String(idBanco(x))===String(id)); return b?nomeBanco(b):'—' }
+
+  const filtrados = useMemo(()=>{
+    const q=busca.trim().toLowerCase(); const st=status.toUpperCase()
+    const origem = aba==='receber'?receber:aba==='pagar'?pagar:fluxo
+    return origem.filter(c=>{
+      const cs=String(c.status||'').toUpperCase()
+      if (aba!=='fluxo' && st!=='TODOS' && cs!==st) return false
+
+      const dataRegistro = String(aba==='fluxo' ? (c.data || '') : (c.data_vencimento || '')).slice(0,10)
+      if (dataInicio && (!dataRegistro || dataRegistro < dataInicio)) return false
+      if (dataFim && (!dataRegistro || dataRegistro > dataFim)) return false
+
+      if (!q) return true
+      return Object.values(c).map(v=>String(v??'').toLowerCase()).join(' ').includes(q)
+    })
+  },[aba,receber,pagar,fluxo,busca,status,dataInicio,dataFim])
+
+  function abrirNovo() {
+    setEditId('')
+    if (aba==='receber') { setForm({...receberVazio}); setModal('receber') }
+    else if (aba==='pagar') { setForm({...pagarVazio}); setModal('pagar') }
+    else { setForm({...fluxoVazio}); setModal('fluxo') }
+  }
+  function editarReceber(c) { setEditId(idReceber(c)); setForm({...c, data_emissao:String(c.data_emissao||'').slice(0,10), data_vencimento:String(c.data_vencimento||'').slice(0,10)}); setModal('receber') }
+  function editarPagar(c) { setEditId(idPagar(c)); setForm({...c, data_emissao:String(c.data_emissao||'').slice(0,10), data_vencimento:String(c.data_vencimento||'').slice(0,10)}); setModal('pagar') }
+
+  function abrirLoteReceber() {
+    const inicial = {
+      cliente_id:'', cliente_nome:'', descricao_base:'', parcela_inicial:1,
+      quantidade:3, total_parcelas:3, valor:'', primeiro_vencimento:'',
+      categoria:'', forma_pagamento:'', banco_id:'', documento:'', observacoes:''
+    }
+    setEditId('')
+    setLote(inicial)
+    setParcelasLote([])
+    setModal('receber-lote')
+  }
+
+  function gerarParcelasLote(base = lote) {
+    const quantidade = Math.max(1, Math.min(60, Number(base.quantidade || 0)))
+    const inicial = Math.max(1, Number(base.parcela_inicial || 1))
+    const total = Math.max(inicial + quantidade - 1, Number(base.total_parcelas || 0))
+    if (!base.primeiro_vencimento) throw new Error('Informe o primeiro vencimento.')
+    if (!(Number(base.valor) > 0)) throw new Error('Informe um valor por parcela maior que zero.')
+    if (!base.descricao_base?.trim()) throw new Error('Informe a descrição base.')
+
+    const linhas = Array.from({length: quantidade}, (_, i) => {
+      const numero = inicial + i
+      return {
+        parcela_atual: numero,
+        total_parcelas: total,
+        descricao: `${base.descricao_base.trim()} - Parcela ${numero}/${total}`,
+        valor: String(base.valor),
+        data_vencimento: adicionarMesesISO(base.primeiro_vencimento, i)
+      }
+    })
+    setParcelasLote(linhas)
+    setLote({...base, quantidade, parcela_inicial:inicial, total_parcelas:total})
+  }
+
+  function atualizarParcelaLote(indice, campo, valor) {
+    setParcelasLote(prev => prev.map((p,i)=>i===indice?{...p,[campo]:valor}:p))
+  }
+
+  async function salvarLoteReceber() {
+    setSaving(true); setErro(''); setSucesso('')
+    try {
+      if (!lote.cliente_id) throw new Error('Selecione o cliente.')
+      if (!parcelasLote.length) throw new Error('Gere a prévia das parcelas antes de salvar.')
+      for (const p of parcelasLote) {
+        if (!p.descricao?.trim() || !p.data_vencimento || !(Number(p.valor)>0)) {
+          throw new Error('Revise descrição, valor e vencimento de todas as parcelas.')
+        }
+      }
+      const parcelas = parcelasLote.map(p => ({
+        cliente_id:lote.cliente_id,
+        id_cliente:lote.cliente_id,
+        cliente_nome:lote.cliente_nome,
+        descricao:p.descricao.trim(),
+        data_emissao:hoje(),
+        data_vencimento:p.data_vencimento,
+        valor:Number(p.valor),
+        categoria:lote.categoria || '',
+        forma_pagamento:lote.forma_pagamento || '',
+        banco_id:lote.banco_id || '',
+        documento:lote.documento || '',
+        observacoes:lote.observacoes || '',
+        parcela_atual:Number(p.parcela_atual),
+        total_parcelas:Number(p.total_parcelas),
+        recorrente:true,
+        frequencia:'MENSAL'
+      }))
+      const r = await criarContasReceberLote(parcelas)
+      setSucesso(r?.mensagem || `${parcelas.length} parcelas criadas com sucesso.`)
+      setModal('')
+      setParcelasLote([])
+      await carregar()
+    } catch(e) {
+      setErro(e?.data?.detalhe || e?.message || 'Não foi possível criar as parcelas.')
+    } finally { setSaving(false) }
+  }
+
+  async function salvar() {
+    setSaving(true); setErro(''); setSucesso('')
+    try {
+      if (modal==='receber') {
+        if (!form.descricao || !form.data_vencimento || !(Number(form.valor)>0)) throw new Error('Preencha descrição, vencimento e valor.')
+        editId ? await atualizarContaReceber(editId,form) : await criarContaReceber(form)
+        setSucesso(editId?'Conta a receber atualizada.':'Conta a receber criada.')
+      } else if (modal==='pagar') {
+        if (!form.descricao || !form.data_vencimento || !(Number(form.valor)>0)) throw new Error('Preencha descrição, vencimento e valor.')
+        editId ? await atualizarContaPagar(editId,form) : await criarContaPagar(form)
+        setSucesso(editId?'Conta a pagar atualizada.':'Conta a pagar criada.')
+      } else if (modal==='fluxo') {
+        if (!form.descricao || !(Number(form.valor)>0)) throw new Error('Preencha descrição e valor.')
+        await criarLancamentoFluxo(form); setSucesso('Lançamento criado no fluxo de caixa.')
+      }
+      setModal(''); await carregar()
+    } catch(e) { setErro(e?.data?.detalhe || e?.message || 'Não foi possível salvar.') }
+    finally { setSaving(false) }
+  }
+
+  function abrirBaixa(c,tipo) {
+    const saldo=num(c.saldo_aberto ?? c.valor_final ?? c.valor)
+    setBaixaConta({tipo,conta:c})
+    setForm({ valorPago:String(saldo.toFixed(2)), dataPagamento:hoje(), bancoId:c.banco_id||'', formaPagamento:c.forma_pagamento||'', observacoes:'' })
+    setModal('baixa')
+  }
+  async function salvarBaixa() {
+    setSaving(true); setErro('')
+    try {
+      if (!(Number(form.valorPago)>0)) throw new Error('Informe um valor maior que zero.')
+      if (baixaConta.tipo==='receber') await registrarRecebimento(idReceber(baixaConta.conta),form)
+      else await registrarPagamento(idPagar(baixaConta.conta),form)
+      setSucesso(baixaConta.tipo==='receber'?'Recebimento registrado.':'Pagamento registrado.')
+      setModal(''); setBaixaConta(null); await carregar()
+    } catch(e) { setErro(e?.data?.detalhe || e?.message || 'Não foi possível registrar a baixa.') }
+    finally { setSaving(false) }
+  }
+
+  async function cancelar(c,tipo) {
+    if (!window.confirm(`Cancelar esta conta a ${tipo==='receber'?'receber':'pagar'}?`)) return
+    setErro(''); setSucesso('')
+    try { tipo==='receber' ? await cancelarContaReceber(idReceber(c)) : await cancelarContaPagar(idPagar(c)); setSucesso('Conta cancelada.'); await carregar() }
+    catch(e) { setErro(e?.data?.detalhe || e?.message || 'Não foi possível cancelar.') }
+  }
+  function abrirInter(c) {
+    const idCli = c?.cliente_id || c?.id_cliente || ''
+    const cli = clientes.find(x => String(clienteId(x)) === String(idCli))
+    const cpfCnpjCliente = cli?.cnpj || cli?.CNPJ || cli?.cpf || cli?.CPF || ''
+    setInterConta(c)
+    setForm({
+      cpfCnpj: c?.inter_pagador_cpf_cnpj || cpfCnpjCliente || '',
+      email: c?.inter_pagador_email || cli?.email || cli?.EMAIL || '',
+      telefone: c?.inter_pagador_telefone || cli?.telefone || cli?.TELEFONE || cli?.whatsapp || cli?.WHATSAPP || '',
+      endereco: c?.inter_pagador_endereco || cli?.endereco || cli?.ENDERECO || '',
+      numero: c?.inter_pagador_numero || '',
+      complemento: c?.inter_pagador_complemento || '',
+      bairro: c?.inter_pagador_bairro || '',
+      cidade: c?.inter_pagador_cidade || cli?.cidade || cli?.CIDADE || '',
+      uf: c?.inter_pagador_uf || cli?.estado || cli?.ESTADO || cli?.uf || cli?.UF || '',
+      cep: c?.inter_pagador_cep || cli?.cep || cli?.CEP || ''
+    })
+    setModal('inter')
+  }
+
+  async function salvarInter() {
+    setSaving(true); setErro(''); setSucesso('')
+    try {
+      if (!interConta) throw new Error('Conta a receber não selecionada.')
+      await gerarCobrancaInter(idReceber(interConta), { pagador: form })
+      setSucesso('Cobrança enviada ao Banco Inter.')
+      setModal('')
+      setInterConta(null)
+      await carregar()
+    } catch(e) {
+      setErro(e?.data?.detalhe || e?.message || 'Falha ao gerar cobrança Banco Inter.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function acaoInter(c,acao) {
+    setErro(''); setSucesso('')
+    if (acao==='gerar') {
+      abrirInter(c)
+      return
+    }
+    try {
+      await sincronizarCobrancaInter(idReceber(c))
+      setSucesso('Cobrança sincronizada com o Banco Inter.')
+      await carregar()
+    } catch(e) { setErro(e?.data?.detalhe || e?.message || 'Falha na operação Banco Inter.') }
+  }
+
+  const btnNovo = aba==='receber'?'+ Nova conta a receber':aba==='pagar'?'+ Nova conta a pagar':'+ Novo lançamento'
+
+  return <div className="page-shell fin-page">
+    <div className="page-heading fin-heading"><div><p className="eyebrow pink">FINANCEIRO V2.0</p><h1>Financeiro</h1><p>Contas a receber, contas a pagar, fluxo de caixa e Banco Inter conectados à API Node/PostgreSQL.</p></div><div className="fin-head-actions"><button className="secondary-button" onClick={carregar}>Atualizar</button>{aba==='receber'&&<button className="secondary-button" onClick={abrirLoteReceber}>+ Várias parcelas</button>}<button className="primary-button" onClick={abrirNovo}>{btnNovo}</button></div></div>
+
+    {erro && <div className="form-message error">{erro}</div>}
+    {sucesso && <div className="form-message success">{sucesso}</div>}
+
+
+    <section className="fin-notification-center">
+      <div className="fin-notification-summary">
+        <div><span>CONTAS EM ATRASO</span><strong>{notificacoesFinanceiras.atrasados.length}</strong><small>{moeda(notificacoesFinanceiras.totalAtrasado)} em aberto</small></div>
+        <div><span>RECEBIMENTOS RECENTES</span><strong>{notificacoesFinanceiras.recebimentos.length}</strong><small>últimos lançamentos encontrados</small></div>
+      </div>
+      <div className="fin-notification-lists">
+        <article><div className="fin-notification-title"><strong>⚠️ Atrasados</strong><span>{notificacoesFinanceiras.atrasados.length}</span></div>
+          {notificacoesFinanceiras.atrasados.slice(0,6).map(c=><button key={idReceber(c)} onClick={()=>{setAba('receber');setBusca(c.cliente_nome||c.descricao||'')}}><span><b>{txt(c.cliente_nome||c.descricao)}</b><small>Venceu em {dataBR(c.data_vencimento)}</small></span><strong>{moeda(c.saldo_aberto??c.valor_final??c.valor)}</strong></button>)}
+          {!notificacoesFinanceiras.atrasados.length&&<p>Nenhuma conta em atraso.</p>}
+        </article>
+        <article><div className="fin-notification-title"><strong>✅ Pagamentos recebidos</strong><span>{notificacoesFinanceiras.recebimentos.length}</span></div>
+          {notificacoesFinanceiras.recebimentos.slice(0,6).map((x,i)=><div className="fin-received-item" key={x.fluxo_id||x.id||i}><span><b>{txt(x.descricao,'Recebimento')}</b><small>{dataBR(x.data||x.criado_em)} • {txt(x.forma_pagamento,'Forma não informada')}</small></span><strong>{moeda(x.valor||x.entrada)}</strong></div>)}
+          {!notificacoesFinanceiras.recebimentos.length&&<p>Nenhum recebimento encontrado.</p>}
+        </article>
+      </div>
+    </section>
+
+    <div className="fin-kpis">
+      <div className="fin-kpi"><span>A RECEBER EM ABERTO</span><strong>{moeda(resumo.rAberto)}</strong></div>
+      <div className="fin-kpi"><span>RECEBIDO</span><strong>{moeda(resumo.rPago)}</strong></div>
+      <div className="fin-kpi"><span>A PAGAR EM ABERTO</span><strong>{moeda(resumo.pAberto)}</strong></div>
+      <div className="fin-kpi"><span>PAGO</span><strong>{moeda(resumo.pPago)}</strong></div>
+      <div className="fin-kpi"><span>SALDO DO FLUXO</span><strong>{moeda(resumo.caixa)}</strong></div>
+    </div>
+
+    <div className="fin-panel">
+      <div className="fin-tabs">
+        <button className={aba==='receber'?'active':''} onClick={()=>{setAba('receber');setStatus('TODOS')}}>Contas a receber ({receber.length})</button>
+        <button className={aba==='pagar'?'active':''} onClick={()=>{setAba('pagar');setStatus('TODOS')}}>Contas a pagar ({pagar.length})</button>
+        <button className={aba==='fluxo'?'active':''} onClick={()=>{setAba('fluxo');setStatus('TODOS')}}>Fluxo de caixa ({fluxo.length})</button>
+      </div>
+      <div className="fin-filters">
+        <input value={busca} onChange={e=>setBusca(e.target.value)} placeholder="Buscar descrição, cliente, fornecedor, categoria..." />
+        {aba!=='fluxo'&&(
+          <label className="fin-date-filter fin-status-filter">
+            <span>Status</span>
+            <select value={status} onChange={e=>setStatus(e.target.value)}>
+              <option value="TODOS">Todos os status</option>
+              <option value="PENDENTE">Pendente</option>
+              <option value="PARCIAL">Parcial</option>
+              <option value="PAGO">Pago</option>
+              <option value="CANCELADO">Cancelado</option>
+            </select>
+          </label>
+        )}
+        <label className="fin-date-filter"><span>De</span><input type="date" value={dataInicio} onChange={e=>setDataInicio(e.target.value)} /></label>
+        <label className="fin-date-filter"><span>Até</span><input type="date" value={dataFim} onChange={e=>setDataFim(e.target.value)} /></label>
+        {(dataInicio||dataFim)&&<button type="button" className="fin-clear-filter" onClick={()=>{setDataInicio('');setDataFim('')}}>Limpar período</button>}
+      </div>
+
+      {loading ? <div className="fin-empty">Carregando financeiro...</div> : aba==='receber' ? <div className="fin-table-wrap"><table className="fin-table"><thead><tr><th>Vencimento</th><th>Descrição / Cliente</th><th>Valor</th><th>Pago</th><th>Saldo</th><th>Status</th><th>Banco Inter</th><th></th></tr></thead><tbody>{filtrados.map(c=>{const st=String(c.status||'PENDENTE').toUpperCase();const temInter=!!c.inter_codigo_solicitacao;return <tr key={idReceber(c)}><td>{dataBR(c.data_vencimento)}</td><td><strong>{txt(c.descricao)}</strong><small>{txt(c.cliente_nome || c.id_cliente,'Sem cliente')}</small></td><td>{moeda(c.valor_final??c.valor)}</td><td>{moeda(c.valor_pago)}</td><td>{moeda(c.saldo_aberto)}</td><td><span className={classeStatus(st)}>{st}</span></td><td><small className={temInter?'fin-inter-on':'fin-muted'}>{temInter?txt(c.inter_status,'EMITIDA'):'Não emitida'}</small></td><td><div className="fin-actions"><button onClick={()=>editarReceber(c)}>Editar</button>{!['PAGO','CANCELADO'].includes(st)&&<button onClick={()=>abrirBaixa(c,'receber')}>Receber</button>}{!['PAGO','CANCELADO'].includes(st)&&<button onClick={()=>acaoInter(c,temInter?'sync':'gerar')}>{temInter?'Sincronizar Inter':'Gerar Inter'}</button>}{!['PAGO','CANCELADO'].includes(st)&&<button className="danger" onClick={()=>cancelar(c,'receber')}>Cancelar</button>}</div></td></tr>})}</tbody></table>{!filtrados.length&&<div className="fin-empty">Nenhuma conta encontrada.</div>}</div>
+      : aba==='pagar' ? <div className="fin-table-wrap"><table className="fin-table"><thead><tr><th>Vencimento</th><th>Descrição / Fornecedor</th><th>Plano de conta</th><th>Valor</th><th>Pago</th><th>Saldo</th><th>Status</th><th></th></tr></thead><tbody>{filtrados.map(c=>{const st=String(c.status||'PENDENTE').toUpperCase();return <tr key={idPagar(c)}><td>{dataBR(c.data_vencimento)}</td><td><strong>{txt(c.descricao)}</strong><small>{txt(c.fornecedor,'Sem fornecedor')}</small></td><td>{txt(c.plano_conta || c.centro_custo)}</td><td>{moeda(c.valor_final??c.valor)}</td><td>{moeda(c.valor_pago)}</td><td>{moeda(c.saldo_aberto)}</td><td><span className={classeStatus(st)}>{st}</span></td><td><div className="fin-actions"><button onClick={()=>editarPagar(c)}>Editar</button>{!['PAGO','CANCELADO'].includes(st)&&<button onClick={()=>abrirBaixa(c,'pagar')}>Pagar</button>}{!['PAGO','CANCELADO'].includes(st)&&<button className="danger" onClick={()=>cancelar(c,'pagar')}>Cancelar</button>}</div></td></tr>})}</tbody></table>{!filtrados.length&&<div className="fin-empty">Nenhuma conta encontrada.</div>}</div>
+      : <div className="fin-table-wrap"><table className="fin-table"><thead><tr><th>Data</th><th>Tipo</th><th>Descrição</th><th>Categoria</th><th>Banco</th><th>Forma</th><th>Valor</th><th>Origem</th></tr></thead><tbody>{filtrados.map(c=>{const tipo=String(c.tipo||'').toUpperCase();return <tr key={c.fluxo_id||c.id}><td>{dataBR(c.data)}</td><td><span className={`fin-badge ${tipo==='ENTRADA'?'fin-ok':'fin-danger'}`}>{tipo}</span></td><td><strong>{txt(c.descricao)}</strong></td><td>{txt(c.categoria)}</td><td>{nomeBancoId(c.banco_id)}</td><td>{txt(c.forma_pagamento)}</td><td className={tipo==='ENTRADA'?'fin-money-in':'fin-money-out'}>{tipo==='ENTRADA'?'+ ':'- '}{moeda(c.valor)}</td><td>{txt(c.origem)}</td></tr>})}</tbody></table>{!filtrados.length&&<div className="fin-empty">Nenhum lançamento encontrado.</div>}</div>}
+    </div>
+
+    {(modal==='receber'||modal==='pagar') && <Modal title={`${editId?'Editar':'Nova'} conta a ${modal==='receber'?'receber':'pagar'}`} onClose={()=>setModal('')} onSave={salvar} saving={saving}><div className="fin-form-grid">
+      {modal==='receber' ? <><Field label="Cliente" full><select value={form.cliente_id||form.id_cliente||''} onChange={e=>{const c=clientes.find(x=>String(clienteId(x))===e.target.value);setForm({...form,cliente_id:e.target.value,id_cliente:e.target.value,cliente_nome:c?clienteNome(c):''})}}><option value="">Sem cliente vinculado</option>{clientes.map(c=><option key={clienteId(c)} value={clienteId(c)}>{clienteNome(c)}</option>)}</select></Field></> : <Field label="Fornecedor" full><input value={form.fornecedor||''} onChange={e=>setForm({...form,fornecedor:e.target.value})}/></Field>}
+      <Field label="Descrição" full><input autoFocus value={form.descricao||''} onChange={e=>setForm({...form,descricao:e.target.value})}/></Field>
+      <Field label="Data de emissão"><input type="date" value={String(form.data_emissao||'').slice(0,10)} onChange={e=>setForm({...form,data_emissao:e.target.value})}/></Field>
+      <Field label="Vencimento"><input type="date" value={String(form.data_vencimento||'').slice(0,10)} onChange={e=>setForm({...form,data_vencimento:e.target.value})}/></Field>
+      <Field label="Valor"><input type="number" step="0.01" min="0" value={form.valor??''} onChange={e=>setForm({...form,valor:e.target.value})}/></Field>
+      <Field label="Categoria"><input value={form.categoria||''} onChange={e=>setForm({...form,categoria:e.target.value})}/></Field>
+      {modal==='pagar'&&<Field label="Plano de conta"><input value={form.plano_conta||form.centro_custo||''} onChange={e=>setForm({...form,plano_conta:e.target.value,centro_custo:e.target.value})}/></Field>}
+      <Field label="Competência"><input value={form.competencia||''} onChange={e=>setForm({...form,competencia:e.target.value})} placeholder="Ex.: 09/2026"/></Field>
+      <Field label="Banco / Conta"><select value={form.banco_id||''} onChange={e=>setForm({...form,banco_id:e.target.value})}><option value="">Não informado</option>{bancos.filter(b=>b.ativo!==false).map(b=><option key={idBanco(b)} value={idBanco(b)}>{nomeBanco(b)}</option>)}</select></Field>
+      <Field label="Forma de pagamento"><select value={form.forma_pagamento||''} onChange={e=>setForm({...form,forma_pagamento:e.target.value})}><option value="">Não informada</option><option>PIX</option><option>BOLETO</option><option>CARTAO</option><option>DINHEIRO</option><option>TRANSFERENCIA</option><option>DEBITO_AUTOMATICO</option></select></Field>
+      <Field label="Documento"><input value={form.documento||''} onChange={e=>setForm({...form,documento:e.target.value})}/></Field>
+      <Field label="Observações" full><textarea rows="3" value={form.observacoes||''} onChange={e=>setForm({...form,observacoes:e.target.value})}/></Field>
+    </div></Modal>}
+
+    {modal==='receber-lote' && <Modal title="Lançar várias parcelas" eyebrow="CONTAS A RECEBER" onClose={()=>{setModal('');setParcelasLote([])}} onSave={salvarLoteReceber} saving={saving} saveLabel={`Salvar ${parcelasLote.length || ''} parcelas`.trim()}><div className="fin-form-grid">
+      <Field label="Cliente" full><select value={lote.cliente_id||''} onChange={e=>{const c=clientes.find(x=>String(clienteId(x))===e.target.value);setLote({...lote,cliente_id:e.target.value,cliente_nome:c?clienteNome(c):''});setParcelasLote([])}}><option value="">Selecione o cliente</option>{clientes.map(c=><option key={clienteId(c)} value={clienteId(c)}>{clienteNome(c)}</option>)}</select></Field>
+      <Field label="Descrição base" full><input value={lote.descricao_base||''} onChange={e=>{setLote({...lote,descricao_base:e.target.value});setParcelasLote([])}} placeholder="Ex.: Mentoria Empresarial"/></Field>
+      <Field label="Parcela inicial"><input type="number" min="1" value={lote.parcela_inicial} onChange={e=>{setLote({...lote,parcela_inicial:e.target.value});setParcelasLote([])}}/></Field>
+      <Field label="Quantidade a lançar"><input type="number" min="1" max="60" value={lote.quantidade} onChange={e=>{setLote({...lote,quantidade:e.target.value});setParcelasLote([])}}/></Field>
+      <Field label="Total de parcelas do contrato"><input type="number" min="1" value={lote.total_parcelas} onChange={e=>{setLote({...lote,total_parcelas:e.target.value});setParcelasLote([])}}/></Field>
+      <Field label="Valor por parcela"><input type="number" step="0.01" min="0" value={lote.valor} onChange={e=>{setLote({...lote,valor:e.target.value});setParcelasLote([])}}/></Field>
+      <Field label="Primeiro vencimento"><input type="date" value={lote.primeiro_vencimento} onChange={e=>{setLote({...lote,primeiro_vencimento:e.target.value});setParcelasLote([])}}/></Field>
+      <Field label="Categoria"><input value={lote.categoria||''} onChange={e=>setLote({...lote,categoria:e.target.value})}/></Field>
+      <Field label="Banco / Conta"><select value={lote.banco_id||''} onChange={e=>setLote({...lote,banco_id:e.target.value})}><option value="">Não informado</option>{bancos.filter(b=>b.ativo!==false).map(b=><option key={idBanco(b)} value={idBanco(b)}>{nomeBanco(b)}</option>)}</select></Field>
+      <Field label="Forma de pagamento"><select value={lote.forma_pagamento||''} onChange={e=>setLote({...lote,forma_pagamento:e.target.value})}><option value="">Não informada</option><option>PIX</option><option>BOLETO</option><option>CARTAO</option><option>DINHEIRO</option><option>TRANSFERENCIA</option><option>DEBITO_AUTOMATICO</option></select></Field>
+      <Field label="Documento"><input value={lote.documento||''} onChange={e=>setLote({...lote,documento:e.target.value})}/></Field>
+      <Field label="Observações" full><textarea rows="2" value={lote.observacoes||''} onChange={e=>setLote({...lote,observacoes:e.target.value})}/></Field>
+      <div className="fin-full fin-lote-actions"><button type="button" className="secondary-button" onClick={()=>{try{setErro('');gerarParcelasLote(lote)}catch(e){setErro(e.message)}}}>Gerar / atualizar prévia</button><small>As datas são geradas mês a mês e podem ser alteradas antes de salvar.</small></div>
+      {parcelasLote.length>0&&<div className="fin-full fin-lote-preview"><div className="fin-lote-head"><strong>Prévia das parcelas</strong><span>{parcelasLote.length} lançamentos</span></div>{parcelasLote.map((p,i)=><div className="fin-lote-row" key={`${p.parcela_atual}-${i}`}><span className="fin-lote-num">{p.parcela_atual}/{p.total_parcelas}</span><input value={p.descricao} onChange={e=>atualizarParcelaLote(i,'descricao',e.target.value)} aria-label={`Descrição da parcela ${p.parcela_atual}`}/><input type="number" step="0.01" min="0" value={p.valor} onChange={e=>atualizarParcelaLote(i,'valor',e.target.value)} aria-label={`Valor da parcela ${p.parcela_atual}`}/><input type="date" value={p.data_vencimento} onChange={e=>atualizarParcelaLote(i,'data_vencimento',e.target.value)} aria-label={`Vencimento da parcela ${p.parcela_atual}`}/></div>)}</div>}
+    </div></Modal>}
+
+    {modal==='inter' && interConta && <Modal title="Dados do pagador — Banco Inter" eyebrow="GERAR BOLETO / PIX" onClose={()=>{setModal('');setInterConta(null)}} onSave={salvarInter} saving={saving} saveLabel="Gerar cobrança"><div className="fin-form-grid">
+      <div className="fin-full fin-inter-help">Confira os dados do pagador. O CPF/CNPJ deve ter 11 ou 14 dígitos. Os dados informados ficarão vinculados a esta conta a receber após a emissão.</div>
+      <Field label="CPF / CNPJ" full><input value={form.cpfCnpj||''} onChange={e=>setForm({...form,cpfCnpj:e.target.value})} placeholder="000.000.000-00 ou 00.000.000/0000-00"/></Field>
+      <Field label="E-mail"><input type="email" value={form.email||''} onChange={e=>setForm({...form,email:e.target.value})}/></Field>
+      <Field label="Telefone"><input value={form.telefone||''} onChange={e=>setForm({...form,telefone:e.target.value})} placeholder="(00) 00000-0000"/></Field>
+      <Field label="CEP"><input value={form.cep||''} onChange={e=>setForm({...form,cep:e.target.value})} placeholder="00000-000"/></Field>
+      <Field label="UF"><input maxLength="2" value={form.uf||''} onChange={e=>setForm({...form,uf:e.target.value.toUpperCase()})} placeholder="BA"/></Field>
+      <Field label="Cidade"><input value={form.cidade||''} onChange={e=>setForm({...form,cidade:e.target.value})}/></Field>
+      <Field label="Bairro"><input value={form.bairro||''} onChange={e=>setForm({...form,bairro:e.target.value})}/></Field>
+      <Field label="Endereço" full><input value={form.endereco||''} onChange={e=>setForm({...form,endereco:e.target.value})}/></Field>
+      <Field label="Número"><input value={form.numero||''} onChange={e=>setForm({...form,numero:e.target.value})}/></Field>
+      <Field label="Complemento"><input value={form.complemento||''} onChange={e=>setForm({...form,complemento:e.target.value})}/></Field>
+    </div></Modal>}
+
+    {modal==='fluxo' && <Modal title="Novo lançamento no fluxo" onClose={()=>setModal('')} onSave={salvar} saving={saving}><div className="fin-form-grid"><Field label="Tipo"><select value={form.tipo} onChange={e=>setForm({...form,tipo:e.target.value})}><option value="ENTRADA">Entrada</option><option value="SAIDA">Saída</option></select></Field><Field label="Data"><input type="date" value={form.data} onChange={e=>setForm({...form,data:e.target.value})}/></Field><Field label="Descrição" full><input autoFocus value={form.descricao} onChange={e=>setForm({...form,descricao:e.target.value})}/></Field><Field label="Valor"><input type="number" step="0.01" min="0" value={form.valor} onChange={e=>setForm({...form,valor:e.target.value})}/></Field><Field label="Categoria"><input value={form.categoria} onChange={e=>setForm({...form,categoria:e.target.value})}/></Field><Field label="Banco"><select value={form.banco_id} onChange={e=>setForm({...form,banco_id:e.target.value})}><option value="">Não informado</option>{bancos.filter(b=>b.ativo!==false).map(b=><option key={idBanco(b)} value={idBanco(b)}>{nomeBanco(b)}</option>)}</select></Field><Field label="Forma de pagamento"><input value={form.forma_pagamento} onChange={e=>setForm({...form,forma_pagamento:e.target.value})}/></Field><Field label="Observações" full><textarea rows="3" value={form.observacoes} onChange={e=>setForm({...form,observacoes:e.target.value})}/></Field></div></Modal>}
+
+    {modal==='baixa' && baixaConta && <Modal title={baixaConta.tipo==='receber'?'Registrar recebimento':'Registrar pagamento'} onClose={()=>{setModal('');setBaixaConta(null)}} onSave={salvarBaixa} saving={saving} saveLabel={baixaConta.tipo==='receber'?'Confirmar recebimento':'Confirmar pagamento'}><div className="fin-form-grid"><Field label="Valor"><input type="number" min="0" step="0.01" value={form.valorPago} onChange={e=>setForm({...form,valorPago:e.target.value})}/></Field><Field label="Data"><input type="date" value={form.dataPagamento} onChange={e=>setForm({...form,dataPagamento:e.target.value})}/></Field><Field label="Banco"><select value={form.bancoId||''} onChange={e=>setForm({...form,bancoId:e.target.value})}><option value="">Não informado</option>{bancos.filter(b=>b.ativo!==false).map(b=><option key={idBanco(b)} value={idBanco(b)}>{nomeBanco(b)}</option>)}</select></Field><Field label="Forma de pagamento"><select value={form.formaPagamento||''} onChange={e=>setForm({...form,formaPagamento:e.target.value})}><option value="">Não informada</option><option>PIX</option><option>BOLETO</option><option>CARTAO</option><option>DINHEIRO</option><option>TRANSFERENCIA</option></select></Field><Field label="Observações" full><textarea rows="3" value={form.observacoes||''} onChange={e=>setForm({...form,observacoes:e.target.value})}/></Field></div></Modal>}
+  </div>
+}

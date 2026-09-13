@@ -1,0 +1,301 @@
+import { useEffect, useMemo, useState } from 'react'
+import {
+  listarClientes,
+  resumoJornadaCliente,
+  criarMetaJornada,
+  atualizarMetaJornada,
+  criarAtividadeJornada,
+  atualizarAtividadeJornada,
+  criarSessaoJornada,
+  obterCliente,
+  atualizarCliente
+} from '../services/api'
+
+function texto(v, fallback = '—') {
+  const s = String(v ?? '').trim()
+  return s || fallback
+}
+
+function dataBR(v) {
+  if (!v) return '—'
+  const s = String(v).slice(0, 10)
+  const [a, m, d] = s.split('-')
+  return a && m && d ? `${d}/${m}/${a}` : String(v)
+}
+
+function dataInput(v) {
+  return v ? String(v).slice(0, 10) : ''
+}
+
+function horaInput(v) {
+  return v ? String(v).slice(0, 5) : ''
+}
+
+function badge(status) {
+  const s = String(status || '').toUpperCase()
+  if (s.includes('CONCLU') || s.includes('REALIZ') || s === 'ATIVO') return 'journey-badge journey-ok'
+  if (s.includes('ATRAS') || s.includes('CANCEL') || s.includes('INAT')) return 'journey-badge journey-danger'
+  return 'journey-badge journey-neutral'
+}
+
+function Card({ label, value }) {
+  return <div className="journey-kpi"><span>{label}</span><strong>{value}</strong></div>
+}
+
+const metaVazia = {
+  TITULO: '', CATEGORIA: '', DESCRICAO: '', VALOR_INICIAL: 0,
+  VALOR_ATUAL: 0, VALOR_META: 0, DATA_PREVISTA: '', STATUS: 'PENDENTE', OBSERVACOES: ''
+}
+const atividadeVazia = {
+  TITULO: '', CATEGORIA: '', DESCRICAO: '', PRAZO: '', PRIORIDADE: 'MEDIA', STATUS: 'PENDENTE', RESPONSAVEL: ''
+}
+const sessaoVazia = {
+  DATA: '', HORA_INICIO: '', HORA_FIM: '', TIPO_SESSAO: 'Mentoria', MENTOR_CONSULTOR: '',
+  PAUTA: '', RESUMO: '', STATUS: 'AGENDADA', OBSERVACOES: ''
+}
+
+function Modal({ titulo, children, onClose, onSave, salvando, saveLabel = 'Salvar' }) {
+  return (
+    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="client-modal client-form-modal journey-modal">
+        <div className="client-modal-header">
+          <div><p className="eyebrow">JORNADA V2.0</p><h2>{titulo}</h2></div>
+          <button className="modal-close" onClick={onClose} type="button">×</button>
+        </div>
+        {children}
+        <div className="client-modal-footer">
+          <button className="secondary-button" type="button" onClick={onClose} disabled={salvando}>Cancelar</button>
+          <button className="primary-button" type="button" onClick={onSave} disabled={salvando}>{salvando ? 'Salvando...' : saveLabel}</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Campo({ label, children, wide = false, full = false }) {
+  return <label className={`client-form-field ${wide ? 'client-form-field-wide' : ''} ${full ? 'client-form-field-full' : ''}`}><span>{label}</span>{children}</label>
+}
+
+export default function JornadaPage() {
+  const [clientes, setClientes] = useState([])
+  const [clienteId, setClienteId] = useState('')
+  const [busca, setBusca] = useState('')
+  const [dados, setDados] = useState(null)
+  const [loadingClientes, setLoadingClientes] = useState(true)
+  const [loading, setLoading] = useState(false)
+  const [erro, setErro] = useState('')
+  const [sucesso, setSucesso] = useState('')
+  const [aba, setAba] = useState('metas')
+  const [modal, setModal] = useState('')
+  const [salvando, setSalvando] = useState(false)
+  const [metaForm, setMetaForm] = useState(metaVazia)
+  const [atividadeForm, setAtividadeForm] = useState(atividadeVazia)
+  const [sessaoForm, setSessaoForm] = useState(sessaoVazia)
+  const [resumoForm, setResumoForm] = useState({ etapa_jornada: '', health_score: 0, objetivo_principal: '', meta_principal: '', mentor_consultor: '', proxima_sessao: '' })
+
+  useEffect(() => {
+    async function carregar() {
+      setLoadingClientes(true); setErro('')
+      try {
+        const r = await listarClientes()
+        setClientes(Array.isArray(r?.clientes) ? r.clientes : [])
+      } catch (e) { setErro(e?.message || 'Não foi possível carregar os clientes.') }
+      finally { setLoadingClientes(false) }
+    }
+    carregar()
+  }, [])
+
+  const clientesFiltrados = useMemo(() => {
+    const q = busca.trim().toLowerCase()
+    if (!q) return clientes
+    return clientes.filter((c) => [c.nome_completo, c.empresa, c.id_cliente].map((v) => String(v ?? '').toLowerCase()).join(' ').includes(q))
+  }, [clientes, busca])
+
+  async function carregarJornada(id = clienteId) {
+    if (!id) return
+    setLoading(true); setErro('')
+    try { setDados(await resumoJornadaCliente(id)) }
+    catch (e) { setDados(null); setErro(e?.message || 'Não foi possível carregar a jornada.') }
+    finally { setLoading(false) }
+  }
+
+  function escolherCliente(id) {
+    setClienteId(id); setSucesso(''); carregarJornada(id)
+  }
+
+  const c = dados?.cliente || {}
+  const j = dados?.jornada || {}
+  const metas = Array.isArray(dados?.metas) ? dados.metas : []
+  const atividades = Array.isArray(dados?.atividades) ? dados.atividades : []
+  const sessoes = Array.isArray(dados?.sessoes) ? dados.sessoes : []
+
+  function abrirNovaMeta() { setMetaForm({ ...metaVazia }); setModal('meta-nova') }
+  function abrirEditarMeta(m) { setMetaForm({ ...metaVazia, ...m, DATA_PREVISTA: dataInput(m.DATA_PREVISTA || m.DATA_LIMITE) }); setModal('meta-editar') }
+  function abrirNovaAtividade() { setAtividadeForm({ ...atividadeVazia }); setModal('atividade-nova') }
+  function abrirEditarAtividade(a) { setAtividadeForm({ ...atividadeVazia, ...a, PRAZO: dataInput(a.PRAZO) }); setModal('atividade-editar') }
+  function abrirNovaSessao() { setSessaoForm({ ...sessaoVazia, DATA: dataInput(c.PROXIMA_SESSAO), MENTOR_CONSULTOR: c.MENTOR_CONSULTOR || '' }); setModal('sessao-nova') }
+  function abrirResumo() {
+    setResumoForm({
+      etapa_jornada: c.ETAPA_JORNADA || j.ETAPA_JORNADA || '',
+      health_score: Number(c.HEALTH_SCORE ?? j.HEALTH_SCORE ?? 0),
+      objetivo_principal: c.OBJETIVO_PRINCIPAL || j.OBJETIVO_PRINCIPAL || '',
+      meta_principal: c.META_PRINCIPAL || j.META_PRINCIPAL || '',
+      mentor_consultor: c.MENTOR_CONSULTOR || j.MENTOR_CONSULTOR || '',
+      proxima_sessao: dataInput(c.PROXIMA_SESSAO)
+    })
+    setModal('resumo')
+  }
+
+  async function executarSalvamento(fn, mensagem) {
+    setSalvando(true); setErro(''); setSucesso('')
+    try {
+      await fn(); setModal(''); setSucesso(mensagem); await carregarJornada()
+    } catch (e) { setErro(e?.message || 'Não foi possível salvar.') }
+    finally { setSalvando(false) }
+  }
+
+  function salvarMeta() {
+    if (!metaForm.TITULO.trim()) { setErro('Informe o título da meta.'); return }
+    const payload = { ...metaForm, ID_CLIENTE: clienteId }
+    executarSalvamento(
+      () => modal === 'meta-editar' ? atualizarMetaJornada(metaForm.ID_META, payload) : criarMetaJornada(payload),
+      modal === 'meta-editar' ? 'Meta atualizada com sucesso.' : 'Meta criada com sucesso.'
+    )
+  }
+
+  function salvarAtividade() {
+    if (!atividadeForm.TITULO.trim()) { setErro('Informe o título da atividade.'); return }
+    const payload = { ...atividadeForm, ID_CLIENTE: clienteId }
+    executarSalvamento(
+      () => modal === 'atividade-editar' ? atualizarAtividadeJornada(atividadeForm.ID_ATIVIDADE, payload) : criarAtividadeJornada(payload),
+      modal === 'atividade-editar' ? 'Atividade atualizada com sucesso.' : 'Atividade criada com sucesso.'
+    )
+  }
+
+  function salvarSessao() {
+    if (!sessaoForm.DATA) { setErro('Informe a data da sessão.'); return }
+    executarSalvamento(() => criarSessaoJornada({ ...sessaoForm, ID_CLIENTE: clienteId }), 'Sessão registrada com sucesso.')
+  }
+
+  function salvarResumo() {
+    executarSalvamento(async () => {
+      const r = await obterCliente(clienteId)
+      const atual = r?.cliente || r || {}
+      await atualizarCliente(clienteId, { ...atual, ...resumoForm, nome_completo: atual.nome_completo || c.NOME_COMPLETO })
+    }, 'Dados principais da jornada atualizados.')
+  }
+
+  return (
+    <div className="journey-page">
+      <div className="page-heading-row">
+        <div><p className="eyebrow">GESTÃO DA JORNADA</p><h1>Jornada</h1><p className="page-description">Metas, atividades e sessões conectadas à API Node/PostgreSQL.</p></div>
+        {dados && <button className="secondary-button" onClick={() => carregarJornada()}>Atualizar</button>}
+      </div>
+
+      {erro && <div className="api-message error">{erro}</div>}
+      {sucesso && <div className="api-message success">{sucesso}</div>}
+
+      <div className="journey-layout">
+        <aside className="journey-client-panel">
+          <div className="journey-panel-title">Clientes</div>
+          <input className="journey-search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar cliente..." />
+          <div className="journey-client-list">
+            {loadingClientes && <div className="journey-empty">Carregando clientes...</div>}
+            {!loadingClientes && clientesFiltrados.map((cliente) => {
+              const id = cliente.id_cliente || cliente.id
+              return <button type="button" key={id} className={`journey-client-item ${clienteId === id ? 'active' : ''}`} onClick={() => escolherCliente(id)}><strong>{texto(cliente.nome_completo, 'Cliente')}</strong><span>{texto(cliente.empresa, id)}</span></button>
+            })}
+            {!loadingClientes && !clientesFiltrados.length && <div className="journey-empty">Nenhum cliente encontrado.</div>}
+          </div>
+        </aside>
+
+        <section className="journey-content">
+          {!clienteId && <div className="journey-welcome"><h2>Selecione um cliente</h2><p>Escolha um cliente ao lado para gerenciar sua jornada.</p></div>}
+          {clienteId && loading && <div className="journey-welcome"><h2>Carregando jornada...</h2></div>}
+          {clienteId && !loading && dados && <>
+            <div className="journey-hero">
+              <div><p className="eyebrow">CLIENTE</p><h2>{texto(c.NOME_COMPLETO, 'Cliente')}</h2><p>{texto(c.EMPRESA, 'Sem empresa informada')}</p></div>
+              <div className="journey-hero-actions"><span className="journey-stage">{texto(c.ETAPA_JORNADA || j.ETAPA_JORNADA, 'Etapa não definida')}</span><button className="secondary-button" onClick={abrirResumo}>Editar jornada</button></div>
+            </div>
+
+            <div className="journey-kpis"><Card label="Health Score" value={`${Number(c.HEALTH_SCORE ?? j.HEALTH_SCORE ?? 0)}`} /><Card label="Metas" value={metas.length} /><Card label="Atividades" value={atividades.length} /><Card label="Sessões" value={sessoes.length} /></div>
+
+            <div className="journey-summary-grid">
+              <div className="journey-summary-card"><span>Objetivo principal</span><strong>{texto(c.OBJETIVO_PRINCIPAL || j.OBJETIVO_PRINCIPAL)}</strong></div>
+              <div className="journey-summary-card"><span>Meta principal</span><strong>{texto(c.META_PRINCIPAL || j.META_PRINCIPAL)}</strong></div>
+              <div className="journey-summary-card"><span>Mentor / Consultor</span><strong>{texto(c.MENTOR_CONSULTOR || j.MENTOR_CONSULTOR)}</strong></div>
+              <div className="journey-summary-card"><span>Próxima sessão</span><strong>{dataBR(c.PROXIMA_SESSAO)}</strong></div>
+            </div>
+
+            <div className="journey-tabs">
+              <button className={aba === 'metas' ? 'active' : ''} onClick={() => setAba('metas')}>Metas ({metas.length})</button>
+              <button className={aba === 'atividades' ? 'active' : ''} onClick={() => setAba('atividades')}>Atividades ({atividades.length})</button>
+              <button className={aba === 'sessoes' ? 'active' : ''} onClick={() => setAba('sessoes')}>Sessões ({sessoes.length})</button>
+              <div className="journey-tab-spacer" />
+              {aba === 'metas' && <button className="journey-add" onClick={abrirNovaMeta}>+ Nova meta</button>}
+              {aba === 'atividades' && <button className="journey-add" onClick={abrirNovaAtividade}>+ Nova atividade</button>}
+              {aba === 'sessoes' && <button className="journey-add" onClick={abrirNovaSessao}>+ Registrar sessão</button>}
+            </div>
+
+            <div className="journey-table-wrap">
+              {aba === 'metas' && (metas.length ? <table className="journey-table"><thead><tr><th>Meta</th><th>Prazo</th><th>Progresso</th><th>Status</th><th></th></tr></thead><tbody>{metas.map((m, i) => <tr key={m.ID_META || i}><td><strong>{texto(m.TITULO)}</strong><small>{texto(m.CATEGORIA, '')}</small></td><td>{dataBR(m.DATA_PREVISTA || m.DATA_LIMITE)}</td><td><div className="journey-progress"><div style={{ width: `${Math.max(0, Math.min(100, Number(m.PERCENTUAL_CONCLUSAO || 0)))}%` }} /></div><span>{Number(m.PERCENTUAL_CONCLUSAO || 0)}%</span></td><td><span className={badge(m.STATUS)}>{texto(m.STATUS)}</span></td><td><button className="journey-action" onClick={() => abrirEditarMeta(m)}>Editar</button></td></tr>)}</tbody></table> : <div className="journey-empty-large">Nenhuma meta cadastrada para este cliente.</div>)}
+              {aba === 'atividades' && (atividades.length ? <table className="journey-table"><thead><tr><th>Atividade</th><th>Prazo</th><th>Prioridade</th><th>Status</th><th></th></tr></thead><tbody>{atividades.map((a, i) => <tr key={a.ID_ATIVIDADE || i}><td><strong>{texto(a.TITULO)}</strong><small>{texto(a.CATEGORIA, '')}</small></td><td>{dataBR(a.PRAZO)}</td><td>{texto(a.PRIORIDADE)}</td><td><span className={badge(a.STATUS)}>{texto(a.STATUS)}</span></td><td><button className="journey-action" onClick={() => abrirEditarAtividade(a)}>Editar</button></td></tr>)}</tbody></table> : <div className="journey-empty-large">Nenhuma atividade cadastrada para este cliente.</div>)}
+              {aba === 'sessoes' && (sessoes.length ? <table className="journey-table"><thead><tr><th>Data</th><th>Tipo</th><th>Pauta</th><th>Status</th></tr></thead><tbody>{sessoes.map((s, i) => <tr key={s.ID_SESSAO || i}><td><strong>{dataBR(s.DATA)}</strong><small>{texto(s.HORA_INICIO, '')}</small></td><td>{texto(s.TIPO_SESSAO)}</td><td>{texto(s.PAUTA)}</td><td><span className={badge(s.STATUS)}>{texto(s.STATUS)}</span></td></tr>)}</tbody></table> : <div className="journey-empty-large">Nenhuma sessão cadastrada para este cliente.</div>)}
+            </div>
+          </>}
+        </section>
+      </div>
+
+      {(modal === 'meta-nova' || modal === 'meta-editar') && <Modal titulo={modal === 'meta-editar' ? 'Editar meta' : 'Nova meta'} onClose={() => setModal('')} onSave={salvarMeta} salvando={salvando}>
+        <div className="client-form-grid">
+          <Campo label="Título" wide><input value={metaForm.TITULO} onChange={(e) => setMetaForm({ ...metaForm, TITULO: e.target.value })} /></Campo>
+          <Campo label="Categoria"><input value={metaForm.CATEGORIA} onChange={(e) => setMetaForm({ ...metaForm, CATEGORIA: e.target.value })} /></Campo>
+          <Campo label="Prazo"><input type="date" value={metaForm.DATA_PREVISTA} onChange={(e) => setMetaForm({ ...metaForm, DATA_PREVISTA: e.target.value })} /></Campo>
+          <Campo label="Valor inicial"><input type="number" step="any" value={metaForm.VALOR_INICIAL} onChange={(e) => setMetaForm({ ...metaForm, VALOR_INICIAL: e.target.value })} /></Campo>
+          <Campo label="Valor atual"><input type="number" step="any" value={metaForm.VALOR_ATUAL} onChange={(e) => setMetaForm({ ...metaForm, VALOR_ATUAL: e.target.value })} /></Campo>
+          <Campo label="Valor da meta"><input type="number" step="any" value={metaForm.VALOR_META} onChange={(e) => setMetaForm({ ...metaForm, VALOR_META: e.target.value })} /></Campo>
+          <Campo label="Status"><select value={metaForm.STATUS} onChange={(e) => setMetaForm({ ...metaForm, STATUS: e.target.value })}><option>PENDENTE</option><option>EM ANDAMENTO</option><option>CONCLUIDA</option><option>CANCELADA</option></select></Campo>
+          <Campo label="Descrição" full><textarea value={metaForm.DESCRICAO} onChange={(e) => setMetaForm({ ...metaForm, DESCRICAO: e.target.value })} /></Campo>
+          <Campo label="Observações" full><textarea value={metaForm.OBSERVACOES} onChange={(e) => setMetaForm({ ...metaForm, OBSERVACOES: e.target.value })} /></Campo>
+        </div>
+      </Modal>}
+
+      {(modal === 'atividade-nova' || modal === 'atividade-editar') && <Modal titulo={modal === 'atividade-editar' ? 'Editar atividade' : 'Nova atividade'} onClose={() => setModal('')} onSave={salvarAtividade} salvando={salvando}>
+        <div className="client-form-grid">
+          <Campo label="Título" wide><input value={atividadeForm.TITULO} onChange={(e) => setAtividadeForm({ ...atividadeForm, TITULO: e.target.value })} /></Campo>
+          <Campo label="Categoria"><input value={atividadeForm.CATEGORIA} onChange={(e) => setAtividadeForm({ ...atividadeForm, CATEGORIA: e.target.value })} /></Campo>
+          <Campo label="Prazo"><input type="date" value={atividadeForm.PRAZO} onChange={(e) => setAtividadeForm({ ...atividadeForm, PRAZO: e.target.value })} /></Campo>
+          <Campo label="Prioridade"><select value={atividadeForm.PRIORIDADE} onChange={(e) => setAtividadeForm({ ...atividadeForm, PRIORIDADE: e.target.value })}><option>BAIXA</option><option>MEDIA</option><option>ALTA</option><option>URGENTE</option></select></Campo>
+          <Campo label="Status"><select value={atividadeForm.STATUS} onChange={(e) => setAtividadeForm({ ...atividadeForm, STATUS: e.target.value })}><option>PENDENTE</option><option>EM ANDAMENTO</option><option>CONCLUIDA</option><option>CANCELADA</option></select></Campo>
+          <Campo label="Responsável" wide><input value={atividadeForm.RESPONSAVEL} onChange={(e) => setAtividadeForm({ ...atividadeForm, RESPONSAVEL: e.target.value })} /></Campo>
+          <Campo label="Descrição / Observações" full><textarea value={atividadeForm.DESCRICAO} onChange={(e) => setAtividadeForm({ ...atividadeForm, DESCRICAO: e.target.value })} /></Campo>
+        </div>
+      </Modal>}
+
+      {modal === 'sessao-nova' && <Modal titulo="Registrar sessão" onClose={() => setModal('')} onSave={salvarSessao} salvando={salvando}>
+        <div className="client-form-grid">
+          <Campo label="Data"><input type="date" value={sessaoForm.DATA} onChange={(e) => setSessaoForm({ ...sessaoForm, DATA: e.target.value })} /></Campo>
+          <Campo label="Tipo"><select value={sessaoForm.TIPO_SESSAO} onChange={(e) => setSessaoForm({ ...sessaoForm, TIPO_SESSAO: e.target.value })}><option>Mentoria</option><option>Consultoria</option><option>Reunião</option><option>Acompanhamento</option></select></Campo>
+          <Campo label="Hora início"><input type="time" value={horaInput(sessaoForm.HORA_INICIO)} onChange={(e) => setSessaoForm({ ...sessaoForm, HORA_INICIO: e.target.value })} /></Campo>
+          <Campo label="Hora fim"><input type="time" value={horaInput(sessaoForm.HORA_FIM)} onChange={(e) => setSessaoForm({ ...sessaoForm, HORA_FIM: e.target.value })} /></Campo>
+          <Campo label="Mentor / Consultor" wide><input value={sessaoForm.MENTOR_CONSULTOR} onChange={(e) => setSessaoForm({ ...sessaoForm, MENTOR_CONSULTOR: e.target.value })} /></Campo>
+          <Campo label="Status"><select value={sessaoForm.STATUS} onChange={(e) => setSessaoForm({ ...sessaoForm, STATUS: e.target.value })}><option>AGENDADA</option><option>REALIZADA</option><option>CANCELADA</option></select></Campo>
+          <Campo label="Pauta" full><textarea value={sessaoForm.PAUTA} onChange={(e) => setSessaoForm({ ...sessaoForm, PAUTA: e.target.value })} /></Campo>
+          <Campo label="Resumo / Objetivo" full><textarea value={sessaoForm.RESUMO} onChange={(e) => setSessaoForm({ ...sessaoForm, RESUMO: e.target.value })} /></Campo>
+          <Campo label="Observações" full><textarea value={sessaoForm.OBSERVACOES} onChange={(e) => setSessaoForm({ ...sessaoForm, OBSERVACOES: e.target.value })} /></Campo>
+        </div>
+      </Modal>}
+
+      {modal === 'resumo' && <Modal titulo="Editar dados da jornada" onClose={() => setModal('')} onSave={salvarResumo} salvando={salvando}>
+        <div className="client-form-grid">
+          <Campo label="Etapa da jornada"><input value={resumoForm.etapa_jornada} onChange={(e) => setResumoForm({ ...resumoForm, etapa_jornada: e.target.value })} /></Campo>
+          <Campo label="Health Score"><input type="number" min="0" max="100" value={resumoForm.health_score} onChange={(e) => setResumoForm({ ...resumoForm, health_score: e.target.value })} /></Campo>
+          <Campo label="Mentor / Consultor"><input value={resumoForm.mentor_consultor} onChange={(e) => setResumoForm({ ...resumoForm, mentor_consultor: e.target.value })} /></Campo>
+          <Campo label="Próxima sessão"><input type="date" value={resumoForm.proxima_sessao} onChange={(e) => setResumoForm({ ...resumoForm, proxima_sessao: e.target.value })} /></Campo>
+          <Campo label="Objetivo principal" full><textarea value={resumoForm.objetivo_principal} onChange={(e) => setResumoForm({ ...resumoForm, objetivo_principal: e.target.value })} /></Campo>
+          <Campo label="Meta principal" full><textarea value={resumoForm.meta_principal} onChange={(e) => setResumoForm({ ...resumoForm, meta_principal: e.target.value })} /></Campo>
+        </div>
+      </Modal>}
+    </div>
+  )
+}

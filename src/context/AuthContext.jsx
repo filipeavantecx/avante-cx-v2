@@ -1,0 +1,94 @@
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState
+} from 'react'
+import {
+  clearToken,
+  getToken,
+  loginCrm,
+  meCrm,
+  saveToken
+} from '../services/api'
+
+const AuthContext = createContext(null)
+
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(null)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    async function restore() {
+      const token = getToken()
+
+      if (!token) {
+        setLoading(false)
+        return
+      }
+
+      try {
+        const data = await meCrm()
+        if (data?.autenticado && data?.usuario) {
+          setUser(data.usuario)
+        } else {
+          clearToken()
+        }
+      } catch {
+        clearToken()
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    restore()
+  }, [])
+
+  useEffect(() => {
+    function handleSessionExpired() {
+      setUser(null)
+    }
+
+    window.addEventListener('avante:session-expired', handleSessionExpired)
+    return () => window.removeEventListener('avante:session-expired', handleSessionExpired)
+  }, [])
+
+  async function login(identificador, senha, remember) {
+    const data = await loginCrm(identificador, senha)
+
+    if (!data?.sessionToken) {
+      throw new Error('O servidor não retornou uma sessão válida.')
+    }
+
+    saveToken(data.sessionToken, remember)
+    setUser(data.usuario || null)
+    return data
+  }
+
+  function logout() {
+    clearToken()
+    setUser(null)
+  }
+
+  const value = useMemo(
+    () => ({
+      user,
+      loading,
+      login,
+      logout,
+      authenticated: !!user
+    }),
+    [user, loading]
+  )
+
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+    </AuthContext.Provider>
+  )
+}
+
+export function useAuth() {
+  return useContext(AuthContext)
+}

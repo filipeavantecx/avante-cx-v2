@@ -1,0 +1,11 @@
+AVANTE CX 2.0 — Menu mobile Android
+
+- Botão hambúrguer no topo.
+- Menu lateral abre como gaveta no Android/telas pequenas.
+- Toque no fundo, no X ou em uma opção fecha o menu.
+- Desktop continua com menu lateral fixo.
+- Preserva o módulo Aniversariantes já existente.
+
+Arquivos:
+src/components/AppLayout.jsx
+src/styles.css

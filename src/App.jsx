@@ -1,0 +1,49 @@
+import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import AppLayout from './components/AppLayout'
+import ProtectedRoute from './components/ProtectedRoute'
+import { AuthProvider } from './context/AuthContext'
+import DashboardPage from './pages/DashboardPage'
+import ClientesPage from './pages/ClientesPage'
+import JornadaPage from './pages/JornadaPage'
+import AgendaPage from './pages/AgendaPage'
+import AniversariantesPage from './pages/AniversariantesPage'
+import FinanceiroPage from './pages/FinanceiroPage'
+import CatalogoPage from './pages/CatalogoPage'
+import FuncionariosPage from './pages/FuncionariosPage'
+import RelatoriosPage from './pages/RelatoriosPage'
+import UsuariosPage from './pages/UsuariosPage'
+import ConfiguracoesPage from './pages/ConfiguracoesPage'
+import LoginPage from './pages/LoginPage'
+import Cliente360Page from './pages/Cliente360Page'
+import FunilPage from './pages/FunilPage'
+import MetasPage from './pages/MetasPage'
+import AvanteIAPage from './pages/AvanteIAPage'
+import SegurancaPage from './pages/SegurancaPage'
+
+const guard = (permission, component) => (
+  <ProtectedRoute permission={permission}>{component}</ProtectedRoute>
+)
+
+export default function App(){
+  return <BrowserRouter><AuthProvider><Routes>
+    <Route path="/login" element={<LoginPage/>}/>
+    <Route element={<ProtectedRoute><AppLayout/></ProtectedRoute>}>
+      <Route index element={guard('PODE_DASHBOARD', <DashboardPage/>)}/>
+      <Route path="clientes" element={guard('PODE_CLIENTES', <ClientesPage/>)}/>
+      <Route path="cliente-360" element={guard('PODE_CLIENTES', <Cliente360Page/>)}/>
+      <Route path="funil" element={guard('PODE_JORNADA', <FunilPage/>)}/>
+      <Route path="metas" element={guard('PODE_RELATORIOS', <MetasPage/>)}/>
+      <Route path="avante-ia" element={guard('PODE_DASHBOARD', <AvanteIAPage/>)}/>
+      <Route path="seguranca" element={guard('PODE_USUARIOS', <SegurancaPage/>)}/>
+      <Route path="jornada" element={guard('PODE_JORNADA', <JornadaPage/>)}/>
+      <Route path="agenda" element={guard('PODE_AGENDA', <AgendaPage/>)}/>
+      <Route path="aniversariantes" element={guard('PODE_CLIENTES', <AniversariantesPage/>)}/>
+      <Route path="financeiro" element={guard('PODE_FINANCEIRO', <FinanceiroPage/>)}/>
+      <Route path="catalogo" element={guard('PODE_PRODUTOS', <CatalogoPage/>)}/>
+      <Route path="funcionarios" element={guard('PODE_FUNCIONARIOS', <FuncionariosPage/>)}/>
+      <Route path="relatorios" element={guard('PODE_RELATORIOS', <RelatoriosPage/>)}/>
+      <Route path="usuarios" element={guard('PODE_USUARIOS', <UsuariosPage/>)}/>
+      <Route path="configuracoes" element={guard('PODE_CONFIGURACOES', <ConfiguracoesPage/>)}/>
+    </Route>
+  </Routes></AuthProvider></BrowserRouter>
+}
