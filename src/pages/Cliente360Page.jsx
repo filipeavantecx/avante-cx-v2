@@ -5,6 +5,36 @@ import { listarClientes, obterCliente, listarAnexosCliente, listarClicksignClien
 const pickList = (r, keys) => { for (const k of keys) if (Array.isArray(r?.[k])) return r[k]; return [] }
 const money = v => Number(v || 0).toLocaleString('pt-BR', { style:'currency', currency:'BRL' })
 
+function nomeCliente(c = {}) {
+  return String(
+    c.nome_completo ??
+    c.nome ??
+    c.NOME_COMPLETO ??
+    c.NOME ??
+    c.razao_social ??
+    c.RAZAO_SOCIAL ??
+    c.nome_fantasia ??
+    ''
+  ).trim() || 'Cliente sem nome'
+}
+
+function statusCliente(c = {}) {
+  if (c.ativo === false) return 'INATIVO'
+  return String(
+    c.status_cliente ??
+    c.status_comercial ??
+    c.status ??
+    c.STATUS_CLIENTE ??
+    c.STATUS_COMERCIAL ??
+    c.STATUS ??
+    (c.ativo ? 'ATIVO' : '')
+  ).trim().toUpperCase() || 'SEM STATUS'
+}
+
+function idCliente(c = {}) {
+  return c.id ?? c.cliente_id ?? c.CLIENTE_ID ?? c.id_cliente ?? c.ID_CLIENTE ?? ''
+}
+
 export default function Cliente360Page(){
   const [clientes,setClientes]=useState([])
   const [busca,setBusca]=useState('')
@@ -19,10 +49,11 @@ export default function Cliente360Page(){
 
   async function carregarLista(){
     try{
+      setErro('')
       const r=await listarClientes()
       const lista=pickList(r,['clientes','itens'])
       setClientes(lista)
-      if(!selecionado && lista[0]) setSelecionado(lista[0].id||lista[0].cliente_id||lista[0].CLIENTE_ID||'')
+      if(!selecionado && lista[0]) setSelecionado(idCliente(lista[0]))
     }catch(e){setErro(e.message)}
   }
 
@@ -37,12 +68,18 @@ export default function Cliente360Page(){
         resumoJornadaCliente(id).catch(()=>({})),
         listarContasReceber().catch(()=>({}))
       ])
-      setDados(cli?.cliente||cli||null)
+      const cliente=cli?.cliente||cli||null
+      setDados(cliente)
       setAnexos(pickList(files,['anexos','itens']))
       setAssinaturas(pickList(click,['integracoes','assinaturas','itens']))
       setJornada(jorn?.resumo||jorn||null)
+
       const contas=pickList(rec,['contas_receber','contasReceber','itens'])
-      setReceber(contas.filter(x=>String(x.cliente_id||x.CLIENTE_ID||x.clienteId||'')===String(id)))
+      const legado=cliente?.id_cliente ?? cliente?.ID_CLIENTE
+      setReceber(contas.filter(x=>{
+        const contaId=x.cliente_id ?? x.CLIENTE_ID ?? x.clienteId ?? x.id_cliente
+        return String(contaId||'')===String(id) || (!!legado && String(contaId||'')===String(legado))
+      }))
     }catch(e){setErro(e.message)}finally{setCarregando(false)}
   }
 
@@ -52,64 +89,91 @@ export default function Cliente360Page(){
   const filtrados=useMemo(()=>{
     const q=busca.toLowerCase().trim()
     if(!q)return clientes
-    return clientes.filter(c=>String(c.nome||c.NOME||c.razao_social||c.RAZAO_SOCIAL||'').toLowerCase().includes(q))
+    return clientes.filter(c=>{
+      const texto=[
+        nomeCliente(c),
+        c.empresa,
+        c.nome_fantasia,
+        c.telefone,
+        c.whatsapp,
+        c.email
+      ].filter(Boolean).join(' ').toLowerCase()
+      return texto.includes(q)
+    })
   },[clientes,busca])
 
   const totalAberto=receber.reduce((s,x)=>{
     const st=String(x.status||x.STATUS||'').toUpperCase()
-    if(['PAGO','CANCELADO'].includes(st)) return s
+    if(['PAGO','CANCELADO','RECEBIDO'].includes(st)) return s
     return s+Number(x.saldo_aberto??x.saldo??x.valor_final??x.valor??0)
   },0)
 
-  const nome=dados?.nome||dados?.NOME||dados?.razao_social||dados?.RAZAO_SOCIAL||'Cliente'
-  const status=dados?.status||dados?.STATUS||'—'
+  const nome=nomeCliente(dados||{})
+  const status=statusCliente(dados||{})
+  const telefone=dados?.whatsapp||dados?.telefone||dados?.WHATSAPP||dados?.TELEFONE||'—'
+  const documento=dados?.cnpj||dados?.CNPJ||dados?.cpf||dados?.CPF||'—'
+  const jornadaDados=jornada?.jornada||jornada||{}
 
   return <>
     <section className="v3-heading">
       <div><span className="eyebrow pink">CLIENTE 360°</span><h1>Visão completa do cliente</h1><p>Cadastro, financeiro, contratos, jornada e documentos em um único lugar.</p></div>
       <button className="btn-secondary" onClick={()=>carregarCliente()} disabled={!selecionado||carregando}><RefreshCw size={15}/>{carregando?'Atualizando...':'Atualizar'}</button>
     </section>
+
     {erro&&<div className="error-box">{erro}</div>}
+
     <div className="v3-client360-grid">
       <aside className="panel v3-client-picker">
         <div className="search-box"><Search size={15}/><input placeholder="Buscar cliente..." value={busca} onChange={e=>setBusca(e.target.value)}/></div>
         <div className="v3-client-list">
           {filtrados.map(c=>{
-            const id=c.id||c.cliente_id||c.CLIENTE_ID
-            const n=c.nome||c.NOME||c.razao_social||c.RAZAO_SOCIAL||'Sem nome'
-            return <button key={id} className={String(id)===String(selecionado)?'active':''} onClick={()=>setSelecionado(id)}><b>{n}</b><small>{c.status||c.STATUS||'Sem status'}</small></button>
+            const id=idCliente(c)
+            return <button key={id} className={String(id)===String(selecionado)?'active':''} onClick={()=>setSelecionado(id)}>
+              <b>{nomeCliente(c)}</b>
+              <small>{statusCliente(c)}</small>
+            </button>
           })}
         </div>
       </aside>
+
       <div className="v3-360-content">
         <article className="panel v3-profile-card">
           <div className="v3-profile-avatar">{String(nome).slice(0,2).toUpperCase()}</div>
-          <div><span className="eyebrow pink">CLIENTE</span><h2>{nome}</h2><p>{dados?.email||dados?.EMAIL||'Sem e-mail cadastrado'}</p></div>
+          <div>
+            <span className="eyebrow pink">CLIENTE</span>
+            <h2>{nome}</h2>
+            <p>{dados?.email||dados?.EMAIL||dados?.empresa||'Sem e-mail cadastrado'}</p>
+          </div>
           <span className="status-pill">{status}</span>
         </article>
+
         <div className="v3-mini-kpis">
           <article><UserRoundCheck/><span>Status</span><strong>{status}</strong></article>
           <article><WalletCards/><span>A receber</span><strong>{money(totalAberto)}</strong></article>
           <article><FileText/><span>Anexos</span><strong>{anexos.length}</strong></article>
           <article><PenTool/><span>Assinaturas</span><strong>{assinaturas.length}</strong></article>
         </div>
+
         <div className="v3-two-cols">
           <article className="panel">
             <div className="panel-title-row"><div><span className="eyebrow pink">DADOS</span><h2>Informações principais</h2></div><BriefcaseBusiness size={20}/></div>
             <div className="v3-detail-grid">
-              <span><small>Telefone</small><b>{dados?.telefone||dados?.TELEFONE||'—'}</b></span>
-              <span><small>CPF/CNPJ</small><b>{dados?.cpf||dados?.CPF||dados?.cnpj||dados?.CNPJ||'—'}</b></span>
+              <span><small>Telefone</small><b>{telefone}</b></span>
+              <span><small>CPF/CNPJ</small><b>{documento}</b></span>
               <span><small>Cidade</small><b>{dados?.cidade||dados?.CIDADE||'—'}</b></span>
               <span><small>Bairro</small><b>{dados?.bairro||dados?.BAIRRO||'—'}</b></span>
+              <span><small>Empresa</small><b>{dados?.empresa||dados?.nome_fantasia||'—'}</b></span>
+              <span><small>Responsável</small><b>{dados?.responsavel||dados?.mentor_consultor||'—'}</b></span>
             </div>
           </article>
+
           <article className="panel">
             <div className="panel-title-row"><div><span className="eyebrow pink">JORNADA</span><h2>Resumo da jornada</h2></div></div>
             <div className="v3-detail-grid">
-              <span><small>Metas</small><b>{jornada?.metas?.length??jornada?.totalMetas??0}</b></span>
-              <span><small>Atividades</small><b>{jornada?.atividades?.length??jornada?.totalAtividades??0}</b></span>
-              <span><small>Sessões</small><b>{jornada?.sessoes?.length??jornada?.totalSessoes??0}</b></span>
-              <span><small>Etapa atual</small><b>{jornada?.etapaAtual||jornada?.etapa||'—'}</b></span>
+              <span><small>Metas</small><b>{jornada?.metas?.length??jornadaDados?.totalMetas??0}</b></span>
+              <span><small>Atividades</small><b>{jornada?.atividades?.length??jornadaDados?.totalAtividades??0}</b></span>
+              <span><small>Sessões</small><b>{jornada?.sessoes?.length??jornadaDados?.totalSessoes??0}</b></span>
+              <span><small>Etapa atual</small><b>{jornadaDados?.ETAPA_JORNADA||jornadaDados?.etapaAtual||jornadaDados?.etapa||dados?.etapa_jornada||'—'}</b></span>
             </div>
           </article>
         </div>
