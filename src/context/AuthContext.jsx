@@ -10,6 +10,7 @@ import {
   getToken,
   loginCrm,
   meCrm,
+  definirSenhaPrimeiroAcesso,
   saveToken
 } from '../services/api'
 
@@ -66,6 +67,19 @@ export function AuthProvider({ children }) {
     return data
   }
 
+  async function concluirPrimeiroAcesso(senha) {
+    const data = await definirSenhaPrimeiroAcesso(senha)
+
+    if (!data?.sessionToken) {
+      throw new Error('O servidor não retornou uma nova sessão válida.')
+    }
+
+    const remember = localStorage.getItem('avanteCxRemember') === '1'
+    saveToken(data.sessionToken, remember)
+    setUser(data.usuario || null)
+    return data
+  }
+
   function logout() {
     clearToken()
     setUser(null)
@@ -76,6 +90,7 @@ export function AuthProvider({ children }) {
       user,
       loading,
       login,
+      concluirPrimeiroAcesso,
       logout,
       authenticated: !!user
     }),

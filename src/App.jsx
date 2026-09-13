@@ -19,6 +19,7 @@ import FunilPage from './pages/FunilPage'
 import MetasPage from './pages/MetasPage'
 import AvanteIAPage from './pages/AvanteIAPage'
 import SegurancaPage from './pages/SegurancaPage'
+import TrocarSenhaPage from './pages/TrocarSenhaPage'
 
 const guard = (permission, component) => (
   <ProtectedRoute permission={permission}>{component}</ProtectedRoute>
@@ -27,6 +28,7 @@ const guard = (permission, component) => (
 export default function App(){
   return <BrowserRouter><AuthProvider><Routes>
     <Route path="/login" element={<LoginPage/>}/>
+    <Route path="/primeiro-acesso" element={<ProtectedRoute><TrocarSenhaPage/></ProtectedRoute>}/>
     <Route element={<ProtectedRoute><AppLayout/></ProtectedRoute>}>
       <Route index element={guard('PODE_DASHBOARD', <DashboardPage/>)}/>
       <Route path="clientes" element={guard('PODE_CLIENTES', <ClientesPage/>)}/>

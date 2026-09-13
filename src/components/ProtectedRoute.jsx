@@ -1,8 +1,9 @@
-import { Navigate } from 'react-router-dom'
+import { Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
 export default function ProtectedRoute({ children, permission }) {
   const { authenticated, loading, user } = useAuth()
+  const location = useLocation()
 
   if (loading) {
     return <div className="loading-screen">Carregando AVANTE CX...</div>
@@ -10,6 +11,10 @@ export default function ProtectedRoute({ children, permission }) {
 
   if (!authenticated) {
     return <Navigate to="/login" replace />
+  }
+
+  if (user?.primeiroAcesso === true && location.pathname !== '/primeiro-acesso') {
+    return <Navigate to="/primeiro-acesso" replace />
   }
 
   if (permission && user?.permissoes?.[permission] !== true) {

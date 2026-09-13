@@ -89,6 +89,13 @@ export async function meCrm() {
   return apiFetch('/auth/crm-me')
 }
 
+export async function definirSenhaPrimeiroAcesso(senha) {
+  return apiFetch('/auth/crm-primeiro-acesso/senha', {
+    method: 'POST',
+    body: JSON.stringify({ senha })
+  })
+}
+
 export async function dashboardCrm() {
   return apiFetch('/auth/crm-dashboard')
 }

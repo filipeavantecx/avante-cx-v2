@@ -1471,3 +1471,42 @@ button, input { font: inherit; }
   .v3-funil-card-head svg{display:none}
   .v3-funil-mobile-move{display:block}
 }
+
+
+/* Primeiro acesso / troca obrigatória de senha */
+.first-access-screen{
+  min-height:100vh;
+  display:grid;
+  place-items:center;
+  padding:24px;
+  background:
+    radial-gradient(circle at 20% 20%, rgba(238,79,149,.12), transparent 32%),
+    #07080b;
+}
+.first-access-card{
+  width:min(100%,460px);
+  border:1px solid rgba(238,79,149,.55);
+  border-radius:22px;
+  background:linear-gradient(180deg,#171518,#0d0b0d);
+  padding:32px;
+  color:#fff;
+  box-shadow:0 22px 70px rgba(0,0,0,.35);
+}
+.first-access-card h1{margin:10px 0 8px;font-size:28px}
+.first-access-card p{color:#c9c4ca;line-height:1.55}
+.first-access-icon{
+  width:48px;height:48px;border-radius:14px;
+  display:grid;place-items:center;
+  background:rgba(238,79,149,.12);color:#f35b9f;
+  margin-bottom:16px
+}
+.first-access-card form{display:grid;gap:14px;margin-top:22px}
+.first-access-card label{display:grid;gap:7px;font-size:12px;color:#ddd}
+.first-access-card input{
+  width:100%;box-sizing:border-box;
+  border:1px solid #474149;border-radius:12px;
+  padding:13px 14px;background:#121014;color:#fff;outline:none
+}
+.first-access-card input:focus{border-color:#ef4f96;box-shadow:0 0 0 3px rgba(239,79,150,.1)}
+.first-access-submit{width:100%;margin-top:4px}
+.first-access-card>small{display:block;margin-top:16px;color:#8e8790;text-align:center}
