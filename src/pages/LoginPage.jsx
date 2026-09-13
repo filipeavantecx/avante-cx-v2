@@ -1,35 +1,17 @@
 import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
+import {
+  ArrowRight,
+  BarChart3,
+  Eye,
+  EyeOff,
+  LockKeyhole,
+  Mail,
+  ShieldCheck,
+  TrendingUp,
+  UsersRound
+} from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
-
-function MailIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M3.75 5.75h16.5v12.5H3.75z" />
-      <path d="m4.5 7 7.5 6 7.5-6" />
-    </svg>
-  )
-}
-
-function LockIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <rect x="5" y="10" width="14" height="10" rx="2" />
-      <path d="M8.5 10V7.5a3.5 3.5 0 0 1 7 0V10" />
-      <path d="M12 14.5v2" />
-    </svg>
-  )
-}
-
-function EyeIcon({ hidden }) {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M2.7 12s3.4-5 9.3-5 9.3 5 9.3 5-3.4 5-9.3 5-9.3-5-9.3-5Z" />
-      <circle cx="12" cy="12" r="2.6" />
-      {hidden ? <path d="M4 4 20 20" /> : null}
-    </svg>
-  )
-}
 
 export default function LoginPage() {
   const { login, authenticated } = useAuth()
@@ -41,9 +23,7 @@ export default function LoginPage() {
   const [info, setInfo] = useState('')
   const [busy, setBusy] = useState(false)
 
-  if (authenticated) {
-    return <Navigate to="/" replace />
-  }
+  if (authenticated) return <Navigate to="/" replace />
 
   async function submit(event) {
     event.preventDefault()
@@ -66,41 +46,87 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="login-v2-screen">
-      <section className="login-v2-visual" aria-label="AVANTE CX — Gestão que impulsiona">
-        <img
-          src="/assets/login-avante-v2-visual.png"
-          alt="AVANTE CX — Gestão que impulsiona"
-          className="login-v2-visual-image"
-        />
+    <main className="login-v3-screen">
+      <div className="login-v3-glow login-v3-glow-one" aria-hidden="true" />
+      <div className="login-v3-glow login-v3-glow-two" aria-hidden="true" />
+      <div className="login-v3-orbit login-v3-orbit-one" aria-hidden="true" />
+      <div className="login-v3-orbit login-v3-orbit-two" aria-hidden="true" />
+
+      <section className="login-v3-story" aria-label="AVANTE CX — Gestão que impulsiona">
+        <div className="login-v3-brand-row">
+          <div className="login-v3-wordmark">
+            <span>AVANTE</span><strong>CX</strong>
+            <i className="login-v3-rocket" aria-hidden="true">↗</i>
+          </div>
+          <span className="login-v3-version">v3.0</span>
+        </div>
+
+        <p className="login-v3-kicker">GESTÃO QUE IMPULSIONA</p>
+
+        <div className="login-v3-story-copy">
+          <span className="login-v3-accent-line" aria-hidden="true" />
+          <h1>
+            Bem-vindo(a)<br />
+            <em>de volta.</em>
+          </h1>
+          <p>Gestão, performance, clientes e crescimento em um só lugar.</p>
+        </div>
+
+        <div className="login-v3-pillars" aria-label="Pilares AVANTE CX">
+          <article>
+            <span><BarChart3 size={20} /></span>
+            <strong>Mais resultados</strong>
+            <small>Decisões com clareza</small>
+          </article>
+          <article>
+            <span><UsersRound size={20} /></span>
+            <strong>Clientes melhores</strong>
+            <small>Relacionamentos mais fortes</small>
+          </article>
+          <article>
+            <span><TrendingUp size={20} /></span>
+            <strong>Crescimento</strong>
+            <small>Com mais liberdade</small>
+          </article>
+        </div>
+
+        <div className="login-v3-quote">
+          <strong>Grandes negócios</strong>
+          <span>começam com boas decisões.</span>
+        </div>
       </section>
 
-      <section className="login-v2-access" aria-label="Acesso ao AVANTE CX">
-        <form className="login-v2-card" onSubmit={submit}>
-          <header className="login-v2-heading">
-            <h1>Bem-vindo(a) de volta!</h1>
-            <span className="login-v2-title-line" aria-hidden="true" />
-            <p>Acesse sua conta e continue impulsionando<br className="login-v2-desktop-break" /> seus resultados.</p>
+      <section className="login-v3-access" aria-label="Acesso ao AVANTE CX">
+        <form className="login-v3-card" onSubmit={submit}>
+          <div className="login-v3-card-brand">
+            <div className="login-v3-card-logo">AVANTE <strong>CX</strong></div>
+            <span>GESTÃO QUE IMPULSIONA</span>
+          </div>
+
+          <header className="login-v3-heading">
+            <span className="login-v3-card-version">v3.0</span>
+            <h2>Acesse sua conta</h2>
+            <p>Continue sua jornada e impulsione ainda mais os seus resultados.</p>
           </header>
 
-          <div className="login-v2-fields">
-            <label className="login-v2-field">
+          <div className="login-v3-fields">
+            <label className="login-v3-field">
+              <Mail size={19} />
               <span className="sr-only">E-mail ou login</span>
-              <span className="login-v2-field-icon"><MailIcon /></span>
               <input
                 type="text"
                 value={identificador}
                 onChange={event => setIdentificador(event.target.value)}
                 autoComplete="username"
-                placeholder="E-mail"
+                placeholder="E-mail ou login"
                 required
                 disabled={busy}
               />
             </label>
 
-            <label className="login-v2-field">
+            <label className="login-v3-field">
+              <LockKeyhole size={19} />
               <span className="sr-only">Senha</span>
-              <span className="login-v2-field-icon"><LockIcon /></span>
               <input
                 type={showPassword ? 'text' : 'password'}
                 value={senha}
@@ -111,51 +137,50 @@ export default function LoginPage() {
                 disabled={busy}
               />
               <button
-                className="login-v2-eye"
+                className="login-v3-eye"
                 type="button"
                 onClick={() => setShowPassword(value => !value)}
                 aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
-                title={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
               >
-                <EyeIcon hidden={showPassword} />
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
             </label>
           </div>
 
-          <div className="login-v2-options">
-            <label className="login-v2-remember">
+          <div className="login-v3-options">
+            <label className="login-v3-remember">
               <input
                 type="checkbox"
                 checked={remember}
                 onChange={event => setRemember(event.target.checked)}
                 disabled={busy}
               />
-              <span className="login-v2-check" aria-hidden="true">✓</span>
-              <span>Lembrar de mim</span>
+              <span className="login-v3-check" aria-hidden="true">✓</span>
+              <span>Lembrar-me</span>
             </label>
 
-            <button className="login-v2-link" type="button" onClick={orientarRecuperacao}>
-              Esqueceu sua senha?
+            <button className="login-v3-link" type="button" onClick={orientarRecuperacao}>
+              Esqueci minha senha
             </button>
           </div>
 
-          {error ? <div className="login-v2-message login-v2-message-error" role="alert">{error}</div> : null}
-          {info ? <div className="login-v2-message login-v2-message-info" role="status">{info}</div> : null}
+          {error ? <div className="login-v3-message login-v3-message-error" role="alert">{error}</div> : null}
+          {info ? <div className="login-v3-message login-v3-message-info" role="status">{info}</div> : null}
 
-          <button className="login-v2-submit" type="submit" disabled={busy}>
+          <button className="login-v3-submit" type="submit" disabled={busy}>
             <span>{busy ? 'Entrando...' : 'Entrar'}</span>
-            <span className="login-v2-arrow" aria-hidden="true">→</span>
+            <ArrowRight size={20} />
           </button>
 
-          <div className="login-v2-divider" aria-hidden="true" />
+          <div className="login-v3-secure">
+            <ShieldCheck size={17} />
+            <span>Seus dados estão protegidos.</span>
+          </div>
 
-          <p className="login-v2-admin">
-            Ainda não tem acesso?{' '}
-            <button type="button" onClick={orientarRecuperacao}>
-              Fale com o administrador.
-            </button>
-          </p>
+          <p className="login-v3-signature">AVANTE CX v3.0</p>
         </form>
+
+        <p className="login-v3-footnote">Mais que gestão. Pessoas, decisões e possibilidades.</p>
       </section>
     </main>
   )
