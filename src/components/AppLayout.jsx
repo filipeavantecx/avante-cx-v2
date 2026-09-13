@@ -16,7 +16,7 @@ import {
   X,
   Bot,
   Target,
-  Funnel,
+  GitBranch,
   ScanSearch,
   LockKeyhole
 } from 'lucide-react'
@@ -30,7 +30,7 @@ const menu = [
   ['/', 'Dashboard', Gauge, 'PODE_DASHBOARD'],
   ['/clientes', 'Clientes', ContactRound, 'PODE_CLIENTES'],
   ['/cliente-360', 'Cliente 360°', ScanSearch, 'PODE_CLIENTES'],
-  ['/funil', 'Funil Comercial', Funnel, 'PODE_JORNADA'],
+  ['/funil', 'Funil Comercial', GitBranch, 'PODE_JORNADA'],
   ['/jornada', 'Jornada', Waypoints, 'PODE_JORNADA'],
   ['/agenda', 'Agenda', CalendarDays, 'PODE_AGENDA'],
   ['/aniversariantes', 'Aniversariantes', CakeSlice, 'PODE_CLIENTES'],
