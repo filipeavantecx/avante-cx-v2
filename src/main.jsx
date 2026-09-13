@@ -11,9 +11,9 @@ function iniciarTituloDeslizante() {
   document.title = titulo.trim()
 
   window.setInterval(() => {
-    // Move o último caractere para o início, criando o efeito
-    // visual de deslocamento contínuo para a direita.
-    titulo = titulo.slice(-1) + titulo.slice(0, -1)
+    // Move o primeiro caractere para o final,
+    // criando o efeito de deslocamento contínuo para a esquerda.
+    titulo = titulo.slice(1) + titulo[0]
     document.title = titulo
   }, 320)
 }
