@@ -606,11 +606,143 @@ button, input { font: inherit; }
   .kpi-grid { grid-template-columns: repeat(2, 1fr); }
 }
 
+/* Menu mobile do aplicativo Android / telas pequenas */
+.mobile-menu-button,
+.mobile-menu-close,
+.mobile-menu-overlay {
+  display: none;
+}
+
 @media (max-width: 760px) {
-  .app-shell { grid-template-columns: 1fr; }
-  .sidebar { display: none; }
+  .app-shell {
+    display: block;
+    min-height: 100vh;
+  }
+
+  .sidebar {
+    display: flex;
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: min(82vw, 300px);
+    z-index: 1200;
+    transform: translateX(-105%);
+    transition: transform .24s ease;
+    box-shadow: 18px 0 40px rgba(0,0,0,.30);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .sidebar.mobile-open {
+    transform: translateX(0);
+  }
+
+  .mobile-menu-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 42px;
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    border: 1px solid rgba(255,255,255,.16);
+    border-radius: 11px;
+    background: rgba(255,255,255,.06);
+    color: #fff;
+    cursor: pointer;
+  }
+
+  .mobile-menu-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    top: 14px;
+    right: 12px;
+    width: 38px;
+    height: 38px;
+    border: 0;
+    border-radius: 10px;
+    background: rgba(255,255,255,.08);
+    color: #fff;
+    cursor: pointer;
+    z-index: 2;
+  }
+
+  .mobile-menu-overlay {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 1190;
+    border: 0;
+    padding: 0;
+    background: rgba(0,0,0,.52);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity .2s ease, visibility .2s ease;
+  }
+
+  .mobile-menu-overlay.visible {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  .topbar {
+    min-height: 68px;
+    padding: 0 14px;
+    gap: 12px;
+  }
+
+  .topbar-user-block {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .topbar-user {
+    min-width: 0;
+  }
+
+  .topbar-user strong {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 42vw;
+  }
+
+  .topbar-meta {
+    margin-left: auto;
+  }
+
+  .topbar-clock {
+    display: none !important;
+  }
+
+  .profile-pill {
+    padding: 7px 9px;
+    font-size: 9px;
+    white-space: nowrap;
+  }
+
+  .sidebar-brand-logo {
+    padding-right: 42px;
+  }
+
+  .sidebar nav {
+    padding-bottom: 12px;
+  }
+
+  .menu-link,
+  .logout-button {
+    min-height: 46px;
+    font-size: 13px;
+  }
+
   .kpi-grid { grid-template-columns: 1fr; }
-  .content { padding: 18px; }
+  .content { padding: 16px; }
 }
 
 /* Clientes v2 */

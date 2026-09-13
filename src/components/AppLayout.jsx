@@ -11,8 +11,11 @@ import {
   ShieldCheck,
   UsersRound,
   Waypoints,
-  Clock3
+  Clock3,
+  Menu,
+  X
 } from 'lucide-react'
+import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import BrandLogo from './BrandLogo'
@@ -34,14 +37,30 @@ const menu = [
 
 export default function AppLayout() {
   const { user, logout } = useAuth()
+  const [menuMobileAberto, setMenuMobileAberto] = useState(false)
   const permissoes = user?.permissoes || {}
   const agora = new Date()
   const nome = user?.nome || user?.NOME || user?.login || user?.LOGIN || 'Usuário'
   const foto = getPhotoSource(user || {})
 
   return (
-    <div className="app-shell">
-      <aside className="sidebar">
+    <div className={`app-shell ${menuMobileAberto ? 'mobile-menu-open' : ''}`}>
+      <button
+        type="button"
+        className={`mobile-menu-overlay ${menuMobileAberto ? 'visible' : ''}`}
+        aria-label="Fechar menu"
+        onClick={() => setMenuMobileAberto(false)}
+      />
+
+      <aside className={`sidebar ${menuMobileAberto ? 'mobile-open' : ''}`}>
+        <button
+          type="button"
+          className="mobile-menu-close"
+          aria-label="Fechar menu"
+          onClick={() => setMenuMobileAberto(false)}
+        >
+          <X size={22} />
+        </button>
         <BrandLogo className="sidebar-brand-logo" />
 
         <div className="sidebar-section-label">NAVEGAÇÃO</div>
@@ -49,7 +68,13 @@ export default function AppLayout() {
           {menu
             .filter(([, , , permissao]) => permissoes[permissao] === true)
             .map(([to, label, Icon]) => (
-              <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => isActive ? 'menu-link active' : 'menu-link'}>
+              <NavLink
+                key={to}
+                to={to}
+                end={to === '/'}
+                onClick={() => setMenuMobileAberto(false)}
+                className={({ isActive }) => isActive ? 'menu-link active' : 'menu-link'}
+              >
                 <Icon size={17} /><span>{label}</span>
               </NavLink>
             ))}
@@ -63,6 +88,16 @@ export default function AppLayout() {
 
       <main className="main-area">
         <header className="topbar">
+          <button
+            type="button"
+            className="mobile-menu-button"
+            aria-label="Abrir menu"
+            aria-expanded={menuMobileAberto}
+            onClick={() => setMenuMobileAberto(true)}
+          >
+            <Menu size={24} />
+          </button>
+
           <div className="topbar-user-block">
             <Avatar name={nome} src={foto} size="md" />
             <div className="topbar-user"><span className="eyebrow">AVANTE CX 2.0</span><strong>{nome}</strong></div>
