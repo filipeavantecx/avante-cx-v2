@@ -13,11 +13,11 @@ app.disable('x-powered-by')
 
 const csp = [
   "default-src 'self'",
-  "script-src 'self'",
+  "script-src 'self' https://static.cloudflareinsights.com",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: https:",
   "font-src 'self'",
-  "connect-src 'self' https://avante-cx-api-production.up.railway.app https://app.avantecx.com.br https://viacep.com.br",
+  "connect-src 'self' https://api-v3.avantecx.com.br https://avante-cx-api-production.up.railway.app https://app.avantecx.com.br https://v3.avantecx.com.br https://viacep.com.br https://static.cloudflareinsights.com",
   "frame-ancestors 'none'"
 ].join('; ')
 
@@ -53,5 +53,5 @@ app.use((req, res) => {
 })
 
 app.listen(port, '0.0.0.0', () => {
-  console.log(`AVANTE CX 2.0 frontend ativo na porta ${port}`)
+  console.log(`AVANTE CX 3.0 frontend ativo na porta ${port}`)
 })
