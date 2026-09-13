@@ -98,6 +98,13 @@ export async function listarClientes() {
   return apiFetch('/clientes')
 }
 
+export async function atualizarEtapaFunil(clienteId, etapa) {
+  return apiFetch(`/crm-funil/${encodeURIComponent(clienteId)}/etapa`, {
+    method: 'PATCH',
+    body: JSON.stringify({ etapa })
+  })
+}
+
 export async function obterCliente(id) {
   return apiFetch(`/clientes/${encodeURIComponent(id)}`)
 }

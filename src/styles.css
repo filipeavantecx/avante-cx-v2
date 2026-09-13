@@ -1452,3 +1452,22 @@ button, input { font: inherit; }
 .v3-kanban-col>header b{
   letter-spacing:.03em;
 }
+
+
+/* Funil Kanban arrastar e soltar */
+.v3-kanban-col{transition:border-color .15s ease,background .15s ease,box-shadow .15s ease}
+.v3-kanban-col.drag-over{border-color:#ee4f95;background:#fff6fa;box-shadow:0 0 0 2px rgba(238,79,149,.08)}
+.v3-funil-card{cursor:grab;transition:opacity .15s ease,transform .15s ease,box-shadow .15s ease}
+.v3-funil-card:active{cursor:grabbing}
+.v3-funil-card.dragging{opacity:.45;transform:scale(.985)}
+.v3-funil-card-head{display:flex;align-items:center;gap:5px;min-width:0}
+.v3-funil-card-head svg{flex:0 0 auto;color:#98a2b3}
+.v3-funil-card-head b{min-width:0}
+.v3-funil-mobile-move{display:none;margin-top:6px}
+.v3-funil-mobile-move small{display:block;margin-bottom:4px;color:#667085}
+.v3-funil-mobile-move select{width:100%;border:1px solid #d7dde6;border-radius:7px;padding:7px;background:#fff;font-size:10px}
+@media(max-width:760px){
+  .v3-funil-card{cursor:default}
+  .v3-funil-card-head svg{display:none}
+  .v3-funil-mobile-move{display:block}
+}
