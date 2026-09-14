@@ -4,7 +4,7 @@ import {
   registrarRecebimento, listarContasPagar, criarContaPagar, atualizarContaPagar,
   cancelarContaPagar, registrarPagamento, listarFluxoCaixa, criarLancamentoFluxo,
   listarBancosFinanceiro, criarBancoFinanceiro, atualizarBancoFinanceiro,
-  inativarBancoFinanceiro, ativarBancoFinanceiro, transferirEntreContas, listarClientes,
+  inativarBancoFinanceiro, ativarBancoFinanceiro, transferirEntreContas, listarBackupStatus, listarBackupHistorico, executarBackupAgora, listarClientes,
   gerarCobrancaInter, sincronizarCobrancaInter,
   criarContasReceberLote, criarContasPagarLote
 } from '../services/api'
@@ -153,6 +153,10 @@ export default function FinanceiroPage() {
     banco_origem_id:'', banco_destino_id:'', valor:'', data:hoje(), observacoes:''
   })
   const [savingTransfer, setSavingTransfer] = useState(false)
+  const [backupStatus, setBackupStatus] = useState(null)
+  const [backupHistorico, setBackupHistorico] = useState([])
+  const [loadingBackup, setLoadingBackup] = useState(false)
+  const [executandoBackup, setExecutandoBackup] = useState(false)
 
   async function carregar() {
     setLoading(true); setErro('')
@@ -330,6 +334,35 @@ export default function FinanceiroPage() {
     } finally {
       setSavingTransfer(false)
     }
+  }
+
+
+  async function carregarBackup() {
+    setLoadingBackup(true); setErro('')
+    try {
+      const [st,h]=await Promise.all([listarBackupStatus(),listarBackupHistorico(30)])
+      setBackupStatus(st||null)
+      setBackupHistorico(Array.isArray(h?.backups)?h.backups:[])
+    } catch(e) {
+      setErro(e?.data?.detalhe||e?.message||'Não foi possível carregar o módulo de backup.')
+    } finally { setLoadingBackup(false) }
+  }
+
+  async function abrirBackup() {
+    setModal('backup')
+    await carregarBackup()
+  }
+
+  async function fazerBackupAgora() {
+    if (!window.confirm('Executar um backup completo do sistema agora?')) return
+    setExecutandoBackup(true); setErro(''); setSucesso('')
+    try {
+      const r=await executarBackupAgora()
+      setSucesso(r?.mensagem||'Backup concluído com sucesso.')
+      await carregarBackup()
+    } catch(e) {
+      setErro(e?.data?.detalhe||e?.message||'Falha ao executar o backup.')
+    } finally { setExecutandoBackup(false) }
   }
 
   function abrirNovo() {
@@ -598,7 +631,7 @@ export default function FinanceiroPage() {
   const btnNovo = aba==='receber'?'+ Nova conta a receber':aba==='pagar'?'+ Nova conta a pagar':'+ Novo lançamento'
 
   return <div className="page-shell fin-page">
-    <div className="page-heading fin-heading"><div><p className="eyebrow pink">FINANCEIRO V2.0</p><h1>Financeiro</h1><p>Contas a receber, contas a pagar, fluxo de caixa e Banco Inter conectados à API Node/PostgreSQL.</p></div><div className="fin-head-actions"><button className="secondary-button" onClick={carregar}>Atualizar</button><button className="secondary-button" onClick={abrirBancos}>Bancos / Contas</button><button className="secondary-button" onClick={abrirTransferencia}>Transferir entre contas</button>{aba==='receber'&&<button className="secondary-button" onClick={abrirLoteReceber}>+ Várias parcelas</button>}{aba==='pagar'&&<button className="secondary-button" onClick={abrirLotePagar}>+ Várias contas a pagar</button>}<button className="primary-button" onClick={abrirNovo}>{btnNovo}</button></div></div>
+    <div className="page-heading fin-heading"><div><p className="eyebrow pink">FINANCEIRO V2.0</p><h1>Financeiro</h1><p>Contas a receber, contas a pagar, fluxo de caixa e Banco Inter conectados à API Node/PostgreSQL.</p></div><div className="fin-head-actions"><button className="secondary-button" onClick={carregar}>Atualizar</button><button className="secondary-button" onClick={abrirBancos}>Bancos / Contas</button><button className="secondary-button" onClick={abrirTransferencia}>Transferir entre contas</button><button className="secondary-button" onClick={abrirBackup}>Backup do Sistema</button>{aba==='receber'&&<button className="secondary-button" onClick={abrirLoteReceber}>+ Várias parcelas</button>}{aba==='pagar'&&<button className="secondary-button" onClick={abrirLotePagar}>+ Várias contas a pagar</button>}<button className="primary-button" onClick={abrirNovo}>{btnNovo}</button></div></div>
 
     {erro && <div className="form-message error">{erro}</div>}
     {sucesso && <div className="form-message success">{sucesso}</div>}
@@ -717,6 +750,52 @@ export default function FinanceiroPage() {
 
 
 
+
+
+    {modal==='backup' && <Modal
+      title="Backup do Sistema"
+      eyebrow="SEGURANÇA DE DADOS"
+      onClose={()=>setModal('')}
+      onSave={fazerBackupAgora}
+      saving={executandoBackup}
+      saveLabel="Fazer backup agora"
+    >
+      <div className="fin-form-grid">
+        <div className="fin-full fin-inter-help">
+          <strong>Backup automático diário às 18:00</strong><br/>
+          Horário de Brasília • Google Drive • pasta BACKUP SISTEMA
+        </div>
+
+        <div className="fin-full fin-bank-list">
+          <div className="fin-lote-head"><strong>Status</strong><span>{backupStatus?.em_execucao?'EM EXECUÇÃO':'ATIVO'}</span></div>
+          {loadingBackup?<p>Carregando...</p>:
+            <div className="fin-bank-row">
+              <div><b>Agendamento</b><small>{backupStatus?.horario||'18:00'} • {backupStatus?.timezone||'America/Sao_Paulo'}</small></div>
+              <div><small>Retenção</small><strong>{backupStatus?.retencao_dias||30} dias</strong></div>
+              <span className={`fin-badge ${backupStatus?.configurado_google_drive?'fin-ok':'fin-warn'}`}>
+                {backupStatus?.configurado_google_drive?'DRIVE CONECTADO':'CONFIGURAR DRIVE'}
+              </span>
+            </div>
+          }
+        </div>
+
+        <div className="fin-full fin-bank-list">
+          <div className="fin-lote-head"><strong>Histórico de backups</strong><span>{backupHistorico.length}</span></div>
+          {backupHistorico.map(b=>
+            <div className="fin-bank-row" key={b.backup_id}>
+              <div>
+                <b>{b.arquivo_nome||b.backup_id}</b>
+                <small>{b.tipo||'BACKUP'} • {b.iniciado_em?new Date(b.iniciado_em).toLocaleString('pt-BR'):'—'}</small>
+              </div>
+              <div><small>Tamanho</small><strong>{b.tamanho_bytes?`${(Number(b.tamanho_bytes)/1024/1024).toFixed(2)} MB`:'—'}</strong></div>
+              <span className={`fin-badge ${b.status==='SUCESSO'?'fin-ok':b.status==='FALHA'?'fin-danger':'fin-warn'}`}>{b.status}</span>
+              {b.google_drive_url&&<a href={b.google_drive_url} target="_blank" rel="noreferrer">Abrir no Drive</a>}
+            </div>
+          )}
+          {!loadingBackup&&!backupHistorico.length&&<p className="fin-empty">Nenhum backup registrado ainda.</p>}
+        </div>
+      </div>
+    </Modal>}
 
     {modal==='transferencia' && <Modal
       title="Transferir entre contas"
