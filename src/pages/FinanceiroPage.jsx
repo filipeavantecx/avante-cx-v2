@@ -4,7 +4,7 @@ import {
   registrarRecebimento, listarContasPagar, criarContaPagar, atualizarContaPagar,
   cancelarContaPagar, registrarPagamento, listarFluxoCaixa, criarLancamentoFluxo,
   listarBancosFinanceiro, listarClientes, gerarCobrancaInter, sincronizarCobrancaInter,
-  criarContasReceberLote
+  criarContasReceberLote, criarContasPagarLote
 } from '../services/api'
 
 const hoje = () => new Date().toISOString().slice(0, 10)
@@ -140,6 +140,7 @@ export default function FinanceiroPage() {
     categoria:'', forma_pagamento:'', banco_id:'', documento:'', observacoes:''
   })
   const [parcelasLote, setParcelasLote] = useState([])
+  const [contasPagarLote, setContasPagarLote] = useState([])
 
   async function carregar() {
     setLoading(true); setErro('')
@@ -283,6 +284,91 @@ export default function FinanceiroPage() {
     } finally { setSaving(false) }
   }
 
+
+  function abrirLotePagar() {
+    setEditId('')
+    setContasPagarLote([
+      { fornecedor:'', descricao:'', data_vencimento:'', valor:'' },
+      { fornecedor:'', descricao:'', data_vencimento:'', valor:'' },
+      { fornecedor:'', descricao:'', data_vencimento:'', valor:'' }
+    ])
+    setForm({
+      plano_conta:'',
+      centro_custo:'',
+      categoria:'',
+      competencia:'',
+      banco_id:'',
+      forma_pagamento:'',
+      documento:'',
+      observacoes:''
+    })
+    setModal('pagar-lote')
+  }
+
+  function adicionarContaPagarLote() {
+    setContasPagarLote(prev => [
+      ...prev,
+      { fornecedor:'', descricao:'', data_vencimento:'', valor:'' }
+    ])
+  }
+
+  function removerContaPagarLote(indice) {
+    setContasPagarLote(prev => prev.filter((_,i)=>i!==indice))
+  }
+
+  function atualizarContaPagarLote(indice, campo, valor) {
+    setContasPagarLote(prev => prev.map((item,i)=>
+      i===indice ? {...item,[campo]:valor} : item
+    ))
+  }
+
+  async function salvarLotePagar() {
+    setSaving(true); setErro(''); setSucesso('')
+    try {
+      const validas = contasPagarLote.filter(item =>
+        item.fornecedor?.trim() ||
+        item.descricao?.trim() ||
+        item.data_vencimento ||
+        String(item.valor||'').trim()
+      )
+
+      if (!validas.length) throw new Error('Adicione pelo menos uma conta a pagar.')
+      if (validas.length > 60) throw new Error('O limite é de 60 contas por lançamento.')
+
+      validas.forEach((item, indice) => {
+        if (!item.descricao?.trim()) throw new Error(`Linha ${indice+1}: informe a descrição.`)
+        if (!item.data_vencimento) throw new Error(`Linha ${indice+1}: informe o vencimento.`)
+        if (!(Number(item.valor)>0)) throw new Error(`Linha ${indice+1}: informe um valor maior que zero.`)
+      })
+
+      const contas = validas.map(item => ({
+        fornecedor:item.fornecedor?.trim() || '',
+        descricao:item.descricao.trim(),
+        data_emissao:hoje(),
+        data_vencimento:item.data_vencimento,
+        valor:Number(item.valor),
+        plano_conta:form.plano_conta || form.centro_custo || '',
+        centro_custo:form.plano_conta || form.centro_custo || '',
+        categoria:form.categoria || '',
+        competencia:form.competencia || '',
+        banco_id:form.banco_id || '',
+        forma_pagamento:form.forma_pagamento || '',
+        documento:form.documento || '',
+        observacoes:form.observacoes || ''
+      }))
+
+      const r = await criarContasPagarLote(contas)
+      setSucesso(r?.mensagem || `${contas.length} contas a pagar criadas com sucesso.`)
+      setModal('')
+      setContasPagarLote([])
+      await carregar()
+    } catch(e) {
+      setErro(e?.data?.detalhe || e?.message || 'Não foi possível criar as contas a pagar.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   async function salvar() {
     setSaving(true); setErro(''); setSucesso('')
     try {
@@ -379,7 +465,7 @@ export default function FinanceiroPage() {
   const btnNovo = aba==='receber'?'+ Nova conta a receber':aba==='pagar'?'+ Nova conta a pagar':'+ Novo lançamento'
 
   return <div className="page-shell fin-page">
-    <div className="page-heading fin-heading"><div><p className="eyebrow pink">FINANCEIRO V2.0</p><h1>Financeiro</h1><p>Contas a receber, contas a pagar, fluxo de caixa e Banco Inter conectados à API Node/PostgreSQL.</p></div><div className="fin-head-actions"><button className="secondary-button" onClick={carregar}>Atualizar</button>{aba==='receber'&&<button className="secondary-button" onClick={abrirLoteReceber}>+ Várias parcelas</button>}<button className="primary-button" onClick={abrirNovo}>{btnNovo}</button></div></div>
+    <div className="page-heading fin-heading"><div><p className="eyebrow pink">FINANCEIRO V2.0</p><h1>Financeiro</h1><p>Contas a receber, contas a pagar, fluxo de caixa e Banco Inter conectados à API Node/PostgreSQL.</p></div><div className="fin-head-actions"><button className="secondary-button" onClick={carregar}>Atualizar</button>{aba==='receber'&&<button className="secondary-button" onClick={abrirLoteReceber}>+ Várias parcelas</button>}{aba==='pagar'&&<button className="secondary-button" onClick={abrirLotePagar}>+ Várias contas a pagar</button>}<button className="primary-button" onClick={abrirNovo}>{btnNovo}</button></div></div>
 
     {erro && <div className="form-message error">{erro}</div>}
     {sucesso && <div className="form-message success">{sucesso}</div>}
@@ -495,6 +581,118 @@ export default function FinanceiroPage() {
       <div className="fin-full fin-lote-actions"><button type="button" className="secondary-button" onClick={()=>{try{setErro('');gerarParcelasLote(lote)}catch(e){setErro(e.message)}}}>Gerar / atualizar prévia</button><small>As datas são geradas mês a mês e podem ser alteradas antes de salvar.</small></div>
       {parcelasLote.length>0&&<div className="fin-full fin-lote-preview"><div className="fin-lote-head"><strong>Prévia das parcelas</strong><span>{parcelasLote.length} lançamentos</span></div>{parcelasLote.map((p,i)=><div className="fin-lote-row" key={`${p.parcela_atual}-${i}`}><span className="fin-lote-num">{p.parcela_atual}/{p.total_parcelas}</span><input value={p.descricao} onChange={e=>atualizarParcelaLote(i,'descricao',e.target.value)} aria-label={`Descrição da parcela ${p.parcela_atual}`}/><input type="number" step="0.01" min="0" value={p.valor} onChange={e=>atualizarParcelaLote(i,'valor',e.target.value)} aria-label={`Valor da parcela ${p.parcela_atual}`}/><input type="date" value={p.data_vencimento} onChange={e=>atualizarParcelaLote(i,'data_vencimento',e.target.value)} aria-label={`Vencimento da parcela ${p.parcela_atual}`}/></div>)}</div>}
     </div></Modal>}
+
+
+    {modal==='pagar-lote' && <Modal
+      title="Adicionar várias contas a pagar"
+      eyebrow="CONTAS A PAGAR"
+      onClose={()=>{setModal('');setContasPagarLote([])}}
+      onSave={salvarLotePagar}
+      saving={saving}
+      saveLabel={`Salvar ${contasPagarLote.filter(x=>x.descricao?.trim()||x.fornecedor?.trim()||x.data_vencimento||String(x.valor||'').trim()).length || ''} contas`.trim()}
+    >
+      <div className="fin-form-grid">
+        <Field label="Plano de conta">
+          <select
+            value={form.plano_conta||form.centro_custo||''}
+            onChange={e=>{
+              const plano=e.target.value
+              setForm({...form,plano_conta:plano,centro_custo:plano,categoria:''})
+            }}
+          >
+            <option value="">Selecione o plano de conta...</option>
+            {Object.keys(PLANOS_CONTAS).map(plano=><option key={plano} value={plano}>{plano}</option>)}
+          </select>
+        </Field>
+
+        <Field label="Categoria">
+          <select
+            value={form.categoria||''}
+            disabled={!(form.plano_conta||form.centro_custo)}
+            onChange={e=>setForm({...form,categoria:e.target.value})}
+          >
+            <option value="">
+              {(form.plano_conta||form.centro_custo) ? 'Selecione a categoria...' : 'Selecione primeiro o plano de conta'}
+            </option>
+            {(PLANOS_CONTAS[form.plano_conta||form.centro_custo]||[]).map(categoria=><option key={categoria} value={categoria}>{categoria}</option>)}
+          </select>
+        </Field>
+
+        <Field label="Competência">
+          <input value={form.competencia||''} onChange={e=>setForm({...form,competencia:e.target.value})} placeholder="Ex.: 09/2026"/>
+        </Field>
+
+        <Field label="Banco / Conta">
+          <select value={form.banco_id||''} onChange={e=>setForm({...form,banco_id:e.target.value})}>
+            <option value="">Não informado</option>
+            {bancos.filter(b=>b.ativo!==false).map(b=><option key={idBanco(b)} value={idBanco(b)}>{nomeBanco(b)}</option>)}
+          </select>
+        </Field>
+
+        <Field label="Forma de pagamento">
+          <select value={form.forma_pagamento||''} onChange={e=>setForm({...form,forma_pagamento:e.target.value})}>
+            <option value="">Não informada</option>
+            <option>PIX</option><option>BOLETO</option><option>CARTAO</option><option>DINHEIRO</option><option>TRANSFERENCIA</option><option>DEBITO_AUTOMATICO</option>
+          </select>
+        </Field>
+
+        <Field label="Documento">
+          <input value={form.documento||''} onChange={e=>setForm({...form,documento:e.target.value})}/>
+        </Field>
+
+        <Field label="Observações" full>
+          <textarea rows="2" value={form.observacoes||''} onChange={e=>setForm({...form,observacoes:e.target.value})}/>
+        </Field>
+
+        <div className="fin-full fin-lote-actions">
+          <button type="button" className="secondary-button" onClick={adicionarContaPagarLote}>+ Adicionar outra conta</button>
+          <small>Plano, categoria, competência, banco e forma de pagamento serão aplicados às linhas abaixo.</small>
+        </div>
+
+        <div className="fin-full fin-lote-preview">
+          <div className="fin-lote-head">
+            <strong>Contas a pagar</strong>
+            <span>{contasPagarLote.length} linhas</span>
+          </div>
+
+          {contasPagarLote.map((item,i)=>
+            <div className="fin-lote-row fin-pagar-lote-row" key={i}>
+              <span className="fin-lote-num">{i+1}</span>
+              <input
+                value={item.fornecedor}
+                onChange={e=>atualizarContaPagarLote(i,'fornecedor',e.target.value)}
+                placeholder="Fornecedor"
+                aria-label={`Fornecedor da conta ${i+1}`}
+              />
+              <input
+                value={item.descricao}
+                onChange={e=>atualizarContaPagarLote(i,'descricao',e.target.value)}
+                placeholder="Descrição *"
+                aria-label={`Descrição da conta ${i+1}`}
+              />
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                value={item.valor}
+                onChange={e=>atualizarContaPagarLote(i,'valor',e.target.value)}
+                placeholder="Valor *"
+                aria-label={`Valor da conta ${i+1}`}
+              />
+              <input
+                type="date"
+                value={item.data_vencimento}
+                onChange={e=>atualizarContaPagarLote(i,'data_vencimento',e.target.value)}
+                aria-label={`Vencimento da conta ${i+1}`}
+              />
+              {contasPagarLote.length>1&&
+                <button type="button" className="danger fin-remove-row" onClick={()=>removerContaPagarLote(i)}>×</button>
+              }
+            </div>
+          )}
+        </div>
+      </div>
+    </Modal>}
 
     {modal==='inter' && interConta && <Modal title="Dados do pagador — Banco Inter" eyebrow="GERAR BOLETO / PIX" onClose={()=>{setModal('');setInterConta(null)}} onSave={salvarInter} saving={saving} saveLabel="Gerar cobrança"><div className="fin-form-grid">
       <div className="fin-full fin-inter-help">Confira os dados do pagador. O CPF/CNPJ deve ter 11 ou 14 dígitos. Os dados informados ficarão vinculados a esta conta a receber após a emissão.</div>
