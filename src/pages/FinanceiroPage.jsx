@@ -22,6 +22,59 @@ const idBanco = (b) => b?.banco_id || b?.BANCO_ID || b?.id || ''
 const nomeBanco = (b) => b?.nome || b?.NOME || b?.instituicao || b?.INSTITUICAO || idBanco(b)
 const listaDo = (r, chave) => Array.isArray(r?.[chave]) ? r[chave] : []
 
+const PLANOS_CONTAS = {
+  'Custos Fixos': [
+    'Aluguel',
+    'Telefone',
+    'Internet',
+    'Contabilidade',
+    'Plano Móvel'
+  ],
+  'Custos Variáveis': [
+    'Energia Elétrica',
+    'Água',
+    'Brindes Clientes',
+    'Brindes Colaboradores',
+    'Patrocínio Eventos',
+    'Ativo Imobilizado',
+    'Simples Nacional',
+    'Tarifas Bancárias'
+  ],
+  'Folha de Pagamento': [
+    'Salário Líquido',
+    'Impostos'
+  ],
+  'Despesas Administrativas': [
+    'Licença Software',
+    'E-mail/Drive',
+    'Sistemas',
+    'Banco de Horas/ Horas Extras',
+    'Prestação de Serviço',
+    'Cursos/Palestras'
+  ],
+  'Mercadorias': [
+    'Material de Limpeza',
+    'Material Uso/Consumo',
+    'Material Escritório',
+    'Fretes'
+  ],
+  'Despesas Operacionais': [
+    'Vale Funcionário',
+    'Marketing/Publicidade',
+    'Cartão de Crédito',
+    'Reembolso',
+    'Combustível',
+    'Medicamentos',
+    'Ornamentação',
+    'Cris Pessoal',
+    'Eventos',
+    'Reuniões Avante',
+    'Hospedagem',
+    'Passagens'
+  ]
+}
+
+
 function adicionarMesesISO(dataIso, meses) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dataIso || ''))) return ''
   const [ano, mes, dia] = dataIso.split('-').map(Number)
@@ -393,8 +446,32 @@ export default function FinanceiroPage() {
       <Field label="Data de emissão"><input type="date" value={String(form.data_emissao||'').slice(0,10)} onChange={e=>setForm({...form,data_emissao:e.target.value})}/></Field>
       <Field label="Vencimento"><input type="date" value={String(form.data_vencimento||'').slice(0,10)} onChange={e=>setForm({...form,data_vencimento:e.target.value})}/></Field>
       <Field label="Valor"><input type="number" step="0.01" min="0" value={form.valor??''} onChange={e=>setForm({...form,valor:e.target.value})}/></Field>
-      <Field label="Categoria"><input value={form.categoria||''} onChange={e=>setForm({...form,categoria:e.target.value})}/></Field>
-      {modal==='pagar'&&<Field label="Plano de conta"><input value={form.plano_conta||form.centro_custo||''} onChange={e=>setForm({...form,plano_conta:e.target.value,centro_custo:e.target.value})}/></Field>}
+      {modal==='pagar' ? <>
+        <Field label="Plano de conta">
+          <select
+            value={form.plano_conta||form.centro_custo||''}
+            onChange={e=>{
+              const plano=e.target.value
+              setForm({...form,plano_conta:plano,centro_custo:plano,categoria:''})
+            }}
+          >
+            <option value="">Selecione o plano de conta...</option>
+            {Object.keys(PLANOS_CONTAS).map(plano=><option key={plano} value={plano}>{plano}</option>)}
+          </select>
+        </Field>
+        <Field label="Categoria">
+          <select
+            value={form.categoria||''}
+            disabled={!(form.plano_conta||form.centro_custo)}
+            onChange={e=>setForm({...form,categoria:e.target.value})}
+          >
+            <option value="">
+              {(form.plano_conta||form.centro_custo) ? 'Selecione a categoria...' : 'Selecione primeiro o plano de conta'}
+            </option>
+            {(PLANOS_CONTAS[form.plano_conta||form.centro_custo]||[]).map(categoria=><option key={categoria} value={categoria}>{categoria}</option>)}
+          </select>
+        </Field>
+      </> : <Field label="Categoria"><input value={form.categoria||''} onChange={e=>setForm({...form,categoria:e.target.value})}/></Field>}
       <Field label="Competência"><input value={form.competencia||''} onChange={e=>setForm({...form,competencia:e.target.value})} placeholder="Ex.: 09/2026"/></Field>
       <Field label="Banco / Conta"><select value={form.banco_id||''} onChange={e=>setForm({...form,banco_id:e.target.value})}><option value="">Não informado</option>{bancos.filter(b=>b.ativo!==false).map(b=><option key={idBanco(b)} value={idBanco(b)}>{nomeBanco(b)}</option>)}</select></Field>
       <Field label="Forma de pagamento"><select value={form.forma_pagamento||''} onChange={e=>setForm({...form,forma_pagamento:e.target.value})}><option value="">Não informada</option><option>PIX</option><option>BOLETO</option><option>CARTAO</option><option>DINHEIRO</option><option>TRANSFERENCIA</option><option>DEBITO_AUTOMATICO</option></select></Field>
