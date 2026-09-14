@@ -266,6 +266,7 @@ export async function criarBancoFinanceiro(dados) { return apiFetch('/bancos-fin
 export async function atualizarBancoFinanceiro(id,dados) { return apiFetch(`/bancos-financeiro/${encodeURIComponent(id)}`, { method:'PUT', body:JSON.stringify(dados) }) }
 export async function inativarBancoFinanceiro(id) { return apiFetch(`/bancos-financeiro/${encodeURIComponent(id)}/inativar`, { method:'PATCH' }) }
 export async function ativarBancoFinanceiro(id) { return apiFetch(`/bancos-financeiro/${encodeURIComponent(id)}/ativar`, { method:'PATCH' }) }
+export async function transferirEntreContas(dados) { return apiFetch('/transferencias-bancarias', { method:'POST', body:JSON.stringify(dados) }) }
 export async function gerarCobrancaInter(id,dados={}) { return apiFetch(`/financeiro/inter/contas-receber/${encodeURIComponent(id)}/gerar`, { method:'POST', body:JSON.stringify(dados) }) }
 export async function sincronizarCobrancaInter(id) { return apiFetch(`/financeiro/inter/contas-receber/${encodeURIComponent(id)}/sincronizar`, { method:'POST', body:'{}' }) }
 

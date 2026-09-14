@@ -4,7 +4,7 @@ import {
   registrarRecebimento, listarContasPagar, criarContaPagar, atualizarContaPagar,
   cancelarContaPagar, registrarPagamento, listarFluxoCaixa, criarLancamentoFluxo,
   listarBancosFinanceiro, criarBancoFinanceiro, atualizarBancoFinanceiro,
-  inativarBancoFinanceiro, ativarBancoFinanceiro, listarClientes,
+  inativarBancoFinanceiro, ativarBancoFinanceiro, transferirEntreContas, listarClientes,
   gerarCobrancaInter, sincronizarCobrancaInter,
   criarContasReceberLote, criarContasPagarLote
 } from '../services/api'
@@ -149,6 +149,10 @@ export default function FinanceiroPage() {
   })
   const [bancoEditId, setBancoEditId] = useState('')
   const [savingBanco, setSavingBanco] = useState(false)
+  const [transferForm, setTransferForm] = useState({
+    banco_origem_id:'', banco_destino_id:'', valor:'', data:hoje(), observacoes:''
+  })
+  const [savingTransfer, setSavingTransfer] = useState(false)
 
   async function carregar() {
     setLoading(true); setErro('')
@@ -273,6 +277,58 @@ export default function FinanceiroPage() {
       if (String(bancoEditId)===String(id)) novoBanco()
     } catch(e) {
       setErro(e?.data?.detalhe || e?.message || 'Não foi possível alterar o status do banco.')
+    }
+  }
+
+
+  function saldoBancoAtual(bancoId) {
+    const banco = bancos.find(b=>String(idBanco(b))===String(bancoId))
+    const inicial = num(banco?.saldo_inicial)
+    const mov = fluxo.reduce((saldo, item) => {
+      if (String(item.banco_id||'') !== String(bancoId)) return saldo
+      const tipo = String(item.tipo||'').toUpperCase()
+      const valor = num(item.valor || item.entrada || item.saida)
+      if (tipo === 'ENTRADA') return saldo + valor
+      if (tipo === 'SAIDA') return saldo - valor
+      return saldo
+    }, 0)
+    return inicial + mov
+  }
+
+  function abrirTransferencia() {
+    const ativos = bancos.filter(b=>b.ativo!==false)
+    setTransferForm({
+      banco_origem_id: ativos[0] ? idBanco(ativos[0]) : '',
+      banco_destino_id: ativos[1] ? idBanco(ativos[1]) : '',
+      valor:'',
+      data:hoje(),
+      observacoes:''
+    })
+    setModal('transferencia')
+  }
+
+  async function salvarTransferencia() {
+    setSavingTransfer(true); setErro(''); setSucesso('')
+    try {
+      if (!transferForm.banco_origem_id) throw new Error('Selecione a conta de origem.')
+      if (!transferForm.banco_destino_id) throw new Error('Selecione a conta de destino.')
+      if (String(transferForm.banco_origem_id)===String(transferForm.banco_destino_id)) {
+        throw new Error('Origem e destino devem ser contas diferentes.')
+      }
+      if (!(Number(transferForm.valor)>0)) throw new Error('Informe um valor maior que zero.')
+
+      const r = await transferirEntreContas({
+        ...transferForm,
+        valor:Number(transferForm.valor)
+      })
+
+      setSucesso(r?.mensagem || 'Transferência realizada com sucesso.')
+      setModal('')
+      await carregar()
+    } catch(e) {
+      setErro(e?.data?.detalhe || e?.message || 'Não foi possível realizar a transferência.')
+    } finally {
+      setSavingTransfer(false)
     }
   }
 
@@ -542,7 +598,7 @@ export default function FinanceiroPage() {
   const btnNovo = aba==='receber'?'+ Nova conta a receber':aba==='pagar'?'+ Nova conta a pagar':'+ Novo lançamento'
 
   return <div className="page-shell fin-page">
-    <div className="page-heading fin-heading"><div><p className="eyebrow pink">FINANCEIRO V2.0</p><h1>Financeiro</h1><p>Contas a receber, contas a pagar, fluxo de caixa e Banco Inter conectados à API Node/PostgreSQL.</p></div><div className="fin-head-actions"><button className="secondary-button" onClick={carregar}>Atualizar</button><button className="secondary-button" onClick={abrirBancos}>Bancos / Contas</button>{aba==='receber'&&<button className="secondary-button" onClick={abrirLoteReceber}>+ Várias parcelas</button>}{aba==='pagar'&&<button className="secondary-button" onClick={abrirLotePagar}>+ Várias contas a pagar</button>}<button className="primary-button" onClick={abrirNovo}>{btnNovo}</button></div></div>
+    <div className="page-heading fin-heading"><div><p className="eyebrow pink">FINANCEIRO V2.0</p><h1>Financeiro</h1><p>Contas a receber, contas a pagar, fluxo de caixa e Banco Inter conectados à API Node/PostgreSQL.</p></div><div className="fin-head-actions"><button className="secondary-button" onClick={carregar}>Atualizar</button><button className="secondary-button" onClick={abrirBancos}>Bancos / Contas</button><button className="secondary-button" onClick={abrirTransferencia}>Transferir entre contas</button>{aba==='receber'&&<button className="secondary-button" onClick={abrirLoteReceber}>+ Várias parcelas</button>}{aba==='pagar'&&<button className="secondary-button" onClick={abrirLotePagar}>+ Várias contas a pagar</button>}<button className="primary-button" onClick={abrirNovo}>{btnNovo}</button></div></div>
 
     {erro && <div className="form-message error">{erro}</div>}
     {sucesso && <div className="form-message success">{sucesso}</div>}
@@ -660,6 +716,81 @@ export default function FinanceiroPage() {
     </div></Modal>}
 
 
+
+
+    {modal==='transferencia' && <Modal
+      title="Transferir entre contas"
+      eyebrow="MOVIMENTAÇÃO BANCÁRIA"
+      onClose={()=>setModal('')}
+      onSave={salvarTransferencia}
+      saving={savingTransfer}
+      saveLabel="Confirmar transferência"
+    >
+      <div className="fin-form-grid">
+        <Field label="Conta de origem" full>
+          <select
+            value={transferForm.banco_origem_id||''}
+            onChange={e=>setTransferForm({...transferForm,banco_origem_id:e.target.value})}
+          >
+            <option value="">Selecione a conta de origem</option>
+            {bancos.filter(b=>b.ativo!==false).map(b=>
+              <option key={idBanco(b)} value={idBanco(b)}>
+                {nomeBanco(b)} — saldo {moeda(saldoBancoAtual(idBanco(b)))}
+              </option>
+            )}
+          </select>
+        </Field>
+
+        <Field label="Conta de destino" full>
+          <select
+            value={transferForm.banco_destino_id||''}
+            onChange={e=>setTransferForm({...transferForm,banco_destino_id:e.target.value})}
+          >
+            <option value="">Selecione a conta de destino</option>
+            {bancos.filter(b=>b.ativo!==false && String(idBanco(b))!==String(transferForm.banco_origem_id)).map(b=>
+              <option key={idBanco(b)} value={idBanco(b)}>
+                {nomeBanco(b)} — saldo {moeda(saldoBancoAtual(idBanco(b)))}
+              </option>
+            )}
+          </select>
+        </Field>
+
+        <Field label="Valor">
+          <input
+            type="number"
+            step="0.01"
+            min="0"
+            value={transferForm.valor||''}
+            onChange={e=>setTransferForm({...transferForm,valor:e.target.value})}
+            placeholder="0,00"
+          />
+        </Field>
+
+        <Field label="Data">
+          <input
+            type="date"
+            value={transferForm.data||hoje()}
+            onChange={e=>setTransferForm({...transferForm,data:e.target.value})}
+          />
+        </Field>
+
+        <Field label="Observações" full>
+          <textarea
+            rows="3"
+            value={transferForm.observacoes||''}
+            onChange={e=>setTransferForm({...transferForm,observacoes:e.target.value})}
+            placeholder="Ex.: Transferência para reserva financeira"
+          />
+        </Field>
+
+        {transferForm.banco_origem_id&&
+          <div className="fin-full fin-inter-help">
+            Saldo atual da origem: <strong>{moeda(saldoBancoAtual(transferForm.banco_origem_id))}</strong>.
+            A transferência registrará uma saída na origem e uma entrada no destino, sem alterar o saldo geral do caixa.
+          </div>
+        }
+      </div>
+    </Modal>}
 
     {modal==='bancos' && <Modal
       title="Bancos e contas financeiras"
