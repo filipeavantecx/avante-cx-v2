@@ -790,6 +790,7 @@ export default function FinanceiroPage() {
               <div><small>Tamanho</small><strong>{b.tamanho_bytes?`${(Number(b.tamanho_bytes)/1024/1024).toFixed(2)} MB`:'—'}</strong></div>
               <span className={`fin-badge ${b.status==='SUCESSO'?'fin-ok':b.status==='FALHA'?'fin-danger':'fin-warn'}`}>{b.status}</span>
               {b.google_drive_url&&<a href={b.google_drive_url} target="_blank" rel="noreferrer">Abrir no Drive</a>}
+              {b.status==='FALHA' && b.erro && <div className="fin-full" style={{fontSize:12,color:'#b42318',marginTop:6,wordBreak:'break-word'}}><strong>Motivo:</strong> {b.erro}</div>}
             </div>
           )}
           {!loadingBackup&&!backupHistorico.length&&<p className="fin-empty">Nenhum backup registrado ainda.</p>}
