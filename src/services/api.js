@@ -262,6 +262,10 @@ export async function registrarPagamento(id,dados) { return apiFetch(`/contas-pa
 export async function listarFluxoCaixa() { return apiFetch('/fluxo-caixa') }
 export async function criarLancamentoFluxo(dados) { return apiFetch('/fluxo-caixa', { method:'POST', body:JSON.stringify(dados) }) }
 export async function listarBancosFinanceiro() { return apiFetch('/bancos-financeiro') }
+export async function criarBancoFinanceiro(dados) { return apiFetch('/bancos-financeiro', { method:'POST', body:JSON.stringify(dados) }) }
+export async function atualizarBancoFinanceiro(id,dados) { return apiFetch(`/bancos-financeiro/${encodeURIComponent(id)}`, { method:'PUT', body:JSON.stringify(dados) }) }
+export async function inativarBancoFinanceiro(id) { return apiFetch(`/bancos-financeiro/${encodeURIComponent(id)}/inativar`, { method:'PATCH' }) }
+export async function ativarBancoFinanceiro(id) { return apiFetch(`/bancos-financeiro/${encodeURIComponent(id)}/ativar`, { method:'PATCH' }) }
 export async function gerarCobrancaInter(id,dados={}) { return apiFetch(`/financeiro/inter/contas-receber/${encodeURIComponent(id)}/gerar`, { method:'POST', body:JSON.stringify(dados) }) }
 export async function sincronizarCobrancaInter(id) { return apiFetch(`/financeiro/inter/contas-receber/${encodeURIComponent(id)}/sincronizar`, { method:'POST', body:'{}' }) }
 

@@ -542,32 +542,7 @@ export default function FinanceiroPage() {
   const btnNovo = aba==='receber'?'+ Nova conta a receber':aba==='pagar'?'+ Nova conta a pagar':'+ Novo lançamento'
 
   return <div className="page-shell fin-page">
-    <div className="page-heading fin-heading">
-      <div>
-        <p className="eyebrow pink">FINANCEIRO V3.0</p>
-        <h1>Financeiro</h1>
-        <p>Contas a receber, contas a pagar, fluxo de caixa e Banco Inter conectados à API Node/PostgreSQL.</p>
-      </div>
-    </div>
-
-    <div
-      className="fin-head-actions"
-      style={{
-        width:'100%',
-        display:'flex',
-        flexWrap:'wrap',
-        gap:'10px',
-        alignItems:'center',
-        justifyContent:'flex-start',
-        margin:'0 0 18px 0'
-      }}
-    >
-      <button className="secondary-button" onClick={carregar}>Atualizar</button>
-      <button className="secondary-button" onClick={abrirBancos}>Bancos / Contas</button>
-      {aba==='receber'&&<button className="secondary-button" onClick={abrirLoteReceber}>+ Várias parcelas</button>}
-      {aba==='pagar'&&<button className="secondary-button" onClick={abrirLotePagar}>+ Várias contas a pagar</button>}
-      <button className="primary-button" onClick={abrirNovo}>{btnNovo}</button>
-    </div>
+    <div className="page-heading fin-heading"><div><p className="eyebrow pink">FINANCEIRO V2.0</p><h1>Financeiro</h1><p>Contas a receber, contas a pagar, fluxo de caixa e Banco Inter conectados à API Node/PostgreSQL.</p></div><div className="fin-head-actions"><button className="secondary-button" onClick={carregar}>Atualizar</button><button className="secondary-button" onClick={abrirBancos}>Bancos / Contas</button>{aba==='receber'&&<button className="secondary-button" onClick={abrirLoteReceber}>+ Várias parcelas</button>}{aba==='pagar'&&<button className="secondary-button" onClick={abrirLotePagar}>+ Várias contas a pagar</button>}<button className="primary-button" onClick={abrirNovo}>{btnNovo}</button></div></div>
 
     {erro && <div className="form-message error">{erro}</div>}
     {sucesso && <div className="form-message success">{sucesso}</div>}
