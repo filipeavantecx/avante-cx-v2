@@ -3,7 +3,9 @@ import {
   listarContasReceber, criarContaReceber, atualizarContaReceber, cancelarContaReceber,
   registrarRecebimento, listarContasPagar, criarContaPagar, atualizarContaPagar,
   cancelarContaPagar, registrarPagamento, listarFluxoCaixa, criarLancamentoFluxo,
-  listarBancosFinanceiro, listarClientes, gerarCobrancaInter, sincronizarCobrancaInter,
+  listarBancosFinanceiro, criarBancoFinanceiro, atualizarBancoFinanceiro,
+  inativarBancoFinanceiro, ativarBancoFinanceiro, listarClientes,
+  gerarCobrancaInter, sincronizarCobrancaInter,
   criarContasReceberLote, criarContasPagarLote
 } from '../services/api'
 
@@ -141,6 +143,12 @@ export default function FinanceiroPage() {
   })
   const [parcelasLote, setParcelasLote] = useState([])
   const [contasPagarLote, setContasPagarLote] = useState([])
+  const [bancoForm, setBancoForm] = useState({
+    nome:'', instituicao:'', tipo_conta:'CONTA_CORRENTE', agencia:'', conta:'',
+    pix:'', saldo_inicial:'', ativo:true, observacoes:''
+  })
+  const [bancoEditId, setBancoEditId] = useState('')
+  const [savingBanco, setSavingBanco] = useState(false)
 
   async function carregar() {
     setLoading(true); setErro('')
@@ -198,6 +206,75 @@ export default function FinanceiroPage() {
       return Object.values(c).map(v=>String(v??'').toLowerCase()).join(' ').includes(q)
     })
   },[aba,receber,pagar,fluxo,busca,status,dataInicio,dataFim])
+
+
+  function novoBanco() {
+    setBancoEditId('')
+    setBancoForm({
+      nome:'', instituicao:'', tipo_conta:'CONTA_CORRENTE', agencia:'', conta:'',
+      pix:'', saldo_inicial:'', ativo:true, observacoes:''
+    })
+  }
+
+  function editarBanco(banco) {
+    setBancoEditId(idBanco(banco))
+    setBancoForm({
+      nome:banco?.nome||banco?.NOME||'',
+      instituicao:banco?.instituicao||banco?.INSTITUICAO||'',
+      tipo_conta:banco?.tipo_conta||banco?.TIPO_CONTA||'CONTA_CORRENTE',
+      agencia:banco?.agencia||banco?.AGENCIA||'',
+      conta:banco?.conta||banco?.CONTA||'',
+      pix:banco?.pix||banco?.PIX||'',
+      saldo_inicial:String(banco?.saldo_inicial??banco?.SALDO_INICIAL??''),
+      ativo:banco?.ativo!==false,
+      observacoes:banco?.observacoes||banco?.OBSERVACOES||''
+    })
+  }
+
+  function abrirBancos() {
+    novoBanco()
+    setModal('bancos')
+  }
+
+  async function salvarBanco() {
+    setSavingBanco(true); setErro(''); setSucesso('')
+    try {
+      if (!bancoForm.nome?.trim()) throw new Error('Informe o nome da conta financeira.')
+      const dados = {
+        ...bancoForm,
+        nome:bancoForm.nome.trim(),
+        saldo_inicial:Number(bancoForm.saldo_inicial||0)
+      }
+      if (bancoEditId) {
+        await atualizarBancoFinanceiro(bancoEditId,dados)
+        setSucesso('Banco / conta financeira atualizado.')
+      } else {
+        await criarBancoFinanceiro(dados)
+        setSucesso('Banco / conta financeira cadastrado.')
+      }
+      await carregar()
+      novoBanco()
+    } catch(e) {
+      setErro(e?.data?.detalhe || e?.message || 'Não foi possível salvar o banco.')
+    } finally {
+      setSavingBanco(false)
+    }
+  }
+
+  async function alternarBanco(banco) {
+    setErro(''); setSucesso('')
+    try {
+      const id=idBanco(banco)
+      const ativo=banco?.ativo!==false
+      if (ativo) await inativarBancoFinanceiro(id)
+      else await ativarBancoFinanceiro(id)
+      setSucesso(ativo?'Banco inativado.':'Banco reativado.')
+      await carregar()
+      if (String(bancoEditId)===String(id)) novoBanco()
+    } catch(e) {
+      setErro(e?.data?.detalhe || e?.message || 'Não foi possível alterar o status do banco.')
+    }
+  }
 
   function abrirNovo() {
     setEditId('')
@@ -465,7 +542,32 @@ export default function FinanceiroPage() {
   const btnNovo = aba==='receber'?'+ Nova conta a receber':aba==='pagar'?'+ Nova conta a pagar':'+ Novo lançamento'
 
   return <div className="page-shell fin-page">
-    <div className="page-heading fin-heading"><div><p className="eyebrow pink">FINANCEIRO V2.0</p><h1>Financeiro</h1><p>Contas a receber, contas a pagar, fluxo de caixa e Banco Inter conectados à API Node/PostgreSQL.</p></div><div className="fin-head-actions"><button className="secondary-button" onClick={carregar}>Atualizar</button>{aba==='receber'&&<button className="secondary-button" onClick={abrirLoteReceber}>+ Várias parcelas</button>}{aba==='pagar'&&<button className="secondary-button" onClick={abrirLotePagar}>+ Várias contas a pagar</button>}<button className="primary-button" onClick={abrirNovo}>{btnNovo}</button></div></div>
+    <div className="page-heading fin-heading">
+      <div>
+        <p className="eyebrow pink">FINANCEIRO V3.0</p>
+        <h1>Financeiro</h1>
+        <p>Contas a receber, contas a pagar, fluxo de caixa e Banco Inter conectados à API Node/PostgreSQL.</p>
+      </div>
+    </div>
+
+    <div
+      className="fin-head-actions"
+      style={{
+        width:'100%',
+        display:'flex',
+        flexWrap:'wrap',
+        gap:'10px',
+        alignItems:'center',
+        justifyContent:'flex-start',
+        margin:'0 0 18px 0'
+      }}
+    >
+      <button className="secondary-button" onClick={carregar}>Atualizar</button>
+      <button className="secondary-button" onClick={abrirBancos}>Bancos / Contas</button>
+      {aba==='receber'&&<button className="secondary-button" onClick={abrirLoteReceber}>+ Várias parcelas</button>}
+      {aba==='pagar'&&<button className="secondary-button" onClick={abrirLotePagar}>+ Várias contas a pagar</button>}
+      <button className="primary-button" onClick={abrirNovo}>{btnNovo}</button>
+    </div>
 
     {erro && <div className="form-message error">{erro}</div>}
     {sucesso && <div className="form-message success">{sucesso}</div>}
@@ -582,6 +684,124 @@ export default function FinanceiroPage() {
       {parcelasLote.length>0&&<div className="fin-full fin-lote-preview"><div className="fin-lote-head"><strong>Prévia das parcelas</strong><span>{parcelasLote.length} lançamentos</span></div>{parcelasLote.map((p,i)=><div className="fin-lote-row" key={`${p.parcela_atual}-${i}`}><span className="fin-lote-num">{p.parcela_atual}/{p.total_parcelas}</span><input value={p.descricao} onChange={e=>atualizarParcelaLote(i,'descricao',e.target.value)} aria-label={`Descrição da parcela ${p.parcela_atual}`}/><input type="number" step="0.01" min="0" value={p.valor} onChange={e=>atualizarParcelaLote(i,'valor',e.target.value)} aria-label={`Valor da parcela ${p.parcela_atual}`}/><input type="date" value={p.data_vencimento} onChange={e=>atualizarParcelaLote(i,'data_vencimento',e.target.value)} aria-label={`Vencimento da parcela ${p.parcela_atual}`}/></div>)}</div>}
     </div></Modal>}
 
+
+
+    {modal==='bancos' && <Modal
+      title="Bancos e contas financeiras"
+      eyebrow="FINANCEIRO V3.0"
+      onClose={()=>setModal('')}
+      onSave={salvarBanco}
+      saving={savingBanco}
+      saveLabel={bancoEditId?'Atualizar conta':'Cadastrar conta'}
+    >
+      <div className="fin-form-grid">
+        <div className="fin-full fin-bank-manager-head">
+          <div>
+            <strong>{bancoEditId?'Editar banco / conta':'Novo banco / conta'}</strong>
+            <small>Cadastre contas bancárias, carteiras e informe o saldo inicial.</small>
+          </div>
+          {bancoEditId&&<button type="button" className="secondary-button" onClick={novoBanco}>+ Novo banco</button>}
+        </div>
+
+        <Field label="Nome da conta" full>
+          <input
+            autoFocus
+            value={bancoForm.nome||''}
+            onChange={e=>setBancoForm({...bancoForm,nome:e.target.value})}
+            placeholder="Ex.: Banco Inter PJ, Santander PJ, Caixa"
+          />
+        </Field>
+
+        <Field label="Instituição">
+          <input
+            value={bancoForm.instituicao||''}
+            onChange={e=>setBancoForm({...bancoForm,instituicao:e.target.value})}
+            placeholder="Ex.: Banco Inter"
+          />
+        </Field>
+
+        <Field label="Tipo de conta">
+          <select
+            value={bancoForm.tipo_conta||'CONTA_CORRENTE'}
+            onChange={e=>setBancoForm({...bancoForm,tipo_conta:e.target.value})}
+          >
+            <option value="CONTA_CORRENTE">Conta corrente</option>
+            <option value="CONTA_POUPANCA">Conta poupança</option>
+            <option value="CONTA_PAGAMENTO">Conta de pagamento</option>
+            <option value="CARTEIRA">Carteira / Dinheiro</option>
+            <option value="OUTRA">Outra</option>
+          </select>
+        </Field>
+
+        <Field label="Agência">
+          <input
+            value={bancoForm.agencia||''}
+            onChange={e=>setBancoForm({...bancoForm,agencia:e.target.value})}
+          />
+        </Field>
+
+        <Field label="Conta">
+          <input
+            value={bancoForm.conta||''}
+            onChange={e=>setBancoForm({...bancoForm,conta:e.target.value})}
+          />
+        </Field>
+
+        <Field label="Chave PIX">
+          <input
+            value={bancoForm.pix||''}
+            onChange={e=>setBancoForm({...bancoForm,pix:e.target.value})}
+          />
+        </Field>
+
+        <Field label="Saldo inicial">
+          <input
+            type="number"
+            step="0.01"
+            value={bancoForm.saldo_inicial??''}
+            onChange={e=>setBancoForm({...bancoForm,saldo_inicial:e.target.value})}
+            placeholder="0,00"
+          />
+        </Field>
+
+        <Field label="Observações" full>
+          <textarea
+            rows="2"
+            value={bancoForm.observacoes||''}
+            onChange={e=>setBancoForm({...bancoForm,observacoes:e.target.value})}
+          />
+        </Field>
+
+        <div className="fin-full fin-bank-list">
+          <div className="fin-lote-head">
+            <strong>Contas cadastradas</strong>
+            <span>{bancos.length}</span>
+          </div>
+
+          {bancos.map(b=>
+            <div className="fin-bank-row" key={idBanco(b)}>
+              <div>
+                <b>{nomeBanco(b)}</b>
+                <small>{txt(b.instituicao,'Instituição não informada')} • {txt(b.tipo_conta,'Tipo não informado')}</small>
+              </div>
+              <div>
+                <small>Saldo inicial</small>
+                <strong>{moeda(b.saldo_inicial)}</strong>
+              </div>
+              <span className={`fin-badge ${b.ativo===false?'fin-danger':'fin-ok'}`}>
+                {b.ativo===false?'INATIVO':'ATIVO'}
+              </span>
+              <button type="button" onClick={()=>editarBanco(b)}>Editar</button>
+              <button type="button" className={b.ativo===false?'':'danger'} onClick={()=>alternarBanco(b)}>
+                {b.ativo===false?'Reativar':'Inativar'}
+              </button>
+            </div>
+          )}
+
+          {!bancos.length&&<p className="fin-empty">Nenhum banco cadastrado.</p>}
+        </div>
+      </div>
+    </Modal>}
 
     {modal==='pagar-lote' && <Modal
       title="Adicionar várias contas a pagar"
