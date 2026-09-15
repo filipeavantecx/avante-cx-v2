@@ -305,5 +305,5 @@ export async function listarConfiguracoes(){ return apiFetch('/config-sistema') 
 export async function listarListasSistema(){ return apiFetch('/listas-sistema') }
 
 export async function listarBackupStatus() { return apiFetch('/backup/status') }
-export async function listarBackupHistorico(limit=30) { return apiFetch(`/backup/historico?limit=${encodeURIComponent(limit)}`) }
+export async function listarBackupHistorico(limit=5) { return apiFetch(`/backup/historico?limit=${encodeURIComponent(limit)}`) }
 export async function executarBackupAgora() { return apiFetch('/backup/executar', { method:'POST', body:JSON.stringify({}) }) }
