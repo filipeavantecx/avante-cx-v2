@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+﻿import { useEffect, useMemo, useState } from 'react'
 import {
   listarClientes,
   obterCliente,
@@ -8,6 +8,7 @@ import {
   anexarArquivoCliente,
   excluirAnexoCliente,
   baixarAnexoCliente,
+  visualizarAnexoCliente,
   listarClicksignCliente,
   enviarContratoClicksign,
   sincronizarClicksign
@@ -218,6 +219,9 @@ export default function ClientesPage() {
   const [clicksignLoading, setClicksignLoading] = useState(false)
   const [clicksignErro, setClicksignErro] = useState('')
   const [clicksignEnviandoId, setClicksignEnviandoId] = useState(null)
+  const [pdfViewer, setPdfViewer] = useState(null)
+  const [pdfViewerLoading, setPdfViewerLoading] = useState(false)
+  const [pdfViewerErro, setPdfViewerErro] = useState('')
 
   async function carregarClientes() {
     setLoading(true)
@@ -472,6 +476,40 @@ export default function ClientesPage() {
     }
   }
 
+  function fecharPdfViewer() {
+    setPdfViewer((atual) => {
+      if (atual?.url) URL.revokeObjectURL(atual.url)
+      return null
+    })
+    setPdfViewerErro('')
+    setPdfViewerLoading(false)
+  }
+
+  async function visualizarPdf(anexo) {
+    const clienteId = clienteSelecionado?.id_cliente || clienteSelecionado?.id
+    const anexoId = anexo?.id || anexo?.id_anexo
+    const nome = anexo?.nome_original || anexo?.nome_arquivo || anexo?.nome || 'Contrato.pdf'
+
+    if (!clienteId || !anexoId) return
+
+    if (!String(nome).toLowerCase().endsWith('.pdf')) {
+      setAnexosErro('A visualização interna está disponível apenas para arquivos PDF.')
+      return
+    }
+
+    fecharPdfViewer()
+    setPdfViewerLoading(true)
+    setPdfViewerErro('')
+
+    try {
+      const resultado = await visualizarAnexoCliente(clienteId, anexoId)
+      setPdfViewer({ url: resultado.url, nome })
+    } catch (e) {
+      setPdfViewerErro(e?.message || 'Não foi possível abrir o PDF.')
+    } finally {
+      setPdfViewerLoading(false)
+    }
+  }
   async function enviarAnexo(arquivo) {
     const cliente = clienteSelecionado
     const id = cliente?.id_cliente || cliente?.id
@@ -839,7 +877,16 @@ export default function ClientesPage() {
                               </button>
                             )
                           })()}
-                          <button type="button" className="link-button" onClick={() => baixarAnexoCliente(clienteSelecionado.id_cliente || clienteSelecionado.id, anexoId, nome)}>Baixar</button>
+                          {String(nome).toLowerCase().endsWith('.pdf') && (
+                            <button
+                              type="button"
+                              className="link-button client-pdf-view-button"
+                              onClick={() => visualizarPdf(anexo)}
+                            >
+                              Visualizar
+                            </button>
+                          )}
+<button type="button" className="link-button" onClick={() => baixarAnexoCliente(clienteSelecionado.id_cliente || clienteSelecionado.id, anexoId, nome)}>Baixar</button>
                           <button type="button" className="link-button danger-link" onClick={() => removerAnexo(anexo)}>Excluir</button>
                         </div>
                       </div>
@@ -868,6 +915,105 @@ export default function ClientesPage() {
         </div>
       )}
 
+      {(pdfViewer || pdfViewerLoading || pdfViewerErro) && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Visualizador de contrato em PDF"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 3000,
+            background: 'rgba(0,0,0,.72)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 18
+          }}
+        >
+          <div
+            style={{
+              width: 'min(1180px, 96vw)',
+              height: '88vh',
+              minHeight: 520,
+              background: '#111216',
+              borderRadius: 16,
+              overflow: 'hidden',
+              display: 'flex',
+              flexDirection: 'column',
+              border: '1px solid rgba(255,255,255,.12)'
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 16,
+                padding: '14px 16px',
+                borderBottom: '1px solid rgba(255,255,255,.1)',
+                color: '#fff'
+              }}
+            >
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: '.14em', color: '#ec5f9c' }}>
+                  CONTRATO
+                </div>
+                <div style={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {pdfViewer?.nome || 'Visualizando PDF'}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={fecharPdfViewer}
+                aria-label="Fechar PDF"
+                title="Fechar"
+                style={{
+                  width: 42,
+                  height: 42,
+                  borderRadius: 10,
+                  border: '1px solid rgba(255,255,255,.15)',
+                  background: 'rgba(255,255,255,.06)',
+                  color: '#fff',
+                  fontSize: 26,
+                  cursor: 'pointer'
+                }}
+              >
+                ×
+              </button>
+            </div>
+
+            <div style={{ flex: 1, minHeight: 0, background: '#25272c' }}>
+              {pdfViewerLoading && (
+                <div style={{ color: '#fff', padding: 28, textAlign: 'center' }}>
+                  Carregando contrato...
+                </div>
+              )}
+
+              {pdfViewerErro && (
+                <div style={{ color: '#fff', padding: 28, textAlign: 'center' }}>
+                  {pdfViewerErro}
+                </div>
+              )}
+
+              {pdfViewer?.url && (
+                <iframe
+                  src={`${pdfViewer.url}#toolbar=1&navpanes=0`}
+                  title={`Contrato ${pdfViewer.nome || ''}`}
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    minHeight: 480,
+                    border: 0,
+                    background: '#fff'
+                  }}
+                />
+              )}
+            </div>
+          </div>
+        </div>
+      )}
       {formAberto && (
         <div className="modal-backdrop" onMouseDown={() => !salvando && setFormAberto(false)}>
           <section className="client-modal client-form-modal" onMouseDown={(e) => e.stopPropagation()}>
@@ -990,3 +1136,4 @@ export default function ClientesPage() {
     </>
   )
 }
+
