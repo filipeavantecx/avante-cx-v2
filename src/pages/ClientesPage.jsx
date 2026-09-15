@@ -478,10 +478,7 @@ export default function ClientesPage() {
   }
 
   function fecharPdfViewer() {
-    setPdfViewer((atual) => {
-      if (atual?.url) URL.revokeObjectURL(atual.url)
-      return null
-    })
+    setPdfViewer(null)
     setPdfViewerErro('')
     setPdfViewerLoading(false)
   }
@@ -504,7 +501,7 @@ export default function ClientesPage() {
 
     try {
       const resultado = await visualizarAnexoCliente(clienteId, anexoId)
-      setPdfViewer({ url: resultado.url, nome })
+      setPdfViewer({ data: resultado.data, nome })
     } catch (e) {
       setPdfViewerErro(e?.message || 'Não foi possível abrir o PDF.')
     } finally {
@@ -887,7 +884,7 @@ export default function ClientesPage() {
                               Visualizar
                             </button>
                           )}
-                          <button type="button" className="link-button" onClick={() => baixarAnexoCliente(clienteSelecionado.id_cliente || clienteSelecionado.id, anexoId, nome)}>Baixar</button>
+<button type="button" className="link-button" onClick={() => baixarAnexoCliente(clienteSelecionado.id_cliente || clienteSelecionado.id, anexoId, nome)}>Baixar</button>
                           <button type="button" className="link-button danger-link" onClick={() => removerAnexo(anexo)}>Excluir</button>
                         </div>
                       </div>
@@ -998,8 +995,8 @@ export default function ClientesPage() {
                 </div>
               )}
 
-              {pdfViewer?.url && (
-                <PdfInlineViewer url={pdfViewer.url} />
+              {pdfViewer?.data && (
+                <PdfInlineViewer data={pdfViewer.data} />
               )}
             </div>
           </div>

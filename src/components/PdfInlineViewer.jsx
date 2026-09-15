@@ -69,14 +69,14 @@ function PdfPage({ pdf, pageNumber, scale }) {
   )
 }
 
-export default function PdfInlineViewer({ url }) {
+export default function PdfInlineViewer({ data }) {
   const [pdf, setPdf] = useState(null)
   const [erro, setErro] = useState('')
   const [loading, setLoading] = useState(true)
   const [scale, setScale] = useState(1.1)
 
   useEffect(() => {
-    if (!url) return
+    if (!data) return
 
     let cancelled = false
     let task = null
@@ -87,7 +87,8 @@ export default function PdfInlineViewer({ url }) {
         setErro('')
         setPdf(null)
 
-        task = pdfjsLib.getDocument({ url })
+        const bytes = data instanceof Uint8Array ? data : new Uint8Array(data)
+        task = pdfjsLib.getDocument({ data: bytes })
         const loadedPdf = await task.promise
 
         if (!cancelled) setPdf(loadedPdf)
@@ -107,7 +108,7 @@ export default function PdfInlineViewer({ url }) {
       cancelled = true
       try { task?.destroy() } catch {}
     }
-  }, [url])
+  }, [data])
 
   return (
     <div style={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column', background: '#2b2d31' }}>

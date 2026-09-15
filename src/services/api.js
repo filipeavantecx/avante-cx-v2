@@ -160,16 +160,19 @@ export async function visualizarAnexoCliente(clienteId, anexoId) {
   const token = getToken()
   const headers = token ? { Authorization: `Bearer ${token}` } : {}
   const response = await fetch(`${API_BASE}/clientes/${encodeURIComponent(clienteId)}/anexos/${encodeURIComponent(anexoId)}/download`, { headers })
-  if (!response.ok) throw new Error('Não foi possível abrir o arquivo.')
-  const blob = await response.blob()
-  const contentType = String(response.headers.get('content-type') || blob.type || '').toLowerCase()
 
-  if (!contentType.includes('pdf')) {
-    throw new Error('A visualização interna está disponível apenas para arquivos PDF.')
+  if (!response.ok) {
+    throw new Error('Não foi possível abrir o arquivo.')
   }
 
+  const blob = await response.blob()
+  const contentType = String(response.headers.get('content-type') || blob.type || '').toLowerCase()
+  const arrayBuffer = await blob.arrayBuffer()
+
+  // PDF.js trabalha melhor recebendo os bytes diretamente.
+  // Isso evita bloqueios de blob: URL / worker no navegador.
   return {
-    url: URL.createObjectURL(blob),
+    data: new Uint8Array(arrayBuffer),
     contentType
   }
 }
