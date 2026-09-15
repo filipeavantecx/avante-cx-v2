@@ -4,6 +4,7 @@ import {
   resumoJornadaCliente,
   criarMetaJornada,
   atualizarMetaJornada,
+  excluirMetaJornada,
   criarAtividadeJornada,
   atualizarAtividadeJornada,
   criarSessaoJornada,
@@ -163,6 +164,24 @@ export default function JornadaPage() {
     )
   }
 
+  async function excluirMeta(m) {
+    const id = m?.ID_META
+    if (!id) return
+    const titulo = String(m?.TITULO || 'esta meta').trim()
+    if (!window.confirm(`Excluir definitivamente a meta "${titulo}"?`)) return
+
+    setSalvando(true); setErro(''); setSucesso('')
+    try {
+      await excluirMetaJornada(id)
+      setSucesso('Meta excluída com sucesso.')
+      await carregarJornada()
+    } catch (e) {
+      setErro(e?.data?.erro || e?.message || 'Não foi possível excluir a meta.')
+    } finally {
+      setSalvando(false)
+    }
+  }
+
   function salvarAtividade() {
     if (!atividadeForm.TITULO.trim()) { setErro('Informe o título da atividade.'); return }
     const payload = { ...atividadeForm, ID_CLIENTE: clienteId }
@@ -238,7 +257,7 @@ export default function JornadaPage() {
             </div>
 
             <div className="journey-table-wrap">
-              {aba === 'metas' && (metas.length ? <table className="journey-table"><thead><tr><th>Meta</th><th>Prazo</th><th>Progresso</th><th>Status</th><th></th></tr></thead><tbody>{metas.map((m, i) => <tr key={m.ID_META || i}><td><strong>{texto(m.TITULO)}</strong><small>{texto(m.CATEGORIA, '')}</small></td><td>{dataBR(m.DATA_PREVISTA || m.DATA_LIMITE)}</td><td><div className="journey-progress"><div style={{ width: `${Math.max(0, Math.min(100, Number(m.PERCENTUAL_CONCLUSAO || 0)))}%` }} /></div><span>{Number(m.PERCENTUAL_CONCLUSAO || 0)}%</span></td><td><span className={badge(m.STATUS)}>{texto(m.STATUS)}</span></td><td><button className="journey-action" onClick={() => abrirEditarMeta(m)}>Editar</button></td></tr>)}</tbody></table> : <div className="journey-empty-large">Nenhuma meta cadastrada para este cliente.</div>)}
+              {aba === 'metas' && (metas.length ? <table className="journey-table"><thead><tr><th>Meta</th><th>Prazo</th><th>Progresso</th><th>Status</th><th></th></tr></thead><tbody>{metas.map((m, i) => <tr key={m.ID_META || i}><td><strong>{texto(m.TITULO)}</strong><small>{texto(m.CATEGORIA, '')}</small></td><td>{dataBR(m.DATA_PREVISTA || m.DATA_LIMITE)}</td><td><div className="journey-progress"><div style={{ width: `${Math.max(0, Math.min(100, Number(m.PERCENTUAL_CONCLUSAO || 0)))}%` }} /></div><span>{Number(m.PERCENTUAL_CONCLUSAO || 0)}%</span></td><td><span className={badge(m.STATUS)}>{texto(m.STATUS)}</span></td><td><div style={{display:'flex',gap:8,justifyContent:'flex-end'}}><button className="journey-action" onClick={() => abrirEditarMeta(m)}>Editar</button><button className="journey-action" style={{color:'#b42318',borderColor:'#f0b8b8'}} onClick={() => excluirMeta(m)}>Excluir</button></div></td></tr>)}</tbody></table> : <div className="journey-empty-large">Nenhuma meta cadastrada para este cliente.</div>)}
               {aba === 'atividades' && (atividades.length ? <table className="journey-table"><thead><tr><th>Atividade</th><th>Prazo</th><th>Prioridade</th><th>Status</th><th></th></tr></thead><tbody>{atividades.map((a, i) => <tr key={a.ID_ATIVIDADE || i}><td><strong>{texto(a.TITULO)}</strong><small>{texto(a.CATEGORIA, '')}</small></td><td>{dataBR(a.PRAZO)}</td><td>{texto(a.PRIORIDADE)}</td><td><span className={badge(a.STATUS)}>{texto(a.STATUS)}</span></td><td><button className="journey-action" onClick={() => abrirEditarAtividade(a)}>Editar</button></td></tr>)}</tbody></table> : <div className="journey-empty-large">Nenhuma atividade cadastrada para este cliente.</div>)}
               {aba === 'sessoes' && (sessoes.length ? <table className="journey-table"><thead><tr><th>Data</th><th>Tipo</th><th>Pauta</th><th>Status</th></tr></thead><tbody>{sessoes.map((s, i) => <tr key={s.ID_SESSAO || i}><td><strong>{dataBR(s.DATA)}</strong><small>{texto(s.HORA_INICIO, '')}</small></td><td>{texto(s.TIPO_SESSAO)}</td><td>{texto(s.PAUTA)}</td><td><span className={badge(s.STATUS)}>{texto(s.STATUS)}</span></td></tr>)}</tbody></table> : <div className="journey-empty-large">Nenhuma sessão cadastrada para este cliente.</div>)}
             </div>

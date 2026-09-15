@@ -205,6 +205,10 @@ export async function atualizarMetaJornada(id, dados) {
   return apiFetch(`/crm-jornada/metas/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(dados) })
 }
 
+export async function excluirMetaJornada(id) {
+  return apiFetch(`/crm-jornada/metas/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}
+
 export async function criarAtividadeJornada(dados) {
   return apiFetch('/crm-jornada/atividades', { method: 'POST', body: JSON.stringify(dados) })
 }
