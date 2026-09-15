@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   listarClientes,
   obterCliente,
@@ -13,6 +13,7 @@ import {
   enviarContratoClicksign,
   sincronizarClicksign
 } from '../services/api'
+import PdfInlineViewer from '../components/PdfInlineViewer'
 
 
 
@@ -886,7 +887,7 @@ export default function ClientesPage() {
                               Visualizar
                             </button>
                           )}
-<button type="button" className="link-button" onClick={() => baixarAnexoCliente(clienteSelecionado.id_cliente || clienteSelecionado.id, anexoId, nome)}>Baixar</button>
+                          <button type="button" className="link-button" onClick={() => baixarAnexoCliente(clienteSelecionado.id_cliente || clienteSelecionado.id, anexoId, nome)}>Baixar</button>
                           <button type="button" className="link-button danger-link" onClick={() => removerAnexo(anexo)}>Excluir</button>
                         </div>
                       </div>
@@ -998,17 +999,7 @@ export default function ClientesPage() {
               )}
 
               {pdfViewer?.url && (
-                <iframe
-                  src={`${pdfViewer.url}#toolbar=1&navpanes=0`}
-                  title={`Contrato ${pdfViewer.nome || ''}`}
-                  style={{
-                    width: '100%',
-                    height: '100%',
-                    minHeight: 480,
-                    border: 0,
-                    background: '#fff'
-                  }}
-                />
+                <PdfInlineViewer url={pdfViewer.url} />
               )}
             </div>
           </div>
@@ -1136,4 +1127,8 @@ export default function ClientesPage() {
     </>
   )
 }
+
+
+
+
 
