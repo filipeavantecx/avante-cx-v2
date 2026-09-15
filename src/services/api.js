@@ -1,6 +1,6 @@
 const API_BASE =
   import.meta.env.VITE_AVANTE_API_BASE ||
-  'https://avante-cx-api-production.up.railway.app'
+  'https://api-v3.avantecx.com.br'
 
 export function getToken() {
   return (
@@ -89,6 +89,13 @@ export async function meCrm() {
   return apiFetch('/auth/crm-me')
 }
 
+export async function definirSenhaPrimeiroAcesso(senha) {
+  return apiFetch('/auth/crm-primeiro-acesso/senha', {
+    method: 'POST',
+    body: JSON.stringify({ senha })
+  })
+}
+
 export async function dashboardCrm() {
   return apiFetch('/auth/crm-dashboard')
 }
@@ -96,6 +103,13 @@ export async function dashboardCrm() {
 
 export async function listarClientes() {
   return apiFetch('/clientes')
+}
+
+export async function atualizarEtapaFunil(clienteId, etapa) {
+  return apiFetch(`/crm-funil/${encodeURIComponent(clienteId)}/etapa`, {
+    method: 'PATCH',
+    body: JSON.stringify({ etapa })
+  })
 }
 
 export async function obterCliente(id) {
@@ -142,6 +156,47 @@ export async function baixarAnexoCliente(clienteId, anexoId, nomeArquivo = 'arqu
   URL.revokeObjectURL(url)
 }
 
+export async function visualizarAnexoCliente(clienteId, anexoId) {
+  const token = getToken()
+  const headers = token ? { Authorization: `Bearer ${token}` } : {}
+  const response = await fetch(`${API_BASE}/clientes/${encodeURIComponent(clienteId)}/anexos/${encodeURIComponent(anexoId)}/download`, { headers })
+  if (!response.ok) throw new Error('Não foi possível abrir o arquivo.')
+  const blob = await response.blob()
+  const contentType = String(response.headers.get('content-type') || blob.type || '').toLowerCase()
+
+  if (!contentType.includes('pdf')) {
+    throw new Error('A visualização interna está disponível apenas para arquivos PDF.')
+  }
+
+  return {
+    url: URL.createObjectURL(blob),
+    contentType
+  }
+}
+
+
+// Clicksign — assinatura eletrônica de contratos
+export async function statusClicksign() {
+  return apiFetch('/clicksign/status')
+}
+
+export async function listarClicksignCliente(clienteId) {
+  return apiFetch(`/clicksign/clientes/${encodeURIComponent(clienteId)}`)
+}
+
+export async function enviarContratoClicksign(clienteId, dados) {
+  return apiFetch(`/clicksign/clientes/${encodeURIComponent(clienteId)}/enviar`, {
+    method: 'POST',
+    body: JSON.stringify(dados)
+  })
+}
+
+export async function sincronizarClicksign(clienteId, integracaoId) {
+  return apiFetch(`/clicksign/clientes/${encodeURIComponent(clienteId)}/${encodeURIComponent(integracaoId)}/sincronizar`, {
+    method: 'POST'
+  })
+}
+
 export async function criarCliente(dados) {
   return apiFetch('/clientes', {
     method: 'POST',
@@ -166,6 +221,10 @@ export async function criarMetaJornada(dados) {
 
 export async function atualizarMetaJornada(id, dados) {
   return apiFetch(`/crm-jornada/metas/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(dados) })
+}
+
+export async function excluirMetaJornada(id) {
+  return apiFetch(`/crm-jornada/metas/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
 
 export async function criarAtividadeJornada(dados) {
@@ -212,17 +271,24 @@ export async function cancelarCompromissoAgenda(id) {
 // Financeiro v2.0
 export async function listarContasReceber() { return apiFetch('/contas-receber') }
 export async function criarContaReceber(dados) { return apiFetch('/contas-receber', { method:'POST', body:JSON.stringify(dados) }) }
+export async function criarContasReceberLote(parcelas) { return apiFetch('/contas-receber/lote', { method:'POST', body:JSON.stringify({ parcelas }) }) }
 export async function atualizarContaReceber(id,dados) { return apiFetch(`/contas-receber/${encodeURIComponent(id)}`, { method:'PUT', body:JSON.stringify(dados) }) }
 export async function cancelarContaReceber(id) { return apiFetch(`/contas-receber/${encodeURIComponent(id)}/cancelar`, { method:'PATCH' }) }
 export async function registrarRecebimento(id,dados) { return apiFetch(`/contas-receber/${encodeURIComponent(id)}/receber`, { method:'POST', body:JSON.stringify(dados) }) }
 export async function listarContasPagar() { return apiFetch('/contas-pagar') }
 export async function criarContaPagar(dados) { return apiFetch('/contas-pagar', { method:'POST', body:JSON.stringify(dados) }) }
+export async function criarContasPagarLote(contas) { return apiFetch('/contas-pagar/lote', { method:'POST', body:JSON.stringify({ contas }) }) }
 export async function atualizarContaPagar(id,dados) { return apiFetch(`/contas-pagar/${encodeURIComponent(id)}`, { method:'PUT', body:JSON.stringify(dados) }) }
 export async function cancelarContaPagar(id) { return apiFetch(`/contas-pagar/${encodeURIComponent(id)}/cancelar`, { method:'PATCH' }) }
 export async function registrarPagamento(id,dados) { return apiFetch(`/contas-pagar/${encodeURIComponent(id)}/pagar`, { method:'POST', body:JSON.stringify(dados) }) }
 export async function listarFluxoCaixa() { return apiFetch('/fluxo-caixa') }
 export async function criarLancamentoFluxo(dados) { return apiFetch('/fluxo-caixa', { method:'POST', body:JSON.stringify(dados) }) }
 export async function listarBancosFinanceiro() { return apiFetch('/bancos-financeiro') }
+export async function criarBancoFinanceiro(dados) { return apiFetch('/bancos-financeiro', { method:'POST', body:JSON.stringify(dados) }) }
+export async function atualizarBancoFinanceiro(id,dados) { return apiFetch(`/bancos-financeiro/${encodeURIComponent(id)}`, { method:'PUT', body:JSON.stringify(dados) }) }
+export async function inativarBancoFinanceiro(id) { return apiFetch(`/bancos-financeiro/${encodeURIComponent(id)}/inativar`, { method:'PATCH' }) }
+export async function ativarBancoFinanceiro(id) { return apiFetch(`/bancos-financeiro/${encodeURIComponent(id)}/ativar`, { method:'PATCH' }) }
+export async function transferirEntreContas(dados) { return apiFetch('/transferencias-bancarias', { method:'POST', body:JSON.stringify(dados) }) }
 export async function gerarCobrancaInter(id,dados={}) { return apiFetch(`/financeiro/inter/contas-receber/${encodeURIComponent(id)}/gerar`, { method:'POST', body:JSON.stringify(dados) }) }
 export async function sincronizarCobrancaInter(id) { return apiFetch(`/financeiro/inter/contas-receber/${encodeURIComponent(id)}/sincronizar`, { method:'POST', body:'{}' }) }
 
@@ -259,3 +325,7 @@ export async function redefinirSenhaUsuarioCrm(id){ return apiFetch(`/auth/crm-u
 export async function statusConfiguracaoCrm(){ return apiFetch('/auth/crm-config-status') }
 export async function listarConfiguracoes(){ return apiFetch('/config-sistema') }
 export async function listarListasSistema(){ return apiFetch('/listas-sistema') }
+
+export async function listarBackupStatus() { return apiFetch('/backup/status') }
+export async function listarBackupHistorico(limit=5) { return apiFetch(`/backup/historico?limit=${encodeURIComponent(limit)}`) }
+export async function executarBackupAgora() { return apiFetch('/backup/executar', { method:'POST', body:JSON.stringify({}) }) }
