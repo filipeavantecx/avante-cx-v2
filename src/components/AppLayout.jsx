@@ -18,7 +18,8 @@ import {
   Target,
   GitBranch,
   ScanSearch,
-  LockKeyhole
+  LockKeyhole,
+  MonitorSmartphone
 } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
@@ -29,6 +30,7 @@ import Avatar, { getPhotoSource } from './Avatar'
 const menu = [
   ['/', 'Dashboard', Gauge, 'PODE_DASHBOARD'],
   ['/clientes', 'Clientes', ContactRound, 'PODE_CLIENTES'],
+  ['/portal-clientes', 'Portal do Cliente', MonitorSmartphone, 'PODE_CLIENTES'],
   ['/cliente-360', 'Cliente 360°', ScanSearch, 'PODE_CLIENTES'],
   ['/funil', 'Funil Comercial', GitBranch, 'PODE_JORNADA'],
   ['/jornada', 'Jornada', Waypoints, 'PODE_JORNADA'],
