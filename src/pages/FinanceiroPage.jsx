@@ -134,6 +134,9 @@ export default function FinanceiroPage() {
   const [form, setForm] = useState({})
   const [editId, setEditId] = useState('')
   const [saving, setSaving] = useState(false)
+  const [selecionadosReceber, setSelecionadosReceber] = useState([])
+  const [selecionadosPagar, setSelecionadosPagar] = useState([])
+  const [baixaLoteTipo, setBaixaLoteTipo] = useState('')
   const [baixaConta, setBaixaConta] = useState(null)
   const [interConta, setInterConta] = useState(null)
   const [lote, setLote] = useState({
@@ -544,8 +547,37 @@ export default function FinanceiroPage() {
         setSucesso(editId?'Conta a receber atualizada.':'Conta a receber criada.')
       } else if (modal==='pagar') {
         if (!form.descricao || !form.data_vencimento || !(Number(form.valor)>0)) throw new Error('Preencha descrição, vencimento e valor.')
-        editId ? await atualizarContaPagar(editId,form) : await criarContaPagar(form)
-        setSucesso(editId?'Conta a pagar atualizada.':'Conta a pagar criada.')
+
+        if (editId) {
+          await atualizarContaPagar(editId,form)
+          setSucesso('Conta a pagar atualizada.')
+        } else {
+          if (form.lancar_pago && !form.banco_id) throw new Error('Selecione o Banco / Conta para lançar como paga.')
+          if (form.lancar_pago && !form.forma_pagamento) throw new Error('Selecione a forma de pagamento para lançar como paga.')
+
+          const dadosCriacao = {...form}
+          delete dadosCriacao.lancar_pago
+          delete dadosCriacao.dataPagamento
+
+          const criada = await criarContaPagar(dadosCriacao)
+
+          if (form.lancar_pago) {
+            const contaCriada = criada?.conta || criada
+            const contaId = idPagar(contaCriada)
+            if (!contaId) throw new Error('Conta criada, mas não foi possível identificar o ID para registrar o pagamento.')
+
+            await registrarPagamento(contaId,{
+              valorPago:Number(form.valor),
+              dataPagamento:form.dataPagamento || hoje(),
+              bancoId:form.banco_id || '',
+              formaPagamento:form.forma_pagamento || '',
+              observacoes:form.observacoes || ''
+            })
+            setSucesso('Conta criada e registrada como paga.')
+          } else {
+            setSucesso('Conta a pagar criada.')
+          }
+        }
       } else if (modal==='fluxo') {
         if (!form.descricao || !(Number(form.valor)>0)) throw new Error('Preencha descrição e valor.')
         await criarLancamentoFluxo(form); setSucesso('Lançamento criado no fluxo de caixa.')
@@ -561,6 +593,95 @@ export default function FinanceiroPage() {
     setForm({ valorPago:String(saldo.toFixed(2)), dataPagamento:hoje(), bancoId:c.banco_id||'', formaPagamento:c.forma_pagamento||'', observacoes:'' })
     setModal('baixa')
   }
+  function contaAberta(c) {
+    const st=String(c?.status||'PENDENTE').toUpperCase()
+    return !['PAGO','CANCELADO'].includes(st) && num(c?.saldo_aberto ?? c?.valor_final ?? c?.valor) > 0
+  }
+
+  function contasSelecionadas(tipo) {
+    const ids = new Set((tipo==='receber'?selecionadosReceber:selecionadosPagar).map(String))
+    const origem = tipo==='receber' ? receber : pagar
+    const getId = tipo==='receber' ? idReceber : idPagar
+    return origem.filter(c=>ids.has(String(getId(c))) && contaAberta(c))
+  }
+
+  function toggleSelecionado(tipo,id,marcado) {
+    const setFn = tipo==='receber' ? setSelecionadosReceber : setSelecionadosPagar
+    setFn(prev => marcado
+      ? Array.from(new Set([...prev,String(id)]))
+      : prev.filter(x=>String(x)!==String(id))
+    )
+  }
+
+  function selecionarTodosFiltrados(tipo,marcado) {
+    const getId = tipo==='receber' ? idReceber : idPagar
+    const ids = filtrados.filter(contaAberta).map(c=>String(getId(c)))
+    const setFn = tipo==='receber' ? setSelecionadosReceber : setSelecionadosPagar
+    setFn(marcado ? ids : [])
+  }
+
+  function abrirBaixaLote(tipo) {
+    const contas = contasSelecionadas(tipo)
+    if (!contas.length) {
+      setErro('Selecione pelo menos uma conta em aberto.')
+      return
+    }
+    setBaixaLoteTipo(tipo)
+    setForm({
+      dataPagamento:hoje(),
+      bancoId:'',
+      formaPagamento:'',
+      observacoes:''
+    })
+    setModal('baixa-lote')
+  }
+
+  async function salvarBaixaLoteFinanceiro() {
+    setSaving(true); setErro(''); setSucesso('')
+    try {
+      const contas = contasSelecionadas(baixaLoteTipo)
+      if (!contas.length) throw new Error('Nenhuma conta selecionada.')
+      if (!form.bancoId) throw new Error('Selecione o Banco / Conta.')
+      if (!form.formaPagamento) throw new Error('Selecione a forma de pagamento.')
+
+      let processadas = 0
+      for (const conta of contas) {
+        const valorPago = num(conta.saldo_aberto ?? conta.valor_final ?? conta.valor)
+        const payload = {
+          valorPago,
+          dataPagamento:form.dataPagamento || hoje(),
+          bancoId:form.bancoId,
+          formaPagamento:form.formaPagamento,
+          observacoes:form.observacoes || ''
+        }
+
+        if (baixaLoteTipo==='receber') {
+          await registrarRecebimento(idReceber(conta),payload)
+        } else {
+          await registrarPagamento(idPagar(conta),payload)
+        }
+        processadas += 1
+      }
+
+      if (baixaLoteTipo==='receber') setSelecionadosReceber([])
+      else setSelecionadosPagar([])
+
+      setSucesso(
+        baixaLoteTipo==='receber'
+          ? processadas + ' recebimento(s) registrado(s).'
+          : processadas + ' pagamento(s) registrado(s).'
+      )
+      setModal('')
+      setBaixaLoteTipo('')
+      await carregar()
+    } catch(e) {
+      setErro(e?.data?.detalhe || e?.message || 'Não foi possível concluir a baixa em lote.')
+      await carregar()
+    } finally {
+      setSaving(false)
+    }
+  }
+
   async function salvarBaixa() {
     setSaving(true); setErro('')
     try {
@@ -687,8 +808,30 @@ export default function FinanceiroPage() {
         {(dataInicio||dataFim)&&<button type="button" className="fin-clear-filter" onClick={()=>{setDataInicio('');setDataFim('')}}>Limpar período</button>}
       </div>
 
-      {loading ? <div className="fin-empty">Carregando financeiro...</div> : aba==='receber' ? <div className="fin-table-wrap"><table className="fin-table"><thead><tr><th>Vencimento</th><th>Descrição / Cliente</th><th>Valor</th><th>Pago</th><th>Saldo</th><th>Status</th><th>Banco Inter</th><th></th></tr></thead><tbody>{filtrados.map(c=>{const st=String(c.status||'PENDENTE').toUpperCase();const temInter=!!c.inter_codigo_solicitacao;return <tr key={idReceber(c)}><td>{dataBR(c.data_vencimento)}</td><td><strong>{txt(c.descricao)}</strong><small>{txt(c.cliente_nome || c.id_cliente,'Sem cliente')}</small></td><td>{moeda(c.valor_final??c.valor)}</td><td>{moeda(c.valor_pago)}</td><td>{moeda(c.saldo_aberto)}</td><td><span className={classeStatus(st)}>{st}</span></td><td><small className={temInter?'fin-inter-on':'fin-muted'}>{temInter?txt(c.inter_status,'EMITIDA'):'Não emitida'}</small></td><td><div className="fin-actions"><button onClick={()=>editarReceber(c)}>Editar</button>{!['PAGO','CANCELADO'].includes(st)&&<button onClick={()=>abrirBaixa(c,'receber')}>Receber</button>}{!['PAGO','CANCELADO'].includes(st)&&<button onClick={()=>acaoInter(c,temInter?'sync':'gerar')}>{temInter?'Sincronizar Inter':'Gerar Inter'}</button>}{!['PAGO','CANCELADO'].includes(st)&&<button className="danger" onClick={()=>cancelar(c,'receber')}>Cancelar</button>}</div></td></tr>})}</tbody></table>{!filtrados.length&&<div className="fin-empty">Nenhuma conta encontrada.</div>}</div>
-      : aba==='pagar' ? <div className="fin-table-wrap"><table className="fin-table"><thead><tr><th>Vencimento</th><th>Descrição / Fornecedor</th><th>Plano de conta</th><th>Valor</th><th>Pago</th><th>Saldo</th><th>Status</th><th></th></tr></thead><tbody>{filtrados.map(c=>{const st=String(c.status||'PENDENTE').toUpperCase();return <tr key={idPagar(c)}><td>{dataBR(c.data_vencimento)}</td><td><strong>{txt(c.descricao)}</strong><small>{txt(c.fornecedor,'Sem fornecedor')}</small></td><td>{txt(c.plano_conta || c.centro_custo)}</td><td>{moeda(c.valor_final??c.valor)}</td><td>{moeda(c.valor_pago)}</td><td>{moeda(c.saldo_aberto)}</td><td><span className={classeStatus(st)}>{st}</span></td><td><div className="fin-actions"><button onClick={()=>editarPagar(c)}>Editar</button>{!['PAGO','CANCELADO'].includes(st)&&<button onClick={()=>abrirBaixa(c,'pagar')}>Pagar</button>}{!['PAGO','CANCELADO'].includes(st)&&<button className="danger" onClick={()=>cancelar(c,'pagar')}>Cancelar</button>}</div></td></tr>})}</tbody></table>{!filtrados.length&&<div className="fin-empty">Nenhuma conta encontrada.</div>}</div>
+      {aba!=='fluxo' && contasSelecionadas(aba).length>0 && (
+        <div style={{
+          display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,
+          padding:'12px 14px',margin:'0 0 12px',border:'1px solid #ead5df',
+          borderRadius:12,background:'#fff8fb',flexWrap:'wrap'
+        }}>
+          <div>
+            <strong>{contasSelecionadas(aba).length} conta(s) selecionada(s)</strong>
+            <div style={{fontSize:12,opacity:.72}}>
+              Total: {moeda(contasSelecionadas(aba).reduce((s,c)=>s+num(c.saldo_aberto??c.valor_final??c.valor),0))}
+            </div>
+          </div>
+          <button
+            type="button"
+            className="primary-button"
+            onClick={()=>abrirBaixaLote(aba)}
+          >
+            {aba==='receber'?'Receber selecionadas':'Pagar selecionadas'}
+          </button>
+        </div>
+      )}
+
+      {loading ? <div className="fin-empty">Carregando financeiro...</div> : aba==='receber' ? <div className="fin-table-wrap"><table className="fin-table"><thead><tr><th><input type="checkbox" aria-label="Selecionar todas as contas a receber" onChange={e=>selecionarTodosFiltrados('receber',e.target.checked)} /></th><th>Vencimento</th><th>Descrição / Cliente</th><th>Valor</th><th>Pago</th><th>Saldo</th><th>Status</th><th>Banco Inter</th><th></th></tr></thead><tbody>{filtrados.map(c=>{const st=String(c.status||'PENDENTE').toUpperCase();const temInter=!!c.inter_codigo_solicitacao;return <tr key={idReceber(c)}><td><input type="checkbox" disabled={!contaAberta(c)} checked={selecionadosReceber.includes(String(idReceber(c)))} onChange={e=>toggleSelecionado('receber',idReceber(c),e.target.checked)} aria-label="Selecionar conta a receber" /></td><td>{dataBR(c.data_vencimento)}</td><td><strong>{txt(c.descricao)}</strong><small>{txt(c.cliente_nome || c.id_cliente,'Sem cliente')}</small></td><td>{moeda(c.valor_final??c.valor)}</td><td>{moeda(c.valor_pago)}</td><td>{moeda(c.saldo_aberto)}</td><td><span className={classeStatus(st)}>{st}</span></td><td><small className={temInter?'fin-inter-on':'fin-muted'}>{temInter?txt(c.inter_status,'EMITIDA'):'Não emitida'}</small></td><td><div className="fin-actions"><button onClick={()=>editarReceber(c)}>Editar</button>{!['PAGO','CANCELADO'].includes(st)&&<button onClick={()=>abrirBaixa(c,'receber')}>Receber</button>}{!['PAGO','CANCELADO'].includes(st)&&<button onClick={()=>acaoInter(c,temInter?'sync':'gerar')}>{temInter?'Sincronizar Inter':'Gerar Inter'}</button>}{!['PAGO','CANCELADO'].includes(st)&&<button className="danger" onClick={()=>cancelar(c,'receber')}>Cancelar</button>}</div></td></tr>})}</tbody></table>{!filtrados.length&&<div className="fin-empty">Nenhuma conta encontrada.</div>}</div>
+      : aba==='pagar' ? <div className="fin-table-wrap"><table className="fin-table"><thead><tr><th><input type="checkbox" aria-label="Selecionar todas as contas a pagar" onChange={e=>selecionarTodosFiltrados('pagar',e.target.checked)} /></th><th>Vencimento</th><th>Descrição / Fornecedor</th><th>Plano de conta</th><th>Valor</th><th>Pago</th><th>Saldo</th><th>Status</th><th></th></tr></thead><tbody>{filtrados.map(c=>{const st=String(c.status||'PENDENTE').toUpperCase();return <tr key={idPagar(c)}><td><input type="checkbox" disabled={!contaAberta(c)} checked={selecionadosPagar.includes(String(idPagar(c)))} onChange={e=>toggleSelecionado('pagar',idPagar(c),e.target.checked)} aria-label="Selecionar conta a pagar" /></td><td>{dataBR(c.data_vencimento)}</td><td><strong>{txt(c.descricao)}</strong><small>{txt(c.fornecedor,'Sem fornecedor')}</small></td><td>{txt(c.plano_conta || c.centro_custo)}</td><td>{moeda(c.valor_final??c.valor)}</td><td>{moeda(c.valor_pago)}</td><td>{moeda(c.saldo_aberto)}</td><td><span className={classeStatus(st)}>{st}</span></td><td><div className="fin-actions"><button onClick={()=>editarPagar(c)}>Editar</button>{!['PAGO','CANCELADO'].includes(st)&&<button onClick={()=>abrirBaixa(c,'pagar')}>Pagar</button>}{!['PAGO','CANCELADO'].includes(st)&&<button className="danger" onClick={()=>cancelar(c,'pagar')}>Cancelar</button>}</div></td></tr>})}</tbody></table>{!filtrados.length&&<div className="fin-empty">Nenhuma conta encontrada.</div>}</div>
       : <div className="fin-table-wrap"><table className="fin-table"><thead><tr><th>Data</th><th>Tipo</th><th>Descrição</th><th>Categoria</th><th>Banco</th><th>Forma</th><th>Valor</th><th>Origem</th></tr></thead><tbody>{filtrados.map(c=>{const tipo=String(c.tipo||'').toUpperCase();return <tr key={c.fluxo_id||c.id}><td>{dataBR(c.data)}</td><td><span className={`fin-badge ${tipo==='ENTRADA'?'fin-ok':'fin-danger'}`}>{tipo}</span></td><td><strong>{txt(c.descricao)}</strong></td><td>{txt(c.categoria)}</td><td>{nomeBancoId(c.banco_id)}</td><td>{txt(c.forma_pagamento)}</td><td className={tipo==='ENTRADA'?'fin-money-in':'fin-money-out'}>{tipo==='ENTRADA'?'+ ':'- '}{moeda(c.valor)}</td><td>{txt(c.origem)}</td></tr>})}</tbody></table>{!filtrados.length&&<div className="fin-empty">Nenhum lançamento encontrado.</div>}</div>}
     </div>
 
@@ -727,6 +870,23 @@ export default function FinanceiroPage() {
       <Field label="Competência"><input value={form.competencia||''} onChange={e=>setForm({...form,competencia:e.target.value})} placeholder="Ex.: 09/2026"/></Field>
       <Field label="Banco / Conta"><select value={form.banco_id||''} onChange={e=>setForm({...form,banco_id:e.target.value})}><option value="">Não informado</option>{bancos.filter(b=>b.ativo!==false).map(b=><option key={idBanco(b)} value={idBanco(b)}>{nomeBanco(b)}</option>)}</select></Field>
       <Field label="Forma de pagamento"><select value={form.forma_pagamento||''} onChange={e=>setForm({...form,forma_pagamento:e.target.value})}><option value="">Não informada</option><option>PIX</option><option>BOLETO</option><option>CARTAO</option><option>DINHEIRO</option><option>TRANSFERENCIA</option><option>DEBITO_AUTOMATICO</option></select></Field>
+      {modal==='pagar'&&!editId&&<div className="fin-full" style={{padding:'12px 14px',border:'1px solid #ead5df',borderRadius:12,background:'#fff8fb'}}>
+        <label style={{display:'flex',alignItems:'center',gap:10,fontWeight:700,cursor:'pointer'}}>
+          <input
+            type="checkbox"
+            checked={!!form.lancar_pago}
+            onChange={e=>setForm({...form,lancar_pago:e.target.checked,dataPagamento:e.target.checked?(form.dataPagamento||hoje()):''})}
+          />
+          Lançar esta conta como já paga
+        </label>
+        {form.lancar_pago&&<div style={{marginTop:10,maxWidth:280}}>
+          <label className="fin-field">
+            <span>Data do pagamento</span>
+            <input type="date" value={form.dataPagamento||hoje()} onChange={e=>setForm({...form,dataPagamento:e.target.value})}/>
+          </label>
+          <small>Banco / Conta e Forma de pagamento acima serão usados para gerar a saída no fluxo de caixa.</small>
+        </div>}
+      </div>}
       <Field label="Documento"><input value={form.documento||''} onChange={e=>setForm({...form,documento:e.target.value})}/></Field>
       <Field label="Observações" full><textarea rows="3" value={form.observacoes||''} onChange={e=>setForm({...form,observacoes:e.target.value})}/></Field>
     </div></Modal>}
@@ -1114,6 +1274,24 @@ export default function FinanceiroPage() {
     </div></Modal>}
 
     {modal==='fluxo' && <Modal title="Novo lançamento no fluxo" onClose={()=>setModal('')} onSave={salvar} saving={saving}><div className="fin-form-grid"><Field label="Tipo"><select value={form.tipo} onChange={e=>setForm({...form,tipo:e.target.value})}><option value="ENTRADA">Entrada</option><option value="SAIDA">Saída</option></select></Field><Field label="Data"><input type="date" value={form.data} onChange={e=>setForm({...form,data:e.target.value})}/></Field><Field label="Descrição" full><input autoFocus value={form.descricao} onChange={e=>setForm({...form,descricao:e.target.value})}/></Field><Field label="Valor"><input type="number" step="0.01" min="0" value={form.valor} onChange={e=>setForm({...form,valor:e.target.value})}/></Field><Field label="Categoria"><input value={form.categoria} onChange={e=>setForm({...form,categoria:e.target.value})}/></Field><Field label="Banco"><select value={form.banco_id} onChange={e=>setForm({...form,banco_id:e.target.value})}><option value="">Não informado</option>{bancos.filter(b=>b.ativo!==false).map(b=><option key={idBanco(b)} value={idBanco(b)}>{nomeBanco(b)}</option>)}</select></Field><Field label="Forma de pagamento"><input value={form.forma_pagamento} onChange={e=>setForm({...form,forma_pagamento:e.target.value})}/></Field><Field label="Observações" full><textarea rows="3" value={form.observacoes} onChange={e=>setForm({...form,observacoes:e.target.value})}/></Field></div></Modal>}
+
+    {modal==='baixa-lote' && baixaLoteTipo && <Modal
+      title={baixaLoteTipo==='receber'?'Receber contas selecionadas':'Pagar contas selecionadas'}
+      eyebrow="BAIXA EM LOTE"
+      onClose={()=>{setModal('');setBaixaLoteTipo('')}}
+      onSave={salvarBaixaLoteFinanceiro}
+      saving={saving}
+      saveLabel={baixaLoteTipo==='receber'?'Confirmar recebimentos':'Confirmar pagamentos'}
+    ><div className="fin-form-grid">
+      <div className="fin-full" style={{padding:'12px 14px',borderRadius:12,background:'#fff8fb'}}>
+        <strong>{contasSelecionadas(baixaLoteTipo).length} conta(s)</strong>
+        <div>Total: {moeda(contasSelecionadas(baixaLoteTipo).reduce((s,c)=>s+num(c.saldo_aberto??c.valor_final??c.valor),0))}</div>
+      </div>
+      <Field label="Data"><input type="date" value={form.dataPagamento||hoje()} onChange={e=>setForm({...form,dataPagamento:e.target.value})}/></Field>
+      <Field label="Banco / Conta"><select value={form.bancoId||''} onChange={e=>setForm({...form,bancoId:e.target.value})}><option value="">Selecione...</option>{bancos.filter(b=>b.ativo!==false).map(b=><option key={idBanco(b)} value={idBanco(b)}>{nomeBanco(b)}</option>)}</select></Field>
+      <Field label="Forma de pagamento"><select value={form.formaPagamento||''} onChange={e=>setForm({...form,formaPagamento:e.target.value})}><option value="">Selecione...</option><option>PIX</option><option>BOLETO</option><option>CARTAO</option><option>DINHEIRO</option><option>TRANSFERENCIA</option><option>DEBITO_AUTOMATICO</option></select></Field>
+      <Field label="Observações" full><textarea rows="3" value={form.observacoes||''} onChange={e=>setForm({...form,observacoes:e.target.value})}/></Field>
+    </div></Modal>}
 
     {modal==='baixa' && baixaConta && <Modal title={baixaConta.tipo==='receber'?'Registrar recebimento':'Registrar pagamento'} onClose={()=>{setModal('');setBaixaConta(null)}} onSave={salvarBaixa} saving={saving} saveLabel={baixaConta.tipo==='receber'?'Confirmar recebimento':'Confirmar pagamento'}><div className="fin-form-grid"><Field label="Valor"><input type="number" min="0" step="0.01" value={form.valorPago} onChange={e=>setForm({...form,valorPago:e.target.value})}/></Field><Field label="Data"><input type="date" value={form.dataPagamento} onChange={e=>setForm({...form,dataPagamento:e.target.value})}/></Field><Field label="Banco"><select value={form.bancoId||''} onChange={e=>setForm({...form,bancoId:e.target.value})}><option value="">Não informado</option>{bancos.filter(b=>b.ativo!==false).map(b=><option key={idBanco(b)} value={idBanco(b)}>{nomeBanco(b)}</option>)}</select></Field><Field label="Forma de pagamento"><select value={form.formaPagamento||''} onChange={e=>setForm({...form,formaPagamento:e.target.value})}><option value="">Não informada</option><option>PIX</option><option>BOLETO</option><option>CARTAO</option><option>DINHEIRO</option><option>TRANSFERENCIA</option></select></Field><Field label="Observações" full><textarea rows="3" value={form.observacoes||''} onChange={e=>setForm({...form,observacoes:e.target.value})}/></Field></div></Modal>}
   </div>
