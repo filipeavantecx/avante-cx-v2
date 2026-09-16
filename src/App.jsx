@@ -20,6 +20,7 @@ import MetasPage from './pages/MetasPage'
 import AvanteIAPage from './pages/AvanteIAPage'
 import SegurancaPage from './pages/SegurancaPage'
 import TrocarSenhaPage from './pages/TrocarSenhaPage'
+import PortalClientesPage from './pages/PortalClientesPage'
 
 const guard = (permission, component) => (
   <ProtectedRoute permission={permission}>{component}</ProtectedRoute>
@@ -32,6 +33,7 @@ export default function App(){
     <Route element={<ProtectedRoute><AppLayout/></ProtectedRoute>}>
       <Route index element={guard('PODE_DASHBOARD', <DashboardPage/>)}/>
       <Route path="clientes" element={guard('PODE_CLIENTES', <ClientesPage/>)}/>
+      <Route path="portal-clientes" element={guard('PODE_CLIENTES', <PortalClientesPage/>)}/>
       <Route path="cliente-360" element={guard('PODE_CLIENTES', <Cliente360Page/>)}/>
       <Route path="funil" element={guard('PODE_JORNADA', <FunilPage/>)}/>
       <Route path="metas" element={guard('PODE_RELATORIOS', <MetasPage/>)}/>
