@@ -4,6 +4,7 @@ import ProtectedRoute from './components/ProtectedRoute'
 import { AuthProvider } from './context/AuthContext'
 import DashboardPage from './pages/DashboardPage'
 import ClientesPage from './pages/ClientesPage'
+import ClienteFotosPage from './pages/ClienteFotosPage'
 import JornadaPage from './pages/JornadaPage'
 import AgendaPage from './pages/AgendaPage'
 import AniversariantesPage from './pages/AniversariantesPage'
@@ -33,6 +34,7 @@ export default function App(){
     <Route element={<ProtectedRoute><AppLayout/></ProtectedRoute>}>
       <Route index element={guard('PODE_DASHBOARD', <DashboardPage/>)}/>
       <Route path="clientes" element={guard('PODE_CLIENTES', <ClientesPage/>)}/>
+      <Route path="clientes-fotos" element={guard('PODE_CLIENTES', <ClienteFotosPage/>)}/>
       <Route path="portal-clientes" element={guard('PODE_CLIENTES', <PortalClientesPage/>)}/>
       <Route path="cliente-360" element={guard('PODE_CLIENTES', <Cliente360Page/>)}/>
       <Route path="funil" element={guard('PODE_JORNADA', <FunilPage/>)}/>
