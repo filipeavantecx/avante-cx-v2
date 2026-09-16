@@ -134,8 +134,19 @@ export default function ChatPage() {
     const socket = io(`${API_BASE}/chat`, {
       path: '/socket.io',
       auth: { token },
-      transports: ['websocket', 'polling'],
-      reconnection: true
+
+      // Railway / proxy reverso:
+      // inicia por HTTP long-polling e só depois tenta upgrade para WebSocket.
+      // Isso evita o erro "websocket error" quando o upgrade direto é bloqueado.
+      transports: ['polling', 'websocket'],
+      upgrade: true,
+      tryAllTransports: true,
+
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 5000,
+      timeout: 20000
     })
 
     socketRef.current = socket
@@ -144,7 +155,15 @@ export default function ChatPage() {
     socket.on('disconnect', () => setConectado(false))
     socket.on('connect_error', (e) => {
       setConectado(false)
-      setErro(e.message || 'Falha na conexão do chat.')
+      setErro(
+        e?.message === 'websocket error'
+          ? 'Conectando ao chat...'
+          : (e.message || 'Falha na conexão do chat.')
+      )
+    })
+
+    socket.io.on('upgrade', () => {
+      setErro('')
     })
 
     socket.on('chat:mensagem', (msg) => {
