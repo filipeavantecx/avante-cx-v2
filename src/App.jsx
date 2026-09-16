@@ -22,6 +22,7 @@ import AvanteIAPage from './pages/AvanteIAPage'
 import SegurancaPage from './pages/SegurancaPage'
 import TrocarSenhaPage from './pages/TrocarSenhaPage'
 import PortalClientesPage from './pages/PortalClientesPage'
+import ChatPage from './pages/ChatPage'
 
 const guard = (permission, component) => (
   <ProtectedRoute permission={permission}>{component}</ProtectedRoute>
@@ -40,6 +41,7 @@ export default function App(){
       <Route path="funil" element={guard('PODE_JORNADA', <FunilPage/>)}/>
       <Route path="metas" element={guard('PODE_RELATORIOS', <MetasPage/>)}/>
       <Route path="avante-ia" element={guard('PODE_DASHBOARD', <AvanteIAPage/>)}/>
+      <Route path="chat" element={<ProtectedRoute><ChatPage/></ProtectedRoute>}/>
       <Route path="seguranca" element={guard('PODE_USUARIOS', <SegurancaPage/>)}/>
       <Route path="jornada" element={guard('PODE_JORNADA', <JornadaPage/>)}/>
       <Route path="agenda" element={guard('PODE_AGENDA', <AgendaPage/>)}/>

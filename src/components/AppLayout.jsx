@@ -1,4 +1,4 @@
-﻿import {
+import {
   CalendarDays,
   CakeSlice,
   CircleDollarSign,
@@ -20,7 +20,8 @@
   ScanSearch,
   LockKeyhole,
   MonitorSmartphone,
-  Camera
+  Camera,
+  MessageCircle
 } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
@@ -38,6 +39,7 @@ const menu = [
   ['/jornada', 'Jornada', Waypoints, 'PODE_JORNADA'],
   ['/agenda', 'Agenda', CalendarDays, 'PODE_AGENDA'],
   ['/aniversariantes', 'Aniversariantes', CakeSlice, 'PODE_CLIENTES'],
+  ['/chat', 'Chat', MessageCircle, null],
   ['/financeiro', 'Financeiro', CircleDollarSign, 'PODE_FINANCEIRO'],
   ['/catalogo', 'Produtos / Serviços', PackageOpen, 'PODE_PRODUTOS'],
   ['/funcionarios', 'Funcionários', UsersRound, 'PODE_FUNCIONARIOS'],
@@ -82,7 +84,9 @@ export default function AppLayout() {
 
         <nav>
           {menu
-            .filter(([, , , permissao]) => permissoes[permissao] === true)
+            .filter(([, , , permissao]) =>
+              permissao === null || permissoes[permissao] === true
+            )
             .map(([to, label, Icon]) => (
               <NavLink
                 key={to}
