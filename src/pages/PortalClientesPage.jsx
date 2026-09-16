@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ExternalLink, KeyRound, LockKeyhole, RefreshCw, Search, ShieldCheck } from 'lucide-react'
+import { Copy, ExternalLink, KeyRound, LockKeyhole, RefreshCw, Search, ShieldCheck } from 'lucide-react'
 import { apiFetch, listarClientes } from '../services/api'
 
 const modulos = [
@@ -16,13 +16,15 @@ const btn={border:0,borderRadius:12,padding:'11px 16px',fontWeight:700,cursor:'p
 
 export default function PortalClientesPage(){
   const [clientes,setClientes]=useState([]),[busca,setBusca]=useState(''),[selecionado,setSelecionado]=useState('')
-  const [dados,setDados]=useState(null),[loading,setLoading]=useState(false),[erro,setErro]=useState(''),[cred,setCred]=useState(null)
+  const [dados,setDados]=useState(null),[loading,setLoading]=useState(false),[erro,setErro]=useState(''),[cred,setCred]=useState(null),[copiado,setCopiado]=useState(false)
   useEffect(()=>{listarClientes().then(r=>setClientes(r.clientes||r||[])).catch(e=>setErro(e.message))},[])
   const filtrados=useMemo(()=>clientes.filter(c=>`${c.nome_completo||''} ${c.empresa||''} ${c.email||''}`.toLowerCase().includes(busca.toLowerCase())).slice(0,80),[clientes,busca])
-  async function carregar(id){if(!id)return;setLoading(true);setErro('');setCred(null);try{setDados(await apiFetch(`/portal-admin/clientes/${encodeURIComponent(id)}`));setSelecionado(id)}catch(e){setErro(e.message)}finally{setLoading(false)}}
-  async function acao(path,options={}){setLoading(true);setErro('');setCred(null);try{const r=await apiFetch(`/portal-admin/clientes/${encodeURIComponent(selecionado)}${path}`,options);if(r.credenciaisTemporarias)setCred(r.credenciaisTemporarias);await carregar(selecionado)}catch(e){setErro(e.message)}finally{setLoading(false)}}
+  async function carregar(id){if(!id)return;setLoading(true);setErro('');setCred(null);setCopiado(false);try{setDados(await apiFetch(`/portal-admin/clientes/${encodeURIComponent(id)}`));setSelecionado(id)}catch(e){setErro(e.message)}finally{setLoading(false)}}
+  async function acao(path,options={}){setLoading(true);setErro('');setCred(null);setCopiado(false);try{const r=await apiFetch(`/portal-admin/clientes/${encodeURIComponent(selecionado)}${path}`,options);if(r.credenciaisTemporarias)setCred(r.credenciaisTemporarias);await carregarSemLimpar(selecionado,r.credenciaisTemporarias)}catch(e){setErro(e.message)}finally{setLoading(false)}}
+  async function carregarSemLimpar(id,novaCred){try{setDados(await apiFetch(`/portal-admin/clientes/${encodeURIComponent(id)}`));if(novaCred)setCred(novaCred)}catch(e){setErro(e.message)}}
   async function toggle(nome,valor){const atual=dados?.portal?.configuracao||{};await acao('/config',{method:'PATCH',body:JSON.stringify({...atual,[nome]:valor})})}
-  const portal=dados?.portal,c= dados?.cliente,config=portal?.configuracao||{},usuario=portal?.usuario
+  async function copiarCredenciais(){if(!cred)return;const nome=c?.nome_completo?.split(' ')[0]||'cliente';const texto=`Olá, ${nome}! Seu acesso ao Portal do Cliente AVANTE foi criado.\n\nAcesse: ${cred.url||portal?.url||'https://portal.avantecx.com.br'}\nE-mail: ${cred.email}\nSenha temporária: ${cred.senha}\n\nNo primeiro acesso, o sistema pedirá para você criar uma nova senha.`;await navigator.clipboard.writeText(texto);setCopiado(true);setTimeout(()=>setCopiado(false),2500)}
+  const portal=dados?.portal,c=dados?.cliente,config=portal?.configuracao||{},usuario=portal?.usuario
   return <div style={{display:'grid',gap:22}}>
     <div><span className="eyebrow">PORTAL DO CLIENTE</span><h1 style={{margin:'8px 0'}}>Gestão de acessos</h1><p style={{margin:0,color:'#766970'}}>Ative, bloqueie e personalize o que cada cliente visualiza no Portal AVANTE.</p></div>
     {erro&&<div style={{...box,borderColor:'#f0b5bd',color:'#a52235'}}>{erro}</div>}
@@ -36,8 +38,8 @@ export default function PortalClientesPage(){
         <div style={{display:'flex',gap:10,flexWrap:'wrap'}}>{!portal.possuiAcesso?<button disabled={loading} onClick={()=>acao('/ativar',{method:'POST',body:JSON.stringify({email:c.email||''})})} style={{...btn,background:'#191315',color:'#fff'}}><ShieldCheck size={16} style={{verticalAlign:'middle',marginRight:7}}/>Ativar Portal</button>:<><button disabled={loading} onClick={()=>acao('/redefinir-senha',{method:'POST',body:'{}'})} style={{...btn,background:'#f1e7eb',color:'#3c2730'}}><KeyRound size={16} style={{verticalAlign:'middle',marginRight:7}}/>Nova senha</button><button disabled={loading} onClick={()=>acao('/bloquear',{method:'POST',body:'{}'})} style={{...btn,background:'#fff0f1',color:'#a52235'}}><LockKeyhole size={16} style={{verticalAlign:'middle',marginRight:7}}/>Bloquear</button></>}
           <button disabled={loading} onClick={()=>carregar(selecionado)} style={{...btn,background:'#f6f3f4'}}><RefreshCw size={16} style={{verticalAlign:'middle',marginRight:7}}/>Atualizar</button>
           <a href={portal.url} target="_blank" rel="noreferrer" style={{...btn,background:'#f6f3f4',color:'#191315',textDecoration:'none'}}><ExternalLink size={16} style={{verticalAlign:'middle',marginRight:7}}/>Abrir Portal</a></div>
-        {usuario&&<div style={{background:'#faf8f9',borderRadius:14,padding:14}}><strong>Acesso atual</strong><div style={{marginTop:6,fontSize:14}}>E-mail: {usuario.email}</div><div style={{fontSize:14}}>Status: {usuario.status}</div></div>}
-        {cred&&<div style={{background:'#fff7da',border:'1px solid #ead99a',borderRadius:14,padding:16}}><strong>Credenciais temporárias</strong><div style={{marginTop:8}}>E-mail: <b>{cred.email}</b></div><div>Senha: <b style={{fontFamily:'monospace'}}>{cred.senha}</b></div><div style={{fontSize:12,marginTop:8,color:'#766970'}}>Copie agora e envie por canal seguro. A senha não deve ficar exposta depois.</div></div>}
+        {usuario&&<div style={{background:'#faf8f9',borderRadius:14,padding:14}}><strong>Acesso atual</strong><div style={{marginTop:6,fontSize:14}}>E-mail: {usuario.email}</div><div style={{fontSize:14}}>Status: {usuario.status}</div><div style={{fontSize:14}}>Primeiro acesso: {usuario.primeiro_acesso?'Pendente':'Concluído'}</div></div>}
+        {cred&&<div style={{background:'#fff7da',border:'1px solid #ead99a',borderRadius:14,padding:16}}><strong>Credenciais temporárias</strong><div style={{marginTop:8}}>E-mail: <b>{cred.email}</b></div><div>Senha: <b style={{fontFamily:'monospace'}}>{cred.senha}</b></div><button onClick={copiarCredenciais} style={{...btn,marginTop:12,background:'#191315',color:'#fff'}}><Copy size={16} style={{verticalAlign:'middle',marginRight:7}}/>{copiado?'Mensagem copiada!':'Copiar mensagem para cliente'}</button><div style={{fontSize:12,marginTop:8,color:'#766970'}}>A cliente será obrigada a criar uma nova senha no primeiro acesso.</div></div>}
         <div><h3>Áreas visíveis</h3><div style={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:10}}>{modulos.map(([k,label])=><label key={k} style={{display:'flex',alignItems:'center',gap:10,padding:12,border:'1px solid #ebe5e7',borderRadius:12}}><input type="checkbox" checked={config[k]!==false} onChange={e=>toggle(k,e.target.checked)}/><span>{label}</span></label>)}</div></div>
       </div>}</section>
     </div>
