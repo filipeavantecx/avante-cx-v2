@@ -277,12 +277,14 @@ export async function criarContaReceber(dados) { return apiFetch('/contas-recebe
 export async function criarContasReceberLote(parcelas) { return apiFetch('/contas-receber/lote', { method:'POST', body:JSON.stringify({ parcelas }) }) }
 export async function atualizarContaReceber(id,dados) { return apiFetch(`/contas-receber/${encodeURIComponent(id)}`, { method:'PUT', body:JSON.stringify(dados) }) }
 export async function cancelarContaReceber(id) { return apiFetch(`/contas-receber/${encodeURIComponent(id)}/cancelar`, { method:'PATCH' }) }
+export async function excluirContaReceber(id) { return apiFetch(`/contas-receber/${encodeURIComponent(id)}`, { method:'DELETE' }) }
 export async function registrarRecebimento(id,dados) { return apiFetch(`/contas-receber/${encodeURIComponent(id)}/receber`, { method:'POST', body:JSON.stringify(dados) }) }
 export async function listarContasPagar() { return apiFetch('/contas-pagar') }
 export async function criarContaPagar(dados) { return apiFetch('/contas-pagar', { method:'POST', body:JSON.stringify(dados) }) }
 export async function criarContasPagarLote(contas) { return apiFetch('/contas-pagar/lote', { method:'POST', body:JSON.stringify({ contas }) }) }
 export async function atualizarContaPagar(id,dados) { return apiFetch(`/contas-pagar/${encodeURIComponent(id)}`, { method:'PUT', body:JSON.stringify(dados) }) }
 export async function cancelarContaPagar(id) { return apiFetch(`/contas-pagar/${encodeURIComponent(id)}/cancelar`, { method:'PATCH' }) }
+export async function excluirContaPagar(id) { return apiFetch(`/contas-pagar/${encodeURIComponent(id)}`, { method:'DELETE' }) }
 export async function registrarPagamento(id,dados) { return apiFetch(`/contas-pagar/${encodeURIComponent(id)}/pagar`, { method:'POST', body:JSON.stringify(dados) }) }
 export async function listarFluxoCaixa() { return apiFetch('/fluxo-caixa') }
 export async function criarLancamentoFluxo(dados) { return apiFetch('/fluxo-caixa', { method:'POST', body:JSON.stringify(dados) }) }

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  listarContasReceber, criarContaReceber, atualizarContaReceber, cancelarContaReceber,
+  listarContasReceber, criarContaReceber, atualizarContaReceber, cancelarContaReceber, excluirContaReceber,
   registrarRecebimento, listarContasPagar, criarContaPagar, atualizarContaPagar,
-  cancelarContaPagar, registrarPagamento, listarFluxoCaixa, criarLancamentoFluxo,
+  cancelarContaPagar, excluirContaPagar, registrarPagamento, listarFluxoCaixa, criarLancamentoFluxo,
   listarBancosFinanceiro, criarBancoFinanceiro, atualizarBancoFinanceiro,
   inativarBancoFinanceiro, ativarBancoFinanceiro, transferirEntreContas, listarBackupStatus, listarBackupHistorico, executarBackupAgora, listarClientes,
   gerarCobrancaInter, sincronizarCobrancaInter,
@@ -700,6 +700,32 @@ export default function FinanceiroPage() {
     try { tipo==='receber' ? await cancelarContaReceber(idReceber(c)) : await cancelarContaPagar(idPagar(c)); setSucesso('Conta cancelada.'); await carregar() }
     catch(e) { setErro(e?.data?.detalhe || e?.message || 'Não foi possível cancelar.') }
   }
+  async function excluirContaFinanceira(c,tipo) {
+    const ehReceber = tipo==='receber'
+    const pessoa = ehReceber
+      ? (c.cliente_nome || c.id_cliente || 'cliente')
+      : (c.fornecedor || 'fornecedor')
+
+    const mensagem = ehReceber
+      ? `Excluir definitivamente esta conta recebida de ${pessoa}? O lançamento correspondente também será removido do Fluxo de Caixa.`
+      : `Excluir definitivamente esta conta paga de ${pessoa}? O lançamento correspondente também será removido do Fluxo de Caixa.`
+
+    if (!window.confirm(mensagem)) return
+
+    setErro('')
+    setSucesso('')
+
+    try {
+      if (ehReceber) await excluirContaReceber(idReceber(c))
+      else await excluirContaPagar(idPagar(c))
+
+      setSucesso(ehReceber ? 'Conta recebida excluída.' : 'Conta paga excluída.')
+      await carregar()
+    } catch(e) {
+      setErro(e?.data?.detalhe || e?.data?.erro || e?.message || 'Não foi possível excluir a conta.')
+    }
+  }
+
   function abrirInter(c) {
     const idCli = c?.cliente_id || c?.id_cliente || ''
     const cli = clientes.find(x => String(clienteId(x)) === String(idCli))
@@ -830,9 +856,9 @@ export default function FinanceiroPage() {
         </div>
       )}
 
-      {loading ? <div className="fin-empty">Carregando financeiro...</div> : aba==='receber' ? <div className="fin-table-wrap"><table className="fin-table"><thead><tr><th><input type="checkbox" aria-label="Selecionar todas as contas a receber" onChange={e=>selecionarTodosFiltrados('receber',e.target.checked)} /></th><th>Vencimento</th><th>Descrição / Cliente</th><th>Valor</th><th>Pago</th><th>Saldo</th><th>Status</th><th>Banco Inter</th><th></th></tr></thead><tbody>{filtrados.map(c=>{const st=String(c.status||'PENDENTE').toUpperCase();const temInter=!!c.inter_codigo_solicitacao;return <tr key={idReceber(c)}><td><input type="checkbox" disabled={!contaAberta(c)} checked={selecionadosReceber.includes(String(idReceber(c)))} onChange={e=>toggleSelecionado('receber',idReceber(c),e.target.checked)} aria-label="Selecionar conta a receber" /></td><td>{dataBR(c.data_vencimento)}</td><td><strong>{txt(c.descricao)}</strong><small>{txt(c.cliente_nome || c.id_cliente,'Sem cliente')}</small></td><td>{moeda(c.valor_final??c.valor)}</td><td>{moeda(c.valor_pago)}</td><td>{moeda(c.saldo_aberto)}</td><td><span className={classeStatus(st)}>{st}</span></td><td><small className={temInter?'fin-inter-on':'fin-muted'}>{temInter?txt(c.inter_status,'EMITIDA'):'Não emitida'}</small></td><td><div className="fin-actions"><button onClick={()=>editarReceber(c)}>Editar</button>{!['PAGO','CANCELADO'].includes(st)&&<button onClick={()=>abrirBaixa(c,'receber')}>Receber</button>}{!['PAGO','CANCELADO'].includes(st)&&<button onClick={()=>acaoInter(c,temInter?'sync':'gerar')}>{temInter?'Sincronizar Inter':'Gerar Inter'}</button>}{!['PAGO','CANCELADO'].includes(st)&&<button className="danger" onClick={()=>cancelar(c,'receber')}>Cancelar</button>}</div></td></tr>})}</tbody></table>{!filtrados.length&&<div className="fin-empty">Nenhuma conta encontrada.</div>}</div>
-      : aba==='pagar' ? <div className="fin-table-wrap"><table className="fin-table"><thead><tr><th><input type="checkbox" aria-label="Selecionar todas as contas a pagar" onChange={e=>selecionarTodosFiltrados('pagar',e.target.checked)} /></th><th>Vencimento</th><th>Descrição / Fornecedor</th><th>Plano de conta</th><th>Valor</th><th>Pago</th><th>Saldo</th><th>Status</th><th></th></tr></thead><tbody>{filtrados.map(c=>{const st=String(c.status||'PENDENTE').toUpperCase();return <tr key={idPagar(c)}><td><input type="checkbox" disabled={!contaAberta(c)} checked={selecionadosPagar.includes(String(idPagar(c)))} onChange={e=>toggleSelecionado('pagar',idPagar(c),e.target.checked)} aria-label="Selecionar conta a pagar" /></td><td>{dataBR(c.data_vencimento)}</td><td><strong>{txt(c.descricao)}</strong><small>{txt(c.fornecedor,'Sem fornecedor')}</small></td><td>{txt(c.plano_conta || c.centro_custo)}</td><td>{moeda(c.valor_final??c.valor)}</td><td>{moeda(c.valor_pago)}</td><td>{moeda(c.saldo_aberto)}</td><td><span className={classeStatus(st)}>{st}</span></td><td><div className="fin-actions"><button onClick={()=>editarPagar(c)}>Editar</button>{!['PAGO','CANCELADO'].includes(st)&&<button onClick={()=>abrirBaixa(c,'pagar')}>Pagar</button>}{!['PAGO','CANCELADO'].includes(st)&&<button className="danger" onClick={()=>cancelar(c,'pagar')}>Cancelar</button>}</div></td></tr>})}</tbody></table>{!filtrados.length&&<div className="fin-empty">Nenhuma conta encontrada.</div>}</div>
-      : <div className="fin-table-wrap"><table className="fin-table"><thead><tr><th>Data</th><th>Tipo</th><th>Descrição</th><th>Categoria</th><th>Banco</th><th>Forma</th><th>Valor</th><th>Origem</th></tr></thead><tbody>{filtrados.map(c=>{const tipo=String(c.tipo||'').toUpperCase();return <tr key={c.fluxo_id||c.id}><td>{dataBR(c.data)}</td><td><span className={`fin-badge ${tipo==='ENTRADA'?'fin-ok':'fin-danger'}`}>{tipo}</span></td><td><strong>{txt(c.descricao)}</strong></td><td>{txt(c.categoria)}</td><td>{nomeBancoId(c.banco_id)}</td><td>{txt(c.forma_pagamento)}</td><td className={tipo==='ENTRADA'?'fin-money-in':'fin-money-out'}>{tipo==='ENTRADA'?'+ ':'- '}{moeda(c.valor)}</td><td>{txt(c.origem)}</td></tr>})}</tbody></table>{!filtrados.length&&<div className="fin-empty">Nenhum lançamento encontrado.</div>}</div>}
+      {loading ? <div className="fin-empty">Carregando financeiro...</div> : aba==='receber' ? <div className="fin-table-wrap"><table className="fin-table"><thead><tr><th><input type="checkbox" aria-label="Selecionar todas as contas a receber" onChange={e=>selecionarTodosFiltrados('receber',e.target.checked)} /></th><th>Vencimento</th><th>Descrição / Cliente</th><th>Valor</th><th>Pago</th><th>Saldo</th><th>Status</th><th>Banco Inter</th><th></th></tr></thead><tbody>{filtrados.map(c=>{const st=String(c.status||'PENDENTE').toUpperCase();const temInter=!!c.inter_codigo_solicitacao;return <tr key={idReceber(c)}><td><input type="checkbox" disabled={!contaAberta(c)} checked={selecionadosReceber.includes(String(idReceber(c)))} onChange={e=>toggleSelecionado('receber',idReceber(c),e.target.checked)} aria-label="Selecionar conta a receber" /></td><td>{dataBR(c.data_vencimento)}</td><td><strong>{txt(c.descricao)}</strong><small>{txt(c.cliente_nome || c.id_cliente,'Sem cliente')}</small></td><td>{moeda(c.valor_final??c.valor)}</td><td>{moeda(c.valor_pago)}</td><td>{moeda(c.saldo_aberto)}</td><td><span className={classeStatus(st)}>{st}</span></td><td><small className={temInter?'fin-inter-on':'fin-muted'}>{temInter?txt(c.inter_status,'EMITIDA'):'Não emitida'}</small></td><td><div className="fin-actions"><button onClick={()=>editarReceber(c)}>Editar</button>{!['PAGO','CANCELADO'].includes(st)&&<button onClick={()=>abrirBaixa(c,'receber')}>Receber</button>}{!['PAGO','CANCELADO'].includes(st)&&<button onClick={()=>acaoInter(c,temInter?'sync':'gerar')}>{temInter?'Sincronizar Inter':'Gerar Inter'}</button>}{!['PAGO','CANCELADO'].includes(st)&&<button className="danger" onClick={()=>cancelar(c,'receber')}>Cancelar</button>}{st==='PAGO'&&<button className="danger" onClick={()=>excluirContaFinanceira(c,'receber')}>Excluir</button>}</div></td></tr>})}</tbody></table>{!filtrados.length&&<div className="fin-empty">Nenhuma conta encontrada.</div>}</div>
+      : aba==='pagar' ? <div className="fin-table-wrap"><table className="fin-table"><thead><tr><th><input type="checkbox" aria-label="Selecionar todas as contas a pagar" onChange={e=>selecionarTodosFiltrados('pagar',e.target.checked)} /></th><th>Vencimento</th><th>Descrição / Fornecedor</th><th>Plano de conta</th><th>Valor</th><th>Pago</th><th>Saldo</th><th>Status</th><th></th></tr></thead><tbody>{filtrados.map(c=>{const st=String(c.status||'PENDENTE').toUpperCase();return <tr key={idPagar(c)}><td><input type="checkbox" disabled={!contaAberta(c)} checked={selecionadosPagar.includes(String(idPagar(c)))} onChange={e=>toggleSelecionado('pagar',idPagar(c),e.target.checked)} aria-label="Selecionar conta a pagar" /></td><td>{dataBR(c.data_vencimento)}</td><td><strong>{txt(c.descricao)}</strong><small>{txt(c.fornecedor,'Sem fornecedor')}</small></td><td>{txt(c.plano_conta || c.centro_custo)}</td><td>{moeda(c.valor_final??c.valor)}</td><td>{moeda(c.valor_pago)}</td><td>{moeda(c.saldo_aberto)}</td><td><span className={classeStatus(st)}>{st}</span></td><td><div className="fin-actions"><button onClick={()=>editarPagar(c)}>Editar</button>{!['PAGO','CANCELADO'].includes(st)&&<button onClick={()=>abrirBaixa(c,'pagar')}>Pagar</button>}{!['PAGO','CANCELADO'].includes(st)&&<button className="danger" onClick={()=>cancelar(c,'pagar')}>Cancelar</button>}{st==='PAGO'&&<button className="danger" onClick={()=>excluirContaFinanceira(c,'pagar')}>Excluir</button>}</div></td></tr>})}</tbody></table>{!filtrados.length&&<div className="fin-empty">Nenhuma conta encontrada.</div>}</div>
+      : <div className="fin-table-wrap"><table className="fin-table"><thead><tr><th>Data</th><th>Tipo</th><th>Descrição</th><th>Cliente / Fornecedor</th><th>Categoria</th><th>Banco</th><th>Forma</th><th>Valor</th><th>Origem</th></tr></thead><tbody>{filtrados.map(c=>{const tipo=String(c.tipo||'').toUpperCase();return <tr key={c.fluxo_id||c.id}><td>{dataBR(c.data)}</td><td><span className={`fin-badge ${tipo==='ENTRADA'?'fin-ok':'fin-danger'}`}>{tipo}</span></td><td><strong>{txt(c.descricao)}</strong></td><td>{txt(c.pessoa_nome)}</td><td>{txt(c.categoria)}</td><td>{nomeBancoId(c.banco_id)}</td><td>{txt(c.forma_pagamento)}</td><td className={tipo==='ENTRADA'?'fin-money-in':'fin-money-out'}>{tipo==='ENTRADA'?'+ ':'- '}{moeda(c.valor)}</td><td>{txt(c.origem)}</td></tr>})}</tbody></table>{!filtrados.length&&<div className="fin-empty">Nenhum lançamento encontrado.</div>}</div>}
     </div>
 
     {(modal==='receber'||modal==='pagar') && <Modal title={`${editId?'Editar':'Nova'} conta a ${modal==='receber'?'receber':'pagar'}`} onClose={()=>setModal('')} onSave={salvar} saving={saving}><div className="fin-form-grid">
