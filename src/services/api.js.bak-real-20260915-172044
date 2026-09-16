@@ -1,0 +1,331 @@
+const API_BASE =
+  import.meta.env.VITE_AVANTE_API_BASE ||
+  'https://api-v3.avantecx.com.br'
+
+export function getToken() {
+  return (
+    sessionStorage.getItem('avanteCxSession') ||
+    localStorage.getItem('avanteCxSession') ||
+    ''
+  )
+}
+
+export function saveToken(token, remember = false) {
+  sessionStorage.removeItem('avanteCxSession')
+  localStorage.removeItem('avanteCxSession')
+  localStorage.removeItem('avanteCxRemember')
+
+  if (remember) {
+    localStorage.setItem('avanteCxSession', token)
+    localStorage.setItem('avanteCxRemember', '1')
+  } else {
+    sessionStorage.setItem('avanteCxSession', token)
+  }
+}
+
+export function clearToken() {
+  sessionStorage.removeItem('avanteCxSession')
+  localStorage.removeItem('avanteCxSession')
+  localStorage.removeItem('avanteCxRemember')
+}
+
+export async function apiFetch(path, options = {}) {
+  const token = getToken()
+
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData
+  const headers = {
+    ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
+    ...(options.headers || {})
+  }
+
+  if (token && !headers.Authorization) {
+    headers.Authorization = `Bearer ${token}`
+  }
+
+  const response = await fetch(API_BASE + path, {
+    ...options,
+    headers
+  })
+
+  let data = {}
+  try {
+    data = await response.json()
+  } catch {
+    data = {}
+  }
+
+  if (!response.ok) {
+    const isLogin = path === '/auth/crm-login'
+    const isUnauthorized = response.status === 401
+
+    if (isUnauthorized && token && !isLogin) {
+      clearToken()
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('avante:session-expired'))
+      }
+    }
+
+    const error = new Error(
+      isUnauthorized && !isLogin
+        ? 'Sua sessão expirou ou não foi aceita. Entre novamente no AVANTE CX.'
+        : (data.erro || data.mensagem || 'Falha de comunicação com a API AVANTE CX.')
+    )
+    error.status = response.status
+    error.data = data
+    throw error
+  }
+
+  return data
+}
+
+export async function loginCrm(identificador, senha) {
+  return apiFetch('/auth/crm-login', {
+    method: 'POST',
+    body: JSON.stringify({ identificador, senha })
+  })
+}
+
+export async function meCrm() {
+  return apiFetch('/auth/crm-me')
+}
+
+export async function definirSenhaPrimeiroAcesso(senha) {
+  return apiFetch('/auth/crm-primeiro-acesso/senha', {
+    method: 'POST',
+    body: JSON.stringify({ senha })
+  })
+}
+
+export async function dashboardCrm() {
+  return apiFetch('/auth/crm-dashboard')
+}
+
+
+export async function listarClientes() {
+  return apiFetch('/clientes')
+}
+
+export async function atualizarEtapaFunil(clienteId, etapa) {
+  return apiFetch(`/crm-funil/${encodeURIComponent(clienteId)}/etapa`, {
+    method: 'PATCH',
+    body: JSON.stringify({ etapa })
+  })
+}
+
+export async function obterCliente(id) {
+  return apiFetch(`/clientes/${encodeURIComponent(id)}`)
+}
+
+
+
+
+// Anexos de clientes
+export async function listarAnexosCliente(id) {
+  return apiFetch(`/clientes/${encodeURIComponent(id)}/anexos`)
+}
+
+export async function anexarArquivoCliente(id, arquivo, categoria = 'OUTRO') {
+  const formData = new FormData()
+  formData.append('arquivo', arquivo)
+  formData.append('categoria', categoria)
+  return apiFetch(`/clientes/${encodeURIComponent(id)}/anexos`, {
+    method: 'POST',
+    body: formData
+  })
+}
+
+export async function excluirAnexoCliente(clienteId, anexoId) {
+  return apiFetch(`/clientes/${encodeURIComponent(clienteId)}/anexos/${encodeURIComponent(anexoId)}`, {
+    method: 'DELETE'
+  })
+}
+
+export async function baixarAnexoCliente(clienteId, anexoId, nomeArquivo = 'arquivo') {
+  const token = getToken()
+  const headers = token ? { Authorization: `Bearer ${token}` } : {}
+  const response = await fetch(`${API_BASE}/clientes/${encodeURIComponent(clienteId)}/anexos/${encodeURIComponent(anexoId)}/download`, { headers })
+  if (!response.ok) throw new Error('Não foi possível baixar o arquivo.')
+  const blob = await response.blob()
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = nomeArquivo || 'arquivo'
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+}
+
+export async function visualizarAnexoCliente(clienteId, anexoId) {
+  const token = getToken()
+  const headers = token ? { Authorization: `Bearer ${token}` } : {}
+  const response = await fetch(`${API_BASE}/clientes/${encodeURIComponent(clienteId)}/anexos/${encodeURIComponent(anexoId)}/download`, { headers })
+  if (!response.ok) throw new Error('Não foi possível abrir o arquivo.')
+  const blob = await response.blob()
+  const contentType = String(response.headers.get('content-type') || blob.type || '').toLowerCase()
+
+  if (!contentType.includes('pdf')) {
+    throw new Error('A visualização interna está disponível apenas para arquivos PDF.')
+  }
+
+  return {
+    url: URL.createObjectURL(blob),
+    contentType
+  }
+}
+
+
+// Clicksign — assinatura eletrônica de contratos
+export async function statusClicksign() {
+  return apiFetch('/clicksign/status')
+}
+
+export async function listarClicksignCliente(clienteId) {
+  return apiFetch(`/clicksign/clientes/${encodeURIComponent(clienteId)}`)
+}
+
+export async function enviarContratoClicksign(clienteId, dados) {
+  return apiFetch(`/clicksign/clientes/${encodeURIComponent(clienteId)}/enviar`, {
+    method: 'POST',
+    body: JSON.stringify(dados)
+  })
+}
+
+export async function sincronizarClicksign(clienteId, integracaoId) {
+  return apiFetch(`/clicksign/clientes/${encodeURIComponent(clienteId)}/${encodeURIComponent(integracaoId)}/sincronizar`, {
+    method: 'POST'
+  })
+}
+
+export async function criarCliente(dados) {
+  return apiFetch('/clientes', {
+    method: 'POST',
+    body: JSON.stringify(dados)
+  })
+}
+
+export async function atualizarCliente(id, dados) {
+  return apiFetch(`/clientes/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify(dados)
+  })
+}
+
+export async function resumoJornadaCliente(clienteId) {
+  return apiFetch(`/crm-jornada/resumo/${encodeURIComponent(clienteId)}`)
+}
+
+export async function criarMetaJornada(dados) {
+  return apiFetch('/crm-jornada/metas', { method: 'POST', body: JSON.stringify(dados) })
+}
+
+export async function atualizarMetaJornada(id, dados) {
+  return apiFetch(`/crm-jornada/metas/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(dados) })
+}
+
+export async function excluirMetaJornada(id) {
+  return apiFetch(`/crm-jornada/metas/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}
+
+export async function criarAtividadeJornada(dados) {
+  return apiFetch('/crm-jornada/atividades', { method: 'POST', body: JSON.stringify(dados) })
+}
+
+export async function atualizarAtividadeJornada(id, dados) {
+  return apiFetch(`/crm-jornada/atividades/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(dados) })
+}
+
+export async function criarSessaoJornada(dados) {
+  return apiFetch('/crm-jornada/sessoes', { method: 'POST', body: JSON.stringify(dados) })
+}
+
+
+export async function carregarAgendaModulo(periodoDias = 30) {
+  return apiFetch(`/crm-agenda/modulo?periodoDias=${encodeURIComponent(periodoDias)}`)
+}
+
+export async function statusGoogleAgenda() {
+  return apiFetch('/crm-agenda/google-status')
+}
+
+export async function criarCompromissoAgenda(dados) {
+  return apiFetch('/crm-agenda', {
+    method: 'POST',
+    body: JSON.stringify(dados)
+  })
+}
+
+export async function atualizarCompromissoAgenda(id, dados) {
+  return apiFetch(`/crm-agenda/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify(dados)
+  })
+}
+
+export async function cancelarCompromissoAgenda(id) {
+  return apiFetch(`/crm-agenda/${encodeURIComponent(id)}/cancelar`, {
+    method: 'PATCH'
+  })
+}
+
+// Financeiro v2.0
+export async function listarContasReceber() { return apiFetch('/contas-receber') }
+export async function criarContaReceber(dados) { return apiFetch('/contas-receber', { method:'POST', body:JSON.stringify(dados) }) }
+export async function criarContasReceberLote(parcelas) { return apiFetch('/contas-receber/lote', { method:'POST', body:JSON.stringify({ parcelas }) }) }
+export async function atualizarContaReceber(id,dados) { return apiFetch(`/contas-receber/${encodeURIComponent(id)}`, { method:'PUT', body:JSON.stringify(dados) }) }
+export async function cancelarContaReceber(id) { return apiFetch(`/contas-receber/${encodeURIComponent(id)}/cancelar`, { method:'PATCH' }) }
+export async function registrarRecebimento(id,dados) { return apiFetch(`/contas-receber/${encodeURIComponent(id)}/receber`, { method:'POST', body:JSON.stringify(dados) }) }
+export async function listarContasPagar() { return apiFetch('/contas-pagar') }
+export async function criarContaPagar(dados) { return apiFetch('/contas-pagar', { method:'POST', body:JSON.stringify(dados) }) }
+export async function criarContasPagarLote(contas) { return apiFetch('/contas-pagar/lote', { method:'POST', body:JSON.stringify({ contas }) }) }
+export async function atualizarContaPagar(id,dados) { return apiFetch(`/contas-pagar/${encodeURIComponent(id)}`, { method:'PUT', body:JSON.stringify(dados) }) }
+export async function cancelarContaPagar(id) { return apiFetch(`/contas-pagar/${encodeURIComponent(id)}/cancelar`, { method:'PATCH' }) }
+export async function registrarPagamento(id,dados) { return apiFetch(`/contas-pagar/${encodeURIComponent(id)}/pagar`, { method:'POST', body:JSON.stringify(dados) }) }
+export async function listarFluxoCaixa() { return apiFetch('/fluxo-caixa') }
+export async function criarLancamentoFluxo(dados) { return apiFetch('/fluxo-caixa', { method:'POST', body:JSON.stringify(dados) }) }
+export async function listarBancosFinanceiro() { return apiFetch('/bancos-financeiro') }
+export async function criarBancoFinanceiro(dados) { return apiFetch('/bancos-financeiro', { method:'POST', body:JSON.stringify(dados) }) }
+export async function atualizarBancoFinanceiro(id,dados) { return apiFetch(`/bancos-financeiro/${encodeURIComponent(id)}`, { method:'PUT', body:JSON.stringify(dados) }) }
+export async function inativarBancoFinanceiro(id) { return apiFetch(`/bancos-financeiro/${encodeURIComponent(id)}/inativar`, { method:'PATCH' }) }
+export async function ativarBancoFinanceiro(id) { return apiFetch(`/bancos-financeiro/${encodeURIComponent(id)}/ativar`, { method:'PATCH' }) }
+export async function transferirEntreContas(dados) { return apiFetch('/transferencias-bancarias', { method:'POST', body:JSON.stringify(dados) }) }
+export async function gerarCobrancaInter(id,dados={}) { return apiFetch(`/financeiro/inter/contas-receber/${encodeURIComponent(id)}/gerar`, { method:'POST', body:JSON.stringify(dados) }) }
+export async function sincronizarCobrancaInter(id) { return apiFetch(`/financeiro/inter/contas-receber/${encodeURIComponent(id)}/sincronizar`, { method:'POST', body:'{}' }) }
+
+// Catálogo v2.0
+export async function listarProdutos(){ return apiFetch('/produtos') }
+export async function criarProduto(dados){ return apiFetch('/produtos',{method:'POST',body:JSON.stringify(dados)}) }
+export async function atualizarProduto(id,dados){ return apiFetch(`/produtos/${encodeURIComponent(id)}`,{method:'PUT',body:JSON.stringify(dados)}) }
+export async function alternarProduto(id,ativar){ return apiFetch(`/produtos/${encodeURIComponent(id)}/${ativar?'ativar':'inativar'}`,{method:'PATCH'}) }
+export async function listarPlanos(){ return apiFetch('/planos') }
+export async function criarPlano(dados){ return apiFetch('/planos',{method:'POST',body:JSON.stringify(dados)}) }
+export async function atualizarPlano(id,dados){ return apiFetch(`/planos/${encodeURIComponent(id)}`,{method:'PUT',body:JSON.stringify(dados)}) }
+export async function alternarPlano(id,ativar){ return apiFetch(`/planos/${encodeURIComponent(id)}/${ativar?'ativar':'inativar'}`,{method:'PATCH'}) }
+export async function listarMentores(){ return apiFetch('/mentores') }
+export async function criarMentor(dados){ return apiFetch('/mentores',{method:'POST',body:JSON.stringify(dados)}) }
+export async function atualizarMentor(id,dados){ return apiFetch(`/mentores/${encodeURIComponent(id)}`,{method:'PUT',body:JSON.stringify(dados)}) }
+export async function alternarMentor(id,ativar){ return apiFetch(`/mentores/${encodeURIComponent(id)}/${ativar?'ativar':'inativar'}`,{method:'PATCH'}) }
+
+// Funcionários
+export async function listarFuncionarios(){ return apiFetch('/funcionarios') }
+export async function criarFuncionario(dados){ return apiFetch('/funcionarios',{method:'POST',body:JSON.stringify(dados)}) }
+export async function atualizarFuncionario(id,dados){ return apiFetch(`/funcionarios/${encodeURIComponent(id)}`,{method:'PUT',body:JSON.stringify(dados)}) }
+export async function alternarFuncionario(id,ativar){ return apiFetch(`/funcionarios/${encodeURIComponent(id)}/${ativar?'reativar':'inativar'}`,{method:'PATCH'}) }
+
+// Relatórios
+export async function carregarRelatorios(periodo='MES_ATUAL'){ return apiFetch(`/auth/crm-relatorios?periodo=${encodeURIComponent(periodo)}`) }
+
+// Usuários e acessos
+export async function listarUsuariosCrm(){ return apiFetch('/auth/crm-usuarios') }
+export async function criarUsuarioCrm(dados){ return apiFetch('/auth/crm-usuarios',{method:'POST',body:JSON.stringify(dados)}) }
+export async function atualizarUsuarioCrm(id,dados){ return apiFetch(`/auth/crm-usuarios/${encodeURIComponent(id)}`,{method:'PATCH',body:JSON.stringify(dados)}) }
+export async function redefinirSenhaUsuarioCrm(id){ return apiFetch(`/auth/crm-usuarios/${encodeURIComponent(id)}/senha-temporaria`,{method:'POST',body:'{}'}) }
+
+// Configurações
+export async function statusConfiguracaoCrm(){ return apiFetch('/auth/crm-config-status') }
+export async function listarConfiguracoes(){ return apiFetch('/config-sistema') }
+export async function listarListasSistema(){ return apiFetch('/listas-sistema') }
+
+export async function listarBackupStatus() { return apiFetch('/backup/status') }
+export async function listarBackupHistorico(limit=5) { return apiFetch(`/backup/historico?limit=${encodeURIComponent(limit)}`) }
+export async function executarBackupAgora() { return apiFetch('/backup/executar', { method:'POST', body:JSON.stringify({}) }) }
