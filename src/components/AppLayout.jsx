@@ -45,6 +45,7 @@ const menu = [
   ['/financeiro', 'Financeiro', CircleDollarSign, 'PODE_FINANCEIRO'],
   ['/catalogo', 'Produtos / Serviços', PackageOpen, 'PODE_PRODUTOS'],
   ['/funcionarios', 'Funcionários', UsersRound, 'PODE_FUNCIONARIOS'],
+  ['/ponto', 'Ponto AVANTE', Clock3, 'PODE_FUNCIONARIOS'],
   ['/relatorios', 'Relatórios', FileChartColumn, 'PODE_RELATORIOS'],
   ['/metas', 'Metas', Target, 'PODE_RELATORIOS'],
   ['/avante-ia', 'AVANTE IA', Bot, 'PODE_DASHBOARD'],
