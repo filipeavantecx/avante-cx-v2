@@ -23,6 +23,7 @@
     "react-router-dom": "^7.1.1",
     "socket.io-client": "^4.8.1",
     "typescript": "^5.7.2",
-    "vite": "^6.0.7"
+    "vite": "^6.0.7",
+    "@capacitor/push-notifications": "^8.0.0"
   }
 }

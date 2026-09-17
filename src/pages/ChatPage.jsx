@@ -120,6 +120,10 @@ export default function ChatPage() {
             : c
         )
       )
+
+      window.dispatchEvent(
+        new CustomEvent('avante:chat-read')
+      )
     } catch (e) {
       setErro(e.message)
     }

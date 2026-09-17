@@ -21,13 +21,15 @@ import {
   LockKeyhole,
   MonitorSmartphone,
   Camera,
-  MessageCircle
+  MessageCircle,
+  Bell
 } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import BrandLogo from './BrandLogo'
 import Avatar, { getPhotoSource } from './Avatar'
+import { ChatNotificationCenter, ChatNotificationSettings } from './ChatNotifications'
 
 const menu = [
   ['/', 'Dashboard', Gauge, 'PODE_DASHBOARD'],
@@ -54,6 +56,8 @@ const menu = [
 export default function AppLayout() {
   const { user, logout } = useAuth()
   const [menuMobileAberto, setMenuMobileAberto] = useState(false)
+  const [chatNaoLidas, setChatNaoLidas] = useState(0)
+  const [notificacoesAbertas, setNotificacoesAbertas] = useState(false)
   const permissoes = user?.permissoes || {}
   const agora = new Date()
   const nome = user?.nome || user?.NOME || user?.login || user?.LOGIN || 'Usuário'
@@ -99,6 +103,11 @@ export default function AppLayout() {
               >
                 <Icon size={17} />
                 <span>{label}</span>
+                {to === '/chat' && chatNaoLidas > 0 && (
+                  <span className="chat-menu-badge">
+                    {chatNaoLidas > 99 ? '99+' : chatNaoLidas}
+                  </span>
+                )}
               </NavLink>
             ))}
         </nav>
@@ -143,6 +152,20 @@ export default function AppLayout() {
 
             <button
               type="button"
+              className="chat-notification-button"
+              title="Notificações do Chat"
+              onClick={() => setNotificacoesAbertas(true)}
+            >
+              <Bell size={17} />
+              {chatNaoLidas > 0 && (
+                <span className="chat-top-badge">
+                  {chatNaoLidas > 99 ? '99+' : chatNaoLidas}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
               className="logout-button topbar-logout-button"
               onClick={logout}
             >
@@ -156,6 +179,15 @@ export default function AppLayout() {
           <Outlet />
         </section>
       </main>
+
+      <ChatNotificationCenter
+        onUnreadChange={setChatNaoLidas}
+      />
+
+      <ChatNotificationSettings
+        open={notificacoesAbertas}
+        onClose={() => setNotificacoesAbertas(false)}
+      />
     </div>
   )
 }
