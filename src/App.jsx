@@ -37,22 +37,22 @@ export default function App(){
     <Route element={<ProtectedRoute><AppLayout/></ProtectedRoute>}>
       <Route index element={guard('PODE_DASHBOARD', <DashboardPage/>)}/>
       <Route path="clientes" element={guard('PODE_CLIENTES', <ClientesPage/>)}/>
-      <Route path="clientes-fotos" element={guard('PODE_CLIENTES', <ClienteFotosPage/>)}/>
-      <Route path="portal-clientes" element={guard('PODE_CLIENTES', <PortalClientesPage/>)}/>
-      <Route path="cliente-360" element={guard('PODE_CLIENTES', <Cliente360Page/>)}/>
-      <Route path="funil" element={guard('PODE_JORNADA', <FunilPage/>)}/>
-      <Route path="metas" element={guard('PODE_RELATORIOS', <MetasPage/>)}/>
-      <Route path="avante-ia" element={guard('PODE_DASHBOARD', <AvanteIAPage/>)}/>
-      <Route path="chat" element={<ProtectedRoute><ChatPage/></ProtectedRoute>}/>
-      <Route path="whatsapp" element={<ProtectedRoute><WhatsAppPage/></ProtectedRoute>}/>
-      <Route path="seguranca" element={guard('PODE_USUARIOS', <SegurancaPage/>)}/>
+      <Route path="clientes-fotos" element={guard('PODE_CLIENTES_FOTOS', <ClienteFotosPage/>)}/>
+      <Route path="portal-clientes" element={guard('PODE_PORTAL_CLIENTES', <PortalClientesPage/>)}/>
+      <Route path="cliente-360" element={guard('PODE_CLIENTE_360', <Cliente360Page/>)}/>
+      <Route path="funil" element={guard('PODE_FUNIL', <FunilPage/>)}/>
+      <Route path="metas" element={guard('PODE_METAS', <MetasPage/>)}/>
+      <Route path="avante-ia" element={guard('PODE_AVANTE_IA', <AvanteIAPage/>)}/>
+      <Route path="chat" element={guard('PODE_CHAT', <ChatPage/>)}/>
+      <Route path="whatsapp" element={guard('PODE_WHATSAPP', <WhatsAppPage/>)}/>
+      <Route path="seguranca" element={guard('PODE_SEGURANCA', <SegurancaPage/>)}/>
       <Route path="jornada" element={guard('PODE_JORNADA', <JornadaPage/>)}/>
       <Route path="agenda" element={guard('PODE_AGENDA', <AgendaPage/>)}/>
-      <Route path="aniversariantes" element={guard('PODE_CLIENTES', <AniversariantesPage/>)}/>
+      <Route path="aniversariantes" element={guard('PODE_ANIVERSARIANTES', <AniversariantesPage/>)}/>
       <Route path="financeiro" element={guard('PODE_FINANCEIRO', <FinanceiroPage/>)}/>
       <Route path="catalogo" element={guard('PODE_PRODUTOS', <CatalogoPage/>)}/>
       <Route path="funcionarios" element={guard('PODE_FUNCIONARIOS', <FuncionariosPage/>)}/>
-      <Route path="ponto" element={guard('PODE_FUNCIONARIOS', <PontoPage/>)}/>
+      <Route path="ponto" element={guard('PODE_PONTO', <PontoPage/>)}/>
       <Route path="relatorios" element={guard('PODE_RELATORIOS', <RelatoriosPage/>)}/>
       <Route path="usuarios" element={guard('PODE_USUARIOS', <UsuariosPage/>)}/>
       <Route path="configuracoes" element={guard('PODE_CONFIGURACOES', <ConfiguracoesPage/>)}/>
