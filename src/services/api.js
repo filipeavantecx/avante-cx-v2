@@ -334,3 +334,25 @@ export async function listarListasSistema(){ return apiFetch('/listas-sistema') 
 export async function listarBackupStatus() { return apiFetch('/backup/status') }
 export async function listarBackupHistorico(limit=5) { return apiFetch(`/backup/historico?limit=${encodeURIComponent(limit)}`) }
 export async function executarBackupAgora() { return apiFetch('/backup/executar', { method:'POST', body:JSON.stringify({}) }) }
+
+
+// WhatsApp Business Platform
+export async function statusWhatsApp() {
+  return apiFetch('/whatsapp/status')
+}
+
+export async function listarWhatsAppConversas(busca = '') {
+  const q = String(busca || '').trim()
+  return apiFetch('/whatsapp/conversations' + (q ? '?q=' + encodeURIComponent(q) : ''))
+}
+
+export async function listarWhatsAppMensagens(waId) {
+  return apiFetch('/whatsapp/conversations/' + encodeURIComponent(waId) + '/messages')
+}
+
+export async function enviarWhatsAppMensagem(dados) {
+  return apiFetch('/whatsapp/send', {
+    method: 'POST',
+    body: JSON.stringify(dados)
+  })
+}
