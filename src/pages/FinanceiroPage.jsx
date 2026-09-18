@@ -10,6 +10,14 @@ import {
 } from '../services/api'
 
 const hoje = () => new Date().toISOString().slice(0, 10)
+const primeiroDiaMesAtual = () => {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-01`
+}
+const ultimoDiaMesAtual = () => {
+  const d = new Date()
+  return new Date(d.getFullYear(), d.getMonth()+1, 0).toISOString().slice(0,10)
+}
 const num = (v) => Number(v || 0)
 const moeda = (v) => num(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const dataBR = (v) => {
@@ -160,6 +168,8 @@ export default function FinanceiroPage() {
   const [backupHistorico, setBackupHistorico] = useState([])
   const [loadingBackup, setLoadingBackup] = useState(false)
   const [executandoBackup, setExecutandoBackup] = useState(false)
+  const [relInicio, setRelInicio] = useState(primeiroDiaMesAtual())
+  const [relFim, setRelFim] = useState(ultimoDiaMesAtual())
 
   async function carregar() {
     setLoading(true); setErro('')
@@ -218,6 +228,96 @@ export default function FinanceiroPage() {
     })
   },[aba,receber,pagar,fluxo,busca,status,dataInicio,dataFim])
 
+
+  const previsaoPeriodo = useMemo(()=>{
+    const dentroPeriodo = (c) => {
+      const venc = String(c?.data_vencimento || '').slice(0,10)
+      if (!venc) return false
+      if (relInicio && venc < relInicio) return false
+      if (relFim && venc > relFim) return false
+      return true
+    }
+    const aberta = (c) => !['PAGO','CANCELADO'].includes(String(c?.status || '').toUpperCase())
+    const aReceber = receber.filter(c=>aberta(c)&&dentroPeriodo(c))
+    const aPagar = pagar.filter(c=>aberta(c)&&dentroPeriodo(c))
+    const totalReceber = aReceber.reduce((s,c)=>s+num(c.saldo_aberto ?? c.valor_final ?? c.valor),0)
+    const totalPagar = aPagar.reduce((s,c)=>s+num(c.saldo_aberto ?? c.valor_final ?? c.valor),0)
+    return { aReceber, aPagar, totalReceber, totalPagar, saldoPrevisto:totalReceber-totalPagar }
+  },[receber,pagar,relInicio,relFim])
+
+  function abrirRelatorioPrevisao() {
+    setErro('')
+    setModal('previsao')
+  }
+
+  function csvCampo(v) {
+    return `"${String(v ?? '').replace(/"/g,'""')}"`
+  }
+
+  function exportarPrevisaoCSV() {
+    if (!relInicio || !relFim) { setErro('Informe a data inicial e a data final do relatório.'); return }
+    if (relInicio > relFim) { setErro('A data inicial não pode ser maior que a data final.'); return }
+
+    const linhas = [
+      ['RELATÓRIO DE PREVISÃO FINANCEIRA'],
+      [`Período: ${dataBR(relInicio)} a ${dataBR(relFim)}`],
+      [],
+      ['RESUMO'],
+      ['A receber', previsaoPeriodo.totalReceber.toFixed(2).replace('.',',')],
+      ['A pagar', previsaoPeriodo.totalPagar.toFixed(2).replace('.',',')],
+      ['Saldo previsto', previsaoPeriodo.saldoPrevisto.toFixed(2).replace('.',',')],
+      [],
+      ['CONTAS A RECEBER'],
+      ['Vencimento','Descrição','Cliente','Valor previsto','Status'],
+      ...previsaoPeriodo.aReceber.map(c=>[
+        dataBR(c.data_vencimento),
+        txt(c.descricao,''),
+        txt(c.cliente_nome || c.id_cliente,''),
+        num(c.saldo_aberto ?? c.valor_final ?? c.valor).toFixed(2).replace('.',','),
+        txt(c.status,'PENDENTE')
+      ]),
+      [],
+      ['CONTAS A PAGAR'],
+      ['Vencimento','Descrição','Fornecedor','Plano de conta','Valor previsto','Status'],
+      ...previsaoPeriodo.aPagar.map(c=>[
+        dataBR(c.data_vencimento),
+        txt(c.descricao,''),
+        txt(c.fornecedor,''),
+        txt(c.plano_conta || c.centro_custo,''),
+        num(c.saldo_aberto ?? c.valor_final ?? c.valor).toFixed(2).replace('.',','),
+        txt(c.status,'PENDENTE')
+      ])
+    ]
+    const csv='\ufeff'+linhas.map(l=>l.map(csvCampo).join(';')).join('\n')
+    const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'})
+    const url=URL.createObjectURL(blob)
+    const a=document.createElement('a')
+    a.href=url
+    a.download=`previsao-financeira-${relInicio}-a-${relFim}.csv`
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url)
+    setSucesso('Relatório de previsão exportado em CSV.')
+  }
+
+  function imprimirPrevisao() {
+    if (!relInicio || !relFim || relInicio > relFim) { setErro('Revise o período do relatório.'); return }
+    const linhasReceber = previsaoPeriodo.aReceber.map(c=>`<tr><td>${dataBR(c.data_vencimento)}</td><td>${txt(c.descricao,'')}</td><td>${txt(c.cliente_nome || c.id_cliente,'')}</td><td style="text-align:right">${moeda(c.saldo_aberto ?? c.valor_final ?? c.valor)}</td></tr>`).join('')
+    const linhasPagar = previsaoPeriodo.aPagar.map(c=>`<tr><td>${dataBR(c.data_vencimento)}</td><td>${txt(c.descricao,'')}</td><td>${txt(c.fornecedor,'')}</td><td style="text-align:right">${moeda(c.saldo_aberto ?? c.valor_final ?? c.valor)}</td></tr>`).join('')
+    const w=window.open('','_blank','width=980,height=760')
+    if(!w){ setErro('O navegador bloqueou a janela de impressão. Libere pop-ups e tente novamente.'); return }
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Previsão Financeira</title><style>
+      body{font-family:Arial,sans-serif;color:#151515;padding:32px}h1{margin:0 0 4px}.muted{color:#666;margin-bottom:22px}
+      .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0 26px}.card{border:1px solid #ddd;border-radius:10px;padding:14px}
+      .card span{font-size:11px;color:#666;text-transform:uppercase}.card strong{display:block;font-size:22px;margin-top:7px}
+      table{width:100%;border-collapse:collapse;margin:10px 0 26px}th,td{border-bottom:1px solid #e5e5e5;padding:8px;text-align:left;font-size:12px}
+      th{background:#f7f7f7}@media print{body{padding:0}.no-print{display:none}}
+    </style></head><body>
+      <h1>AVANTE CX — Previsão Financeira</h1><div class="muted">Período: ${dataBR(relInicio)} a ${dataBR(relFim)}</div>
+      <div class="cards"><div class="card"><span>A receber</span><strong>${moeda(previsaoPeriodo.totalReceber)}</strong></div><div class="card"><span>A pagar</span><strong>${moeda(previsaoPeriodo.totalPagar)}</strong></div><div class="card"><span>Saldo previsto</span><strong>${moeda(previsaoPeriodo.saldoPrevisto)}</strong></div></div>
+      <h2>Contas a receber</h2><table><thead><tr><th>Vencimento</th><th>Descrição</th><th>Cliente</th><th>Valor previsto</th></tr></thead><tbody>${linhasReceber || '<tr><td colspan="4">Nenhuma conta prevista.</td></tr>'}</tbody></table>
+      <h2>Contas a pagar</h2><table><thead><tr><th>Vencimento</th><th>Descrição</th><th>Fornecedor</th><th>Valor previsto</th></tr></thead><tbody>${linhasPagar || '<tr><td colspan="4">Nenhuma conta prevista.</td></tr>'}</tbody></table>
+      <script>window.onload=()=>window.print()<\/script></body></html>`)
+    w.document.close()
+  }
 
   function novoBanco() {
     setBancoEditId('')
@@ -778,7 +878,7 @@ export default function FinanceiroPage() {
   const btnNovo = aba==='receber'?'+ Nova conta a receber':aba==='pagar'?'+ Nova conta a pagar':'+ Novo lançamento'
 
   return <div className="page-shell fin-page">
-    <div className="page-heading fin-heading"><div><p className="eyebrow pink">FINANCEIRO V2.0</p><h1>Financeiro</h1><p>Contas a receber, contas a pagar, fluxo de caixa e Banco Inter conectados à API Node/PostgreSQL.</p></div><div className="fin-head-actions"><button className="secondary-button" onClick={carregar}>Atualizar</button><button className="secondary-button" onClick={abrirBancos}>Bancos / Contas</button><button className="secondary-button" onClick={abrirTransferencia}>Transferir entre contas</button><button className="secondary-button" onClick={abrirBackup}>Backup do Sistema</button>{aba==='receber'&&<button className="secondary-button" onClick={abrirLoteReceber}>+ Várias parcelas</button>}{aba==='pagar'&&<button className="secondary-button" onClick={abrirLotePagar}>+ Várias contas a pagar</button>}<button className="primary-button" onClick={abrirNovo}>{btnNovo}</button></div></div>
+    <div className="page-heading fin-heading"><div><p className="eyebrow pink">FINANCEIRO V2.0</p><h1>Financeiro</h1><p>Contas a receber, contas a pagar, fluxo de caixa e Banco Inter conectados à API Node/PostgreSQL.</p></div><div className="fin-head-actions"><button className="secondary-button" onClick={carregar}>Atualizar</button><button className="secondary-button" onClick={abrirBancos}>Bancos / Contas</button><button className="secondary-button" onClick={abrirTransferencia}>Transferir entre contas</button><button className="secondary-button" onClick={abrirRelatorioPrevisao}>Relatório de previsão</button><button className="secondary-button" onClick={abrirBackup}>Backup do Sistema</button>{aba==='receber'&&<button className="secondary-button" onClick={abrirLoteReceber}>+ Várias parcelas</button>}{aba==='pagar'&&<button className="secondary-button" onClick={abrirLotePagar}>+ Várias contas a pagar</button>}<button className="primary-button" onClick={abrirNovo}>{btnNovo}</button></div></div>
 
     {erro && <div className="form-message error">{erro}</div>}
     {sucesso && <div className="form-message success">{sucesso}</div>}
@@ -936,6 +1036,51 @@ export default function FinanceiroPage() {
 
 
 
+    {modal==='previsao' && <Modal
+      title="Relatório de previsão financeira"
+      eyebrow="PREVISÃO POR PERÍODO"
+      onClose={()=>setModal('')}
+      onSave={exportarPrevisaoCSV}
+      saving={false}
+      saveLabel="Baixar CSV"
+    >
+      <div className="fin-form-grid">
+        <Field label="De"><input type="date" value={relInicio} onChange={e=>setRelInicio(e.target.value)}/></Field>
+        <Field label="Até"><input type="date" value={relFim} onChange={e=>setRelFim(e.target.value)}/></Field>
+
+        <div className="fin-full" style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:12,marginTop:4}}>
+          <div className="fin-kpi"><span>PREVISÃO A RECEBER</span><strong>{moeda(previsaoPeriodo.totalReceber)}</strong><small>{previsaoPeriodo.aReceber.length} conta(s)</small></div>
+          <div className="fin-kpi"><span>PREVISÃO A PAGAR</span><strong>{moeda(previsaoPeriodo.totalPagar)}</strong><small>{previsaoPeriodo.aPagar.length} conta(s)</small></div>
+          <div className="fin-kpi"><span>SALDO PREVISTO</span><strong>{moeda(previsaoPeriodo.saldoPrevisto)}</strong><small>Receber − pagar</small></div>
+        </div>
+
+        <div className="fin-full fin-inter-help">
+          O relatório considera contas em aberto ou parciais com vencimento dentro do período informado. Contas pagas e canceladas não entram na previsão.
+        </div>
+
+        <div className="fin-full" style={{display:'flex',justifyContent:'flex-end'}}>
+          <button type="button" className="secondary-button" onClick={imprimirPrevisao}>Imprimir / salvar em PDF</button>
+        </div>
+
+        <div className="fin-full fin-bank-list">
+          <div className="fin-lote-head"><strong>Próximos recebimentos</strong><span>{previsaoPeriodo.aReceber.length}</span></div>
+          {previsaoPeriodo.aReceber.slice(0,8).map(c=><div className="fin-bank-row" key={idReceber(c)}>
+            <div><b>{txt(c.descricao)}</b><small>{dataBR(c.data_vencimento)} • {txt(c.cliente_nome || c.id_cliente,'Sem cliente')}</small></div>
+            <strong>{moeda(c.saldo_aberto ?? c.valor_final ?? c.valor)}</strong>
+          </div>)}
+          {!previsaoPeriodo.aReceber.length&&<p>Nenhum recebimento previsto no período.</p>}
+        </div>
+
+        <div className="fin-full fin-bank-list">
+          <div className="fin-lote-head"><strong>Próximos pagamentos</strong><span>{previsaoPeriodo.aPagar.length}</span></div>
+          {previsaoPeriodo.aPagar.slice(0,8).map(c=><div className="fin-bank-row" key={idPagar(c)}>
+            <div><b>{txt(c.descricao)}</b><small>{dataBR(c.data_vencimento)} • {txt(c.fornecedor,'Sem fornecedor')}</small></div>
+            <strong>{moeda(c.saldo_aberto ?? c.valor_final ?? c.valor)}</strong>
+          </div>)}
+          {!previsaoPeriodo.aPagar.length&&<p>Nenhum pagamento previsto no período.</p>}
+        </div>
+      </div>
+    </Modal>}
 
 
     {modal==='backup' && <Modal
