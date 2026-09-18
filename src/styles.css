@@ -1213,7 +1213,7 @@ button, input { font: inherit; }
  linear-gradient(#f5f7fb,#f4f6fa)}
 .sidebar{padding:18px 12px;gap:14px;box-shadow:8px 0 30px rgba(0,0,0,.08)}
 .sidebar-section-label{padding:8px 10px 2px;color:#697386;font-size:8px;font-weight:800;letter-spacing:.18em}
-.sidebar-footer{margin-top:auto;display:grid;gap:8px}.sidebar-version{display:flex;justify-content:space-between;align-items:center;border-top:1px solid rgba(255,255,255,.08);padding:14px 10px 4px;color:#808b9d;font-size:9px}.sidebar-version b{color:var(--av-pink)}
+.sidebar-footer{margin-top:auto;display:grid;gap:8px}.sidebar-version{display:flex;flex-direction:column;align-items:flex-start;gap:3px;border-top:1px solid rgba(255,255,255,.08);padding:14px 10px 4px;color:#808b9d}.sidebar-version-title{font-size:9px;font-weight:700;letter-spacing:.06em;color:#9aa4b3}.sidebar-version-developer{font-size:8px;font-weight:400;color:#667085;letter-spacing:.02em}
 .menu-link{font-size:12px;font-weight:650;transition:.18s ease}.menu-link:hover{transform:translateX(2px);background:rgba(233,30,99,.16)}.menu-link.active{box-shadow:inset 0 0 0 1px rgba(255,255,255,.85),0 8px 22px rgba(233,30,99,.17)}
 .topbar{min-height:66px;border-bottom:1px solid rgba(255,255,255,.07);padding:0 22px}.topbar-meta{display:flex;align-items:center;gap:10px}.topbar-clock{display:flex;align-items:center;gap:6px;color:#9da6b6;font-size:11px}.topbar-user strong{font-size:12px}.content{padding:22px 24px 40px;max-width:1800px;width:100%;margin:0 auto}
 .page-heading{margin-bottom:18px}.page-heading h1{font-size:27px;letter-spacing:-.03em}.page-heading p{font-size:12px}.eyebrow.pink{color:var(--av-pink)}
