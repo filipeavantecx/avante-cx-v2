@@ -10,15 +10,60 @@ import {
 } from '../services/api'
 import Avatar, { getPhotoSource, imageFileToOptimizedDataUrl } from '../components/Avatar'
 
-const perms=['PODE_DASHBOARD','PODE_CLIENTES','PODE_JORNADA','PODE_FINANCEIRO','PODE_PRODUTOS','PODE_AGENDA','PODE_FUNCIONARIOS','PODE_RELATORIOS','PODE_CONFIGURACOES','PODE_USUARIOS']
+const perms=[
+  'PODE_DASHBOARD','PODE_CLIENTES','PODE_CLIENTES_FOTOS','PODE_PORTAL_CLIENTES','PODE_CLIENTE_360',
+  'PODE_JORNADA','PODE_FUNIL','PODE_FINANCEIRO','PODE_PRODUTOS','PODE_AGENDA',
+  'PODE_ANIVERSARIANTES','PODE_CHAT','PODE_WHATSAPP','PODE_FUNCIONARIOS','PODE_PONTO',
+  'PODE_RELATORIOS','PODE_METAS','PODE_AVANTE_IA','PODE_CONFIGURACOES','PODE_USUARIOS','PODE_SEGURANCA'
+]
+
+const rotulosPermissoes={
+  PODE_DASHBOARD:'Dashboard',
+  PODE_CLIENTES:'Clientes',
+  PODE_CLIENTES_FOTOS:'Fotos dos Clientes',
+  PODE_PORTAL_CLIENTES:'Portal do Cliente',
+  PODE_CLIENTE_360:'Cliente 360°',
+  PODE_JORNADA:'Jornada',
+  PODE_FUNIL:'Funil Comercial',
+  PODE_FINANCEIRO:'Financeiro',
+  PODE_PRODUTOS:'Produtos / Serviços',
+  PODE_AGENDA:'Agenda',
+  PODE_ANIVERSARIANTES:'Aniversariantes',
+  PODE_CHAT:'Chat',
+  PODE_WHATSAPP:'WhatsApp',
+  PODE_FUNCIONARIOS:'Funcionários',
+  PODE_PONTO:'Ponto AVANTE',
+  PODE_RELATORIOS:'Relatórios',
+  PODE_METAS:'Metas',
+  PODE_AVANTE_IA:'AVANTE IA',
+  PODE_CONFIGURACOES:'Configurações',
+  PODE_USUARIOS:'Usuários e Acessos',
+  PODE_SEGURANCA:'Segurança'
+}
+
+const basePerms=(v=false)=>Object.fromEntries(perms.map(p=>[p,v]))
+const herdar=(base,extras={})=>({...basePerms(false),...base,...extras})
 
 const perfilPadrao={
-  ADMINISTRADOR:{PODE_DASHBOARD:true,PODE_CLIENTES:true,PODE_JORNADA:true,PODE_FINANCEIRO:true,PODE_PRODUTOS:true,PODE_AGENDA:true,PODE_FUNCIONARIOS:true,PODE_RELATORIOS:true,PODE_CONFIGURACOES:true,PODE_USUARIOS:true},
-  GESTOR:{PODE_DASHBOARD:true,PODE_CLIENTES:true,PODE_JORNADA:true,PODE_FINANCEIRO:true,PODE_PRODUTOS:true,PODE_AGENDA:true,PODE_FUNCIONARIOS:true,PODE_RELATORIOS:true,PODE_CONFIGURACOES:true,PODE_USUARIOS:false},
-  MENTOR:{PODE_DASHBOARD:true,PODE_CLIENTES:true,PODE_JORNADA:true,PODE_FINANCEIRO:false,PODE_PRODUTOS:true,PODE_AGENDA:true,PODE_FUNCIONARIOS:false,PODE_RELATORIOS:false,PODE_CONFIGURACOES:false,PODE_USUARIOS:false},
-  FINANCEIRO:{PODE_DASHBOARD:true,PODE_CLIENTES:false,PODE_JORNADA:false,PODE_FINANCEIRO:true,PODE_PRODUTOS:false,PODE_AGENDA:true,PODE_FUNCIONARIOS:false,PODE_RELATORIOS:true,PODE_CONFIGURACOES:false,PODE_USUARIOS:false},
-  COLABORADOR:{PODE_DASHBOARD:true,PODE_CLIENTES:true,PODE_JORNADA:true,PODE_FINANCEIRO:false,PODE_PRODUTOS:false,PODE_AGENDA:true,PODE_FUNCIONARIOS:false,PODE_RELATORIOS:false,PODE_CONFIGURACOES:false,PODE_USUARIOS:false},
-  VISUALIZADOR:{PODE_DASHBOARD:true,PODE_CLIENTES:true,PODE_JORNADA:false,PODE_FINANCEIRO:false,PODE_PRODUTOS:false,PODE_AGENDA:true,PODE_FUNCIONARIOS:false,PODE_RELATORIOS:true,PODE_CONFIGURACOES:false,PODE_USUARIOS:false}
+  ADMINISTRADOR:basePerms(true),
+  GESTOR:herdar(basePerms(true),{PODE_USUARIOS:false,PODE_SEGURANCA:false}),
+  MENTOR:herdar({},{
+    PODE_DASHBOARD:true,PODE_CLIENTES:true,PODE_CLIENTES_FOTOS:true,PODE_PORTAL_CLIENTES:true,PODE_CLIENTE_360:true,
+    PODE_JORNADA:true,PODE_FUNIL:true,PODE_PRODUTOS:true,PODE_AGENDA:true,PODE_ANIVERSARIANTES:true,
+    PODE_CHAT:true,PODE_WHATSAPP:true,PODE_AVANTE_IA:true
+  }),
+  FINANCEIRO:herdar({},{
+    PODE_DASHBOARD:true,PODE_FINANCEIRO:true,PODE_AGENDA:true,PODE_CHAT:true,PODE_WHATSAPP:true,
+    PODE_RELATORIOS:true,PODE_METAS:true,PODE_AVANTE_IA:true
+  }),
+  COLABORADOR:herdar({},{
+    PODE_DASHBOARD:true,PODE_CLIENTES:true,PODE_CLIENTES_FOTOS:true,PODE_PORTAL_CLIENTES:true,PODE_CLIENTE_360:true,
+    PODE_JORNADA:true,PODE_FUNIL:true,PODE_AGENDA:true,PODE_ANIVERSARIANTES:true,PODE_CHAT:true,PODE_WHATSAPP:true,PODE_AVANTE_IA:true
+  }),
+  VISUALIZADOR:herdar({},{
+    PODE_DASHBOARD:true,PODE_CLIENTES:true,PODE_CLIENTES_FOTOS:true,PODE_PORTAL_CLIENTES:true,PODE_CLIENTE_360:true,
+    PODE_AGENDA:true,PODE_ANIVERSARIANTES:true,PODE_CHAT:true,PODE_WHATSAPP:true,PODE_RELATORIOS:true,PODE_METAS:true,PODE_AVANTE_IA:true
+  })
 }
 
 const criarNovo=()=>({
@@ -129,10 +174,7 @@ export default function UsuariosPage(){
     setEd({
       ...ed,
       perfil,
-      permissoes:{
-        ...base,
-        PODE_AGENDA:true
-      }
+      permissoes:{...base}
     })
   }
 
@@ -197,8 +239,7 @@ export default function UsuariosPage(){
         idFuncionario:ed.idFuncionario,
         senhaTemporaria:
           ed.senhaTemporaria||'',
-        ...ed.permissoes,
-        PODE_AGENDA:true
+        ...ed.permissoes
       }
 
       if(ed.fotoPendente || ed.removerFoto){
@@ -715,28 +756,19 @@ export default function UsuariosPage(){
               <label key={p}>
                 <input
                   type="checkbox"
-                  disabled={p==='PODE_AGENDA'}
-                  checked={
-                    p==='PODE_AGENDA'||
-                    ed.permissoes?.[p]===true
-                  }
+                  checked={ed.permissoes?.[p]===true}
                   onChange={e=>
                     setEd({
                       ...ed,
                       permissoes:{
                         ...(ed.permissoes||{}),
-                        [p]:e.target.checked,
-                        PODE_AGENDA:true
+                        [p]:e.target.checked
                       }
                     })
                   }
                 />
 
-                {
-                  p
-                    .replace('PODE_','')
-                    .replaceAll('_',' ')
-                }
+                {rotulosPermissoes[p]||p.replace('PODE_','').replaceAll('_',' ')}
               </label>
             )}
           </div>
