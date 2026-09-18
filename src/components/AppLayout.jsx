@@ -31,6 +31,7 @@ import { useAuth } from '../context/AuthContext'
 import BrandLogo from './BrandLogo'
 import Avatar, { getPhotoSource } from './Avatar'
 import { ChatNotificationCenter, ChatNotificationSettings } from './ChatNotifications'
+import PlatformNotifications from './PlatformNotifications'
 
 const menu = [
   ['/', 'Dashboard', Gauge, 'PODE_DASHBOARD'],
@@ -153,6 +154,8 @@ export default function AppLayout() {
             <span className="profile-pill">
               {user?.perfil || user?.PERFIL || 'SEM PERFIL'}
             </span>
+
+            <PlatformNotifications />
 
             <button
               type="button"
