@@ -115,8 +115,8 @@ export default function AppLayout() {
 
         <div className="sidebar-footer">
           <div className="sidebar-version">
-            <span>AVANTE CX</span>
-            <b>v3.0</b>
+            <span className="sidebar-version-title">AVANTE CX 2026</span>
+            <span className="sidebar-version-developer">Developed by Filipe Costa</span>
           </div>
         </div>
       </aside>
