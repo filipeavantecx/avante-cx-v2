@@ -22,7 +22,8 @@ import {
   MonitorSmartphone,
   Camera,
   MessageCircle,
-  Bell
+  Bell,
+  Network
 } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
@@ -51,6 +52,7 @@ const menu = [
   ['/metas', 'Metas', Target, 'PODE_METAS'],
   ['/avante-ia', 'AVANTE IA', Bot, 'PODE_AVANTE_IA'],
   ['/usuarios', 'Usuários e Acessos', ShieldCheck, 'PODE_USUARIOS'],
+  ['/platform-2027', 'Platform 2027', Network, 'PODE_USUARIOS'],
   ['/seguranca', 'Segurança', LockKeyhole, 'PODE_SEGURANCA'],
   ['/configuracoes', 'Configurações', Settings, 'PODE_CONFIGURACOES']
 ]
