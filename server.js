@@ -42,6 +42,10 @@ app.use('/assets', express.static(path.join(dist, 'assets'), {
 
 app.use(express.static(dist, { index: false, maxAge: '1h' }))
 
+app.get('/health', (req, res) => {
+  res.status(200).json({ status: 'ok', sistema: 'AVANTE CX V3', platform: '2027' })
+})
+
 app.get(['/', '/index.html'], (req, res) => {
   res.setHeader('Cache-Control', 'no-store')
   res.sendFile(path.join(dist, 'index.html'))
