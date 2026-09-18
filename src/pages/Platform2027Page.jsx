@@ -6,7 +6,8 @@ import {
   listarIdentidadesPlatform,
   listarAuditoriaPlatform,
   listarNotificacoesPlatform,
-  criarNotificacaoPlatform
+  criarNotificacaoPlatform,
+  criarTicketSsoPlatform
 } from '../services/api'
 import './Platform2027Page.css'
 
@@ -46,6 +47,14 @@ export default function Platform2027Page(){
 
   useEffect(()=>{carregar()},[])
 
+  async function abrirEventos(){
+    setErro('')
+    try{
+      const r=await criarTicketSsoPlatform('avante-eventos')
+      if(r?.url) window.location.href=r.url
+    }catch(e){setErro(e.message)}
+  }
+
   async function sincronizar(){
     setErro('')
     try{
@@ -83,6 +92,7 @@ export default function Platform2027Page(){
         <p>Identidade, auditoria e notificações unificadas sobre o Core V3.</p>
       </div>
       <div className="p27-actions">
+        <button onClick={abrirEventos}><ShieldCheck size={15}/>Abrir AVANTE Eventos</button>
         <button onClick={sincronizar}><UsersRound size={15}/>Sincronizar identidades</button>
         <button onClick={carregar}><RefreshCw size={15}/>Atualizar</button>
       </div>
