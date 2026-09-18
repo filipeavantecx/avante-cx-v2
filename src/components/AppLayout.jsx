@@ -42,6 +42,7 @@ const menu = [
   ['/agenda', 'Agenda', CalendarDays, 'PODE_AGENDA'],
   ['/aniversariantes', 'Aniversariantes', CakeSlice, 'PODE_CLIENTES'],
   ['/chat', 'Chat', MessageCircle, null],
+  ['/whatsapp', 'WhatsApp', MessageCircle, null],
   ['/financeiro', 'Financeiro', CircleDollarSign, 'PODE_FINANCEIRO'],
   ['/catalogo', 'Produtos / Serviços', PackageOpen, 'PODE_PRODUTOS'],
   ['/funcionarios', 'Funcionários', UsersRound, 'PODE_FUNCIONARIOS'],
