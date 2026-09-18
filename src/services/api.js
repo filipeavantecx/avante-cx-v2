@@ -368,3 +368,5 @@ export async function criarNotificacaoPlatform(dados){ return apiFetch('/platfor
 export async function marcarNotificacaoPlatformLida(id){ return apiFetch('/platform/notifications/'+encodeURIComponent(id)+'/read',{method:'PATCH',body:'{}'}) }
 
 export async function criarTicketSsoPlatform(target='avante-eventos'){ return apiFetch('/platform/sso/ticket',{method:'POST',body:JSON.stringify({target})}) }
+
+export async function feedNotificacoesPlatform(){ return apiFetch('/platform/notifications/feed') }
