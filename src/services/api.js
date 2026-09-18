@@ -356,3 +356,13 @@ export async function enviarWhatsAppMensagem(dados) {
     body: JSON.stringify(dados)
   })
 }
+
+
+// AVANTE Platform 2027
+export async function statusPlatform2027(){ return apiFetch('/platform/status') }
+export async function sincronizarIdentidadesPlatform(){ return apiFetch('/platform/sync-identities',{method:'POST',body:'{}'}) }
+export async function listarIdentidadesPlatform(q=''){ return apiFetch('/platform/identities'+(q?'?q='+encodeURIComponent(q):'')) }
+export async function listarAuditoriaPlatform(source=''){ return apiFetch('/platform/audit'+(source?'?source='+encodeURIComponent(source):'')) }
+export async function listarNotificacoesPlatform(){ return apiFetch('/platform/notifications') }
+export async function criarNotificacaoPlatform(dados){ return apiFetch('/platform/notifications',{method:'POST',body:JSON.stringify(dados)}) }
+export async function marcarNotificacaoPlatformLida(id){ return apiFetch('/platform/notifications/'+encodeURIComponent(id)+'/read',{method:'PATCH',body:'{}'}) }
