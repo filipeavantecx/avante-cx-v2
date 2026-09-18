@@ -25,5 +25,8 @@
     "typescript": "^5.7.2",
     "vite": "^6.0.7",
     "@capacitor/push-notifications": "^8.0.0"
+  },
+  "engines": {
+    "node": ">=22.0.0"
   }
 }
