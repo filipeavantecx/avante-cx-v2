@@ -44,7 +44,7 @@ function FingerprintIcon() {
 }
 
 export default function LoginPage() {
-  const { login, authenticated } = useAuth()
+  const { login, completeMfa, authenticated } = useAuth()
   const [identificador, setIdentificador] = useState('')
   const [senha, setSenha] = useState('')
   const [remember, setRemember] = useState(false)
@@ -54,6 +54,8 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false)
   const [biometriaDisponivel, setBiometriaDisponivel] = useState(false)
   const [biometriaSalva, setBiometriaSalva] = useState(false)
+  const [mfa, setMfa] = useState(null)
+  const [mfaCode, setMfaCode] = useState('')
 
   useEffect(() => {
     let active = true
@@ -121,7 +123,25 @@ export default function LoginPage() {
 
     try {
       const usuario = identificador.trim()
-      await login(usuario, senha, remember)
+
+      if (mfa?.challengeId) {
+        await completeMfa(mfa.challengeId, mfaCode, remember)
+        setMfa(null)
+        setMfaCode('')
+        await oferecerBiometria(usuario, senha)
+        return
+      }
+
+      const data = await login(usuario, senha, remember)
+      if (data?.mfaRequired) {
+        setMfa({
+          challengeId:data.challengeId,
+          emailDestino:data.emailDestino || 'seu e-mail'
+        })
+        setInfo('Enviamos um código de segurança para ' + (data.emailDestino || 'seu e-mail') + '.')
+        return
+      }
+
       await oferecerBiometria(usuario, senha)
     } catch (err) {
       setError(err?.message || 'Não foi possível entrar.')
@@ -165,7 +185,17 @@ export default function LoginPage() {
         throw new Error('Credenciais biométricas não encontradas.')
       }
 
-      await login(credentials.username, credentials.password, true)
+      const data = await login(credentials.username, credentials.password, true)
+      if (data?.mfaRequired) {
+        setIdentificador(credentials.username)
+        setSenha(credentials.password)
+        setRemember(true)
+        setMfa({
+          challengeId:data.challengeId,
+          emailDestino:data.emailDestino || 'seu e-mail'
+        })
+        setInfo('Biometria confirmada. Digite agora o código enviado para ' + (data.emailDestino || 'seu e-mail') + '.')
+      }
     } catch (err) {
       const msg = String(err?.message || '')
       if (/cancel|canceled|cancelado|user_cancel/i.test(msg)) {
@@ -202,6 +232,26 @@ export default function LoginPage() {
           </header>
 
           <div className="login-v2-fields">
+            {mfa ? (
+              <label className="login-v2-field">
+                <span className="sr-only">Código de segurança</span>
+                <span className="login-v2-field-icon"><LockIcon /></span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  maxLength={6}
+                  value={mfaCode}
+                  onChange={event => setMfaCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                  autoComplete="one-time-code"
+                  placeholder="Código de 6 dígitos"
+                  required
+                  disabled={busy}
+                  autoFocus
+                />
+              </label>
+            ) : (
+              <>
             <label className="login-v2-field">
               <span className="sr-only">E-mail ou login</span>
               <span className="login-v2-field-icon"><MailIcon /></span>
@@ -238,9 +288,11 @@ export default function LoginPage() {
                 <EyeIcon hidden={showPassword} />
               </button>
             </label>
+              </>
+            )}
           </div>
 
-          <div className="login-v2-options">
+          {!mfa ? <div className="login-v2-options">
             <label className="login-v2-remember">
               <input
                 type="checkbox"
@@ -255,17 +307,17 @@ export default function LoginPage() {
             <button className="login-v2-link" type="button" onClick={orientarRecuperacao}>
               Esqueceu sua senha?
             </button>
-          </div>
+          </div> : null}
 
           {error ? <div className="login-v2-message login-v2-message-error" role="alert">{error}</div> : null}
           {info ? <div className="login-v2-message login-v2-message-info" role="status">{info}</div> : null}
 
           <button className="login-v2-submit" type="submit" disabled={busy}>
-            <span>{busy ? 'Entrando...' : 'Entrar'}</span>
+            <span>{busy ? (mfa ? 'Validando...' : 'Entrando...') : (mfa ? 'Confirmar código' : 'Entrar')}</span>
             <span className="login-v2-arrow" aria-hidden="true">→</span>
           </button>
 
-          {biometriaDisponivel && biometriaSalva ? (
+          {!mfa && biometriaDisponivel && biometriaSalva ? (
             <button
               className="login-v2-submit"
               style={{ marginTop: 10 }}
