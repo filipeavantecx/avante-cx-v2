@@ -85,6 +85,13 @@ export async function loginCrm(identificador, senha) {
   })
 }
 
+export async function verificarMfaCrm(challengeId, code) {
+  return apiFetch('/auth/crm-login/mfa', {
+    method: 'POST',
+    body: JSON.stringify({ challengeId, code })
+  })
+}
+
 export async function meCrm() {
   return apiFetch('/auth/crm-me')
 }
