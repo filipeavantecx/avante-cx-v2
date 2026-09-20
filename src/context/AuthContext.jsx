@@ -9,6 +9,7 @@ import {
   clearToken,
   getToken,
   loginCrm,
+  verificarMfaCrm,
   meCrm,
   definirSenhaPrimeiroAcesso,
   saveToken
@@ -58,8 +59,24 @@ export function AuthProvider({ children }) {
   async function login(identificador, senha, remember) {
     const data = await loginCrm(identificador, senha)
 
+    if (data?.mfaRequired) {
+      return data
+    }
+
     if (!data?.sessionToken) {
       throw new Error('O servidor não retornou uma sessão válida.')
+    }
+
+    saveToken(data.sessionToken, remember)
+    setUser(data.usuario || null)
+    return data
+  }
+
+  async function completeMfa(challengeId, code, remember) {
+    const data = await verificarMfaCrm(challengeId, code)
+
+    if (!data?.sessionToken) {
+      throw new Error('O servidor não retornou uma sessão válida após o MFA.')
     }
 
     saveToken(data.sessionToken, remember)
@@ -90,6 +107,7 @@ export function AuthProvider({ children }) {
       user,
       loading,
       login,
+      completeMfa,
       concluirPrimeiroAcesso,
       logout,
       authenticated: !!user
