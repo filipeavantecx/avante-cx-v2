@@ -9,7 +9,11 @@ import {
   atualizarAtividadeJornada,
   criarSessaoJornada,
   obterCliente,
-  atualizarCliente
+  atualizarCliente,
+  anexarArquivoCliente,
+  listarMateriaisPortalCliente,
+  criarMaterialPortalCliente,
+  excluirMaterialPortalCliente
 } from '../services/api'
 
 function texto(v, fallback = '—') {
@@ -55,12 +59,20 @@ const sessaoVazia = {
   PAUTA: '', RESUMO: '', STATUS: 'AGENDADA', OBSERVACOES: ''
 }
 
+function formatarTamanho(v) {
+  const n=Number(v||0)
+  if(!n) return '—'
+  if(n<1024) return `${n} B`
+  if(n<1024*1024) return `${(n/1024).toFixed(1)} KB`
+  return `${(n/1024/1024).toFixed(1)} MB`
+}
+
 function Modal({ titulo, children, onClose, onSave, salvando, saveLabel = 'Salvar' }) {
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="client-modal client-form-modal journey-modal">
         <div className="client-modal-header">
-          <div><p className="eyebrow">JORNADA V2.0</p><h2>{titulo}</h2></div>
+          <div><p className="eyebrow">JORNADA 3.0</p><h2>{titulo}</h2></div>
           <button className="modal-close" onClick={onClose} type="button">×</button>
         </div>
         {children}
@@ -92,6 +104,10 @@ export default function JornadaPage() {
   const [metaForm, setMetaForm] = useState(metaVazia)
   const [atividadeForm, setAtividadeForm] = useState(atividadeVazia)
   const [sessaoForm, setSessaoForm] = useState(sessaoVazia)
+  const [materiais, setMateriais] = useState([])
+  const [materialTitulo, setMaterialTitulo] = useState('')
+  const [materialCategoria, setMaterialCategoria] = useState('Material')
+  const [materialArquivo, setMaterialArquivo] = useState(null)
   const [resumoForm, setResumoForm] = useState({ etapa_jornada: '', health_score: 0, objetivo_principal: '', meta_principal: '', mentor_consultor: '', proxima_sessao: '' })
 
   useEffect(() => {
@@ -115,8 +131,15 @@ export default function JornadaPage() {
   async function carregarJornada(id = clienteId) {
     if (!id) return
     setLoading(true); setErro('')
-    try { setDados(await resumoJornadaCliente(id)) }
-    catch (e) { setDados(null); setErro(e?.message || 'Não foi possível carregar a jornada.') }
+    try {
+      const [jornada,mats]=await Promise.all([
+        resumoJornadaCliente(id),
+        listarMateriaisPortalCliente(id).catch(()=>({materiais:[]}))
+      ])
+      setDados(jornada)
+      setMateriais(Array.isArray(mats?.materiais)?mats.materiais:[])
+    }
+    catch (e) { setDados(null); setMateriais([]); setErro(e?.message || 'Não foi possível carregar a jornada.') }
     finally { setLoading(false) }
   }
 
@@ -135,6 +158,43 @@ export default function JornadaPage() {
   function abrirNovaAtividade() { setAtividadeForm({ ...atividadeVazia }); setModal('atividade-nova') }
   function abrirEditarAtividade(a) { setAtividadeForm({ ...atividadeVazia, ...a, PRAZO: dataInput(a.PRAZO) }); setModal('atividade-editar') }
   function abrirNovaSessao() { setSessaoForm({ ...sessaoVazia, DATA: dataInput(c.PROXIMA_SESSAO), MENTOR_CONSULTOR: c.MENTOR_CONSULTOR || '' }); setModal('sessao-nova') }
+  function abrirNovoMaterial() {
+    setMaterialTitulo('')
+    setMaterialCategoria('Material')
+    setMaterialArquivo(null)
+    setModal('material-novo')
+  }
+
+  async function salvarMaterial() {
+    if(!materialTitulo.trim()){setErro('Informe o título do material.');return}
+    if(!materialArquivo){setErro('Selecione um arquivo.');return}
+    setSalvando(true);setErro('');setSucesso('')
+    try{
+      const up=await anexarArquivoCliente(clienteId,materialArquivo,'OUTRO')
+      const anexoId=up?.anexo?.id
+      if(!anexoId) throw new Error('O arquivo foi enviado, mas não foi possível identificá-lo.')
+      await criarMaterialPortalCliente(clienteId,{
+        anexo_id:anexoId,
+        titulo:materialTitulo.trim(),
+        categoria:materialCategoria.trim()||'Material'
+      })
+      setModal('')
+      setSucesso('Material disponibilizado no Portal do Cliente.')
+      await carregarJornada()
+    }catch(e){setErro(e?.data?.erro||e?.message||'Não foi possível disponibilizar o material.')}
+    finally{setSalvando(false)}
+  }
+
+  async function excluirMaterial(m) {
+    if(!window.confirm(`Remover "${m.titulo}" do Portal do Cliente?`)) return
+    setSalvando(true);setErro('');setSucesso('')
+    try{
+      await excluirMaterialPortalCliente(clienteId,m.id)
+      setSucesso('Material removido do Portal do Cliente.')
+      await carregarJornada()
+    }catch(e){setErro(e?.data?.erro||e?.message||'Não foi possível remover o material.')}
+    finally{setSalvando(false)}
+  }
   function abrirResumo() {
     setResumoForm({
       etapa_jornada: c.ETAPA_JORNADA || j.ETAPA_JORNADA || '',
@@ -207,7 +267,7 @@ export default function JornadaPage() {
   return (
     <div className="journey-page">
       <div className="page-heading-row">
-        <div><p className="eyebrow">GESTÃO DA JORNADA</p><h1>Jornada</h1><p className="page-description">Metas, atividades e sessões conectadas à API Node/PostgreSQL.</p></div>
+        <div><p className="eyebrow">GESTÃO DA JORNADA</p><h1>Jornada</h1><p className="page-description">Metas, atividades, sessões e materiais sincronizados com o Portal do Cliente.</p></div>
         {dados && <button className="secondary-button" onClick={() => carregarJornada()}>Atualizar</button>}
       </div>
 
@@ -250,16 +310,19 @@ export default function JornadaPage() {
               <button className={aba === 'metas' ? 'active' : ''} onClick={() => setAba('metas')}>Metas ({metas.length})</button>
               <button className={aba === 'atividades' ? 'active' : ''} onClick={() => setAba('atividades')}>Atividades ({atividades.length})</button>
               <button className={aba === 'sessoes' ? 'active' : ''} onClick={() => setAba('sessoes')}>Sessões ({sessoes.length})</button>
+              <button className={aba === 'materiais' ? 'active' : ''} onClick={() => setAba('materiais')}>Materiais ({materiais.length})</button>
               <div className="journey-tab-spacer" />
               {aba === 'metas' && <button className="journey-add" onClick={abrirNovaMeta}>+ Nova meta</button>}
               {aba === 'atividades' && <button className="journey-add" onClick={abrirNovaAtividade}>+ Nova atividade</button>}
               {aba === 'sessoes' && <button className="journey-add" onClick={abrirNovaSessao}>+ Registrar sessão</button>}
+              {aba === 'materiais' && <button className="journey-add" onClick={abrirNovoMaterial}>+ Novo material</button>}
             </div>
 
             <div className="journey-table-wrap">
               {aba === 'metas' && (metas.length ? <table className="journey-table"><thead><tr><th>Meta</th><th>Prazo</th><th>Progresso</th><th>Status</th><th></th></tr></thead><tbody>{metas.map((m, i) => <tr key={m.ID_META || i}><td><strong>{texto(m.TITULO)}</strong><small>{texto(m.CATEGORIA, '')}</small></td><td>{dataBR(m.DATA_PREVISTA || m.DATA_LIMITE)}</td><td><div className="journey-progress"><div style={{ width: `${Math.max(0, Math.min(100, Number(m.PERCENTUAL_CONCLUSAO || 0)))}%` }} /></div><span>{Number(m.PERCENTUAL_CONCLUSAO || 0)}%</span></td><td><span className={badge(m.STATUS)}>{texto(m.STATUS)}</span></td><td><div style={{display:'flex',gap:8,justifyContent:'flex-end'}}><button className="journey-action" onClick={() => abrirEditarMeta(m)}>Editar</button><button className="journey-action" style={{color:'#b42318',borderColor:'#f0b8b8'}} onClick={() => excluirMeta(m)}>Excluir</button></div></td></tr>)}</tbody></table> : <div className="journey-empty-large">Nenhuma meta cadastrada para este cliente.</div>)}
               {aba === 'atividades' && (atividades.length ? <table className="journey-table"><thead><tr><th>Atividade</th><th>Prazo</th><th>Prioridade</th><th>Status</th><th></th></tr></thead><tbody>{atividades.map((a, i) => <tr key={a.ID_ATIVIDADE || i}><td><strong>{texto(a.TITULO)}</strong><small>{texto(a.CATEGORIA, '')}</small></td><td>{dataBR(a.PRAZO)}</td><td>{texto(a.PRIORIDADE)}</td><td><span className={badge(a.STATUS)}>{texto(a.STATUS)}</span></td><td><button className="journey-action" onClick={() => abrirEditarAtividade(a)}>Editar</button></td></tr>)}</tbody></table> : <div className="journey-empty-large">Nenhuma atividade cadastrada para este cliente.</div>)}
               {aba === 'sessoes' && (sessoes.length ? <table className="journey-table"><thead><tr><th>Data</th><th>Tipo</th><th>Pauta</th><th>Status</th></tr></thead><tbody>{sessoes.map((s, i) => <tr key={s.ID_SESSAO || i}><td><strong>{dataBR(s.DATA)}</strong><small>{texto(s.HORA_INICIO, '')}</small></td><td>{texto(s.TIPO_SESSAO)}</td><td>{texto(s.PAUTA)}</td><td><span className={badge(s.STATUS)}>{texto(s.STATUS)}</span></td></tr>)}</tbody></table> : <div className="journey-empty-large">Nenhuma sessão cadastrada para este cliente.</div>)}
+              {aba === 'materiais' && (materiais.length ? <table className="journey-table"><thead><tr><th>Material</th><th>Categoria</th><th>Arquivo</th><th>Tamanho</th><th>Portal</th><th></th></tr></thead><tbody>{materiais.map((m)=><tr key={m.id}><td><strong>{texto(m.titulo)}</strong><small>{dataBR(m.criado_em)}</small></td><td>{texto(m.categoria,'Material')}</td><td>{texto(m.nome_original)}</td><td>{formatarTamanho(m.tamanho_bytes)}</td><td><span className={m.visivel?'journey-badge journey-ok':'journey-badge journey-neutral'}>{m.visivel?'Disponível':'Oculto'}</span></td><td><button className="journey-action" style={{color:'#b42318',borderColor:'#f0b8b8'}} onClick={()=>excluirMaterial(m)}>Remover</button></td></tr>)}</tbody></table> : <div className="journey-empty-large">Nenhum material disponibilizado para este cliente.</div>)}
             </div>
           </>}
         </section>
@@ -288,6 +351,15 @@ export default function JornadaPage() {
           <Campo label="Status"><select value={atividadeForm.STATUS} onChange={(e) => setAtividadeForm({ ...atividadeForm, STATUS: e.target.value })}><option>PENDENTE</option><option>EM ANDAMENTO</option><option>CONCLUIDA</option><option>CANCELADA</option></select></Campo>
           <Campo label="Responsável" wide><input value={atividadeForm.RESPONSAVEL} onChange={(e) => setAtividadeForm({ ...atividadeForm, RESPONSAVEL: e.target.value })} /></Campo>
           <Campo label="Descrição / Observações" full><textarea value={atividadeForm.DESCRICAO} onChange={(e) => setAtividadeForm({ ...atividadeForm, DESCRICAO: e.target.value })} /></Campo>
+        </div>
+      </Modal>}
+
+      {modal === 'material-novo' && <Modal titulo="Novo material para o Portal" onClose={() => setModal('')} onSave={salvarMaterial} salvando={salvando} saveLabel="Disponibilizar">
+        <div className="client-form-grid">
+          <Campo label="Título" full><input value={materialTitulo} onChange={(e)=>setMaterialTitulo(e.target.value)} placeholder="Ex.: Planejamento Financeiro - Setembro" /></Campo>
+          <Campo label="Categoria"><select value={materialCategoria} onChange={(e)=>setMaterialCategoria(e.target.value)}><option>Material</option><option>PDF</option><option>Planilha</option><option>Apresentação</option><option>Vídeo</option><option>Áudio</option><option>Imagem</option><option>Documento</option><option>Outro</option></select></Campo>
+          <Campo label="Arquivo" wide><input type="file" onChange={(e)=>setMaterialArquivo(e.target.files?.[0]||null)} /></Campo>
+          <div className="client-form-field-full"><small>Formatos aceitos: PDF, Word, Excel, CSV, PowerPoint, imagens, MP4/MOV/WEBM, áudio, TXT e ZIP. Limite: 80 MB.</small></div>
         </div>
       </Modal>}
 
