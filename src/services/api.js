@@ -306,6 +306,7 @@ export async function excluirContaPagar(id) { return apiFetch(`/contas-pagar/${e
 export async function registrarPagamento(id,dados) { return apiFetch(`/contas-pagar/${encodeURIComponent(id)}/pagar`, { method:'POST', body:JSON.stringify(dados) }) }
 export async function listarFluxoCaixa() { return apiFetch('/fluxo-caixa') }
 export async function criarLancamentoFluxo(dados) { return apiFetch('/fluxo-caixa', { method:'POST', body:JSON.stringify(dados) }) }
+export async function atualizarLancamentoFluxo(id,dados) { return apiFetch(`/fluxo-caixa/${encodeURIComponent(id)}`, { method:'PUT', body:JSON.stringify(dados) }) }
 export async function listarBancosFinanceiro() { return apiFetch('/bancos-financeiro') }
 export async function criarBancoFinanceiro(dados) { return apiFetch('/bancos-financeiro', { method:'POST', body:JSON.stringify(dados) }) }
 export async function atualizarBancoFinanceiro(id,dados) { return apiFetch(`/bancos-financeiro/${encodeURIComponent(id)}`, { method:'PUT', body:JSON.stringify(dados) }) }
