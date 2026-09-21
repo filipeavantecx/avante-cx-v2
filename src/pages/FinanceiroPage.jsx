@@ -194,7 +194,7 @@ export default function FinanceiroPage() {
     const pAberto = pagar.filter(c=>!['PAGO','CANCELADO'].includes(String(c.status||'').toUpperCase())).reduce((s,c)=>s+num(c.saldo_aberto ?? c.valor_final ?? c.valor),0)
     const pPago = pagar.reduce((s,c)=>s+num(c.valor_pago),0)
 
-    const saldoContasBancarias = bancos
+    const saldoContas = bancos
       .filter(b=>b.ativo!==false)
       .reduce((total,banco)=>{
         const bancoId=idBanco(banco)
@@ -208,23 +208,12 @@ export default function FinanceiroPage() {
         return total+inicial+movimentos
       },0)
 
-    const dinheiroFisico = fluxo.reduce((saldo,item)=>{
-      const semConta=!String(item.banco_id||'').trim()
-      const emDinheiro=String(item.forma_pagamento||'').trim().toUpperCase()==='DINHEIRO'
-      if(!semConta || !emDinheiro) return saldo
-      const tipo=String(item.tipo||'').toUpperCase()
-      const valor=num(item.valor || item.entrada || item.saida)
-      return tipo==='ENTRADA' ? saldo+valor : tipo==='SAIDA' ? saldo-valor : saldo
-    },0)
-
     return {
       rAberto,
       rPago,
       pAberto,
       pPago,
-      saldoContasBancarias,
-      dinheiroFisico,
-      caixa:saldoContasBancarias+dinheiroFisico
+      caixa:saldoContas
     }
   },[receber,pagar,fluxo,bancos])
 
