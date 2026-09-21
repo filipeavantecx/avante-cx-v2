@@ -878,8 +878,11 @@ export default function FinanceiroPage() {
   }
 
   function abrirInter(c) {
-    const idCli = c?.cliente_id || c?.id_cliente || ''
-    const cli = clientes.find(x => String(clienteId(x)) === String(idCli))
+    const referencias = [c?.cliente_id,c?.id_cliente].filter(Boolean).map(String)
+    const cli = clientes.find(x => {
+      const ids=[x?.id,x?.id_cliente,x?.ID_CLIENTE].filter(Boolean).map(String)
+      return referencias.some(ref=>ids.includes(ref))
+    })
     const cpfCnpjCliente = cli?.cnpj || cli?.CNPJ || cli?.cpf || cli?.CPF || ''
     setInterConta(c)
     setForm({
@@ -887,9 +890,9 @@ export default function FinanceiroPage() {
       email: c?.inter_pagador_email || cli?.email || cli?.EMAIL || '',
       telefone: c?.inter_pagador_telefone || cli?.telefone || cli?.TELEFONE || cli?.whatsapp || cli?.WHATSAPP || '',
       endereco: c?.inter_pagador_endereco || cli?.endereco || cli?.ENDERECO || '',
-      numero: c?.inter_pagador_numero || '',
-      complemento: c?.inter_pagador_complemento || '',
-      bairro: c?.inter_pagador_bairro || '',
+      numero: c?.inter_pagador_numero || cli?.numero || cli?.NUMERO || '',
+      complemento: c?.inter_pagador_complemento || cli?.complemento || cli?.COMPLEMENTO || '',
+      bairro: c?.inter_pagador_bairro || cli?.bairro || cli?.BAIRRO || '',
       cidade: c?.inter_pagador_cidade || cli?.cidade || cli?.CIDADE || '',
       uf: c?.inter_pagador_uf || cli?.estado || cli?.ESTADO || cli?.uf || cli?.UF || '',
       cep: c?.inter_pagador_cep || cli?.cep || cli?.CEP || ''
