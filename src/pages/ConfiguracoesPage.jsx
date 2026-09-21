@@ -3,31 +3,50 @@ import { useNavigate } from 'react-router-dom'
 import { CalendarCheck2, CheckCircle2, Database, RefreshCw, ShieldCheck, Wrench } from 'lucide-react'
 import BrandLogo from '../components/BrandLogo'
 import Avatar, { getPhotoSource } from '../components/Avatar'
-import { statusConfiguracaoCrm, listarBancosFinanceiro, statusGoogleAgenda, meCrm } from '../services/api'
+import { statusConfiguracaoCrm, listarBancosFinanceiro, statusGoogleAgenda, meCrm, statusMfaCrm, alterarMfaCrm } from '../services/api'
 
 const rotulos={clientes:'Clientes',leads:'Leads',oportunidades:'Oportunidades',financeiro:'Financeiro',jornada:'Jornada',sessoes:'Sessões',agenda:'Agenda',funcionarios:'Funcionários',usuarios:'Usuários'}
 
 export default function ConfiguracoesPage(){
   const nav=useNavigate()
-  const [d,setD]=useState({status:null,bancos:[],google:null,me:null})
+  const [d,setD]=useState({status:null,bancos:[],google:null,me:null,mfa:null})
   const [erro,setErro]=useState('')
   const [teste,setTeste]=useState('')
   const [loading,setLoading]=useState(false)
   async function load(){
     try{
       setLoading(true);setErro('')
-      const [status,bancos,google,me]=await Promise.all([
+      const [status,bancos,google,me,mfa]=await Promise.all([
         statusConfiguracaoCrm(),
         listarBancosFinanceiro().catch(()=>({bancos:[]})),
         statusGoogleAgenda().catch(()=>null),
-        meCrm().catch(()=>null)
+        meCrm().catch(()=>null),
+        statusMfaCrm().catch(()=>null)
       ])
-      setD({status,bancos:bancos.bancos||bancos.itens||[],google,me})
+      setD({status,bancos:bancos.bancos||bancos.itens||[],google,me,mfa})
     }catch(e){setErro(e.message)}finally{setLoading(false)}
   }
   async function testar(){
     try{setTeste('Testando conexões...');await load();setTeste('API, sessão e integrações consultadas com sucesso.')}
     catch{setTeste('Foi encontrada uma inconsistência. Consulte o aviso acima.')}
+  }
+  async function alternarMfa(){
+    if (!d.mfa?.elegivel) return
+    const novoEstado=!d.mfa.ativo
+    const acao=novoEstado?'ativar':'desativar'
+    const confirmado=window.confirm(
+      novoEstado
+        ? 'Deseja ativar a autenticação em dois fatores por código enviado ao e-mail?'
+        : 'Deseja desativar a autenticação em dois fatores? O próximo login não exigirá o código de segurança.'
+    )
+    if(!confirmado) return
+    try{
+      setLoading(true);setErro('');setTeste('')
+      await alterarMfaCrm(novoEstado)
+      const mfa=await statusMfaCrm()
+      setD(prev=>({...prev,mfa}))
+      setTeste(`Autenticação em dois fatores ${acao==='ativar'?'ativada':'desativada'} com sucesso.`)
+    }catch(e){setErro(e.message)}finally{setLoading(false)}
   }
   useEffect(()=>{load()},[])
   const modulos=d.status?.modulos||{}
@@ -42,6 +61,21 @@ export default function ConfiguracoesPage(){
       <article className="panel settings-card"><span className="eyebrow pink">IDENTIDADE VISUAL</span><h2>Marca AVANTE CX</h2><div className="identity-preview identity-preview-brand"><BrandLogo inverse={false}/></div><p className="muted">Logo oficial da experiência AVANTE CX v2.0 aplicada na navegação e nas telas administrativas.</p></article>
       <article className="panel settings-card"><span className="eyebrow pink">GOOGLE AGENDA</span><h2>Integração de reuniões e sessões</h2><div className="integration-status"><CalendarCheck2 size={22}/><div><b>{d.google?.conectado===true||d.google?.ok===true?'Conectado':'Verificar conexão'}</b><span>Calendário sincronizado com a Agenda AVANTE CX.</span></div></div><button className="btn-secondary full" onClick={()=>nav('/agenda')}>Abrir Google Agenda no sistema</button></article>
     </div>
+
+    <article className="panel"><div className="panel-title-row"><div><span className="eyebrow pink">SEGURANÇA</span><h2>Autenticação em dois fatores</h2></div><ShieldCheck size={20}/></div>
+      <div className="settings-lines">
+        <div><span>Status</span><b>{d.mfa?.ativo?'ATIVADA':'DESATIVADA'}</b></div>
+        <div><span>Método</span><b>{d.mfa?.metodo==='EMAIL_OTP'?'Código por e-mail':'Não configurado'}</b></div>
+      </div>
+      <p className="muted">{d.mfa?.elegivel
+        ? (d.mfa?.ativo
+          ? 'Ao entrar no AVANTE CX, além da senha será solicitado um código de segurança enviado ao seu e-mail.'
+          : 'A autenticação em dois fatores está desativada para a sua conta.')
+        : 'Este recurso não está disponível para o seu perfil.'}</p>
+      {d.mfa?.elegivel&&<button className={d.mfa?.ativo?'btn-secondary':'btn-primary'} onClick={alternarMfa} disabled={loading}>
+        <ShieldCheck size={15}/>{d.mfa?.ativo?'Desativar autenticação em 2 fatores':'Ativar autenticação em 2 fatores'}
+      </button>}
+    </article>
 
     <article className="panel"><div className="panel-title-row"><div><span className="eyebrow pink">FERRAMENTAS ADMINISTRATIVAS</span><h2>Ações seguras</h2></div><Wrench size={20}/></div><div className="safe-actions"><button className="btn-secondary" onClick={load}><RefreshCw size={15}/>Atualizar informações</button><button className="btn-secondary" onClick={()=>nav('/')}><Database size={15}/>Atualizar dashboard</button><button className="btn-secondary" onClick={testar}><ShieldCheck size={15}/>Testar módulos</button></div>{teste&&<div className="success-note"><CheckCircle2 size={16}/>{teste}</div>}</article>
 
