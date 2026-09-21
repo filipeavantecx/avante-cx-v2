@@ -106,7 +106,8 @@ function classeStatus(status) {
 
 const receberVazio = {
   cliente_id:'', cliente_nome:'', descricao:'', data_emissao:hoje(), data_vencimento:'', valor:'',
-  categoria:'', competencia:'', forma_pagamento:'', banco_id:'', documento:'', observacoes:''
+  categoria:'', competencia:'', forma_pagamento:'', banco_id:'', documento:'', observacoes:'',
+  multa_percentual:2, juros_mensal_percentual:1
 }
 const pagarVazio = {
   fornecedor:'', descricao:'', data_emissao:hoje(), data_vencimento:'', valor:'', categoria:'',
@@ -151,7 +152,8 @@ export default function FinanceiroPage() {
   const [lote, setLote] = useState({
     cliente_id:'', cliente_nome:'', descricao_base:'', parcela_inicial:1,
     quantidade:3, total_parcelas:3, valor:'', primeiro_vencimento:'',
-    categoria:'', forma_pagamento:'', banco_id:'', documento:'', observacoes:''
+    categoria:'', forma_pagamento:'', banco_id:'', documento:'', observacoes:'',
+    multa_percentual:2, juros_mensal_percentual:1
   })
   const [parcelasLote, setParcelasLote] = useState([])
   const [contasPagarLote, setContasPagarLote] = useState([])
@@ -519,7 +521,8 @@ export default function FinanceiroPage() {
     const inicial = {
       cliente_id:'', cliente_nome:'', descricao_base:'', parcela_inicial:1,
       quantidade:3, total_parcelas:3, valor:'', primeiro_vencimento:'',
-      categoria:'', forma_pagamento:'', banco_id:'', documento:'', observacoes:''
+      categoria:'', forma_pagamento:'', banco_id:'', documento:'', observacoes:'',
+      multa_percentual:2, juros_mensal_percentual:1
     }
     setEditId('')
     setLote(inicial)
@@ -579,7 +582,9 @@ export default function FinanceiroPage() {
         parcela_atual:Number(p.parcela_atual),
         total_parcelas:Number(p.total_parcelas),
         recorrente:true,
-        frequencia:'MENSAL'
+        frequencia:'MENSAL',
+        multa_percentual:2,
+        juros_mensal_percentual:1
       }))
       const r = await criarContasReceberLote(parcelas)
       setSucesso(r?.mensagem || `${parcelas.length} parcelas criadas com sucesso.`)
@@ -681,7 +686,9 @@ export default function FinanceiroPage() {
     try {
       if (modal==='receber') {
         if (!form.descricao || !form.data_vencimento || !(Number(form.valor)>0)) throw new Error('Preencha descrição, vencimento e valor.')
-        editId ? await atualizarContaReceber(editId,form) : await criarContaReceber(form)
+        editId
+          ? await atualizarContaReceber(editId,form)
+          : await criarContaReceber({...form,multa_percentual:2,juros_mensal_percentual:1})
         setSucesso(editId?'Conta a receber atualizada.':'Conta a receber criada.')
       } else if (modal==='pagar') {
         if (!form.descricao || !form.data_vencimento || !(Number(form.valor)>0)) throw new Error('Preencha descrição, vencimento e valor.')
@@ -1011,6 +1018,13 @@ export default function FinanceiroPage() {
       <Field label="Data de emissão"><input type="date" value={String(form.data_emissao||'').slice(0,10)} onChange={e=>setForm({...form,data_emissao:e.target.value})}/></Field>
       <Field label="Vencimento"><input type="date" value={String(form.data_vencimento||'').slice(0,10)} onChange={e=>setForm({...form,data_vencimento:e.target.value})}/></Field>
       <Field label="Valor"><input type="number" step="0.01" min="0" value={form.valor??''} onChange={e=>setForm({...form,valor:e.target.value})}/></Field>
+      {modal==='receber'&&!editId&&<>
+        <Field label="Multa por atraso"><input type="text" value="2%" readOnly disabled /></Field>
+        <Field label="Juros de mora"><input type="text" value="1% ao mês" readOnly disabled /></Field>
+        <div className="fin-full" style={{padding:'10px 12px',border:'1px solid #ead5df',borderRadius:10,background:'#fff8fb',fontSize:12}}>
+          Estes encargos ficam fixos para novas parcelas e são enviados automaticamente ao Banco Inter ao gerar a cobrança. A incidência começa após o vencimento.
+        </div>
+      </>}
       {modal==='pagar' ? <>
         <Field label="Plano de conta">
           <select
