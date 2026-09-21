@@ -1083,6 +1083,11 @@ export default function FinanceiroPage() {
       <Field label="Total de parcelas do contrato"><input type="number" min="1" value={lote.total_parcelas} onChange={e=>{setLote({...lote,total_parcelas:e.target.value});setParcelasLote([])}}/></Field>
       <Field label="Valor por parcela"><input type="number" step="0.01" min="0" value={lote.valor} onChange={e=>{setLote({...lote,valor:e.target.value});setParcelasLote([])}}/></Field>
       <Field label="Primeiro vencimento"><input type="date" value={lote.primeiro_vencimento} onChange={e=>{setLote({...lote,primeiro_vencimento:e.target.value});setParcelasLote([])}}/></Field>
+      <Field label="Multa por atraso"><input type="text" value="2%" readOnly disabled /></Field>
+      <Field label="Juros de mora"><input type="text" value="1% ao mês" readOnly disabled /></Field>
+      <div className="fin-full" style={{padding:'10px 12px',border:'1px solid #ead5df',borderRadius:10,background:'#fff8fb',fontSize:12}}>
+        Regra fixa para todas as novas parcelas: multa de 2% e juros de 1% ao mês, aplicados após o vencimento nas cobranças Banco Inter.
+      </div>
       <Field label="Categoria"><input value={lote.categoria||''} onChange={e=>setLote({...lote,categoria:e.target.value})}/></Field>
       <Field label="Banco / Conta"><select value={lote.banco_id||''} onChange={e=>setLote({...lote,banco_id:e.target.value})}><option value="">Não informado</option>{bancos.filter(b=>b.ativo!==false).map(b=><option key={idBanco(b)} value={idBanco(b)}>{nomeBanco(b)}</option>)}</select></Field>
       <Field label="Forma de pagamento"><select value={lote.forma_pagamento||''} onChange={e=>setLote({...lote,forma_pagamento:e.target.value})}><option value="">Não informada</option><option>PIX</option><option>BOLETO</option><option>CARTAO</option><option>DINHEIRO</option><option>TRANSFERENCIA</option><option>DEBITO_AUTOMATICO</option></select></Field>
