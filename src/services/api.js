@@ -174,6 +174,30 @@ export async function baixarAnexoCliente(clienteId, anexoId, nomeArquivo = 'arqu
   URL.revokeObjectURL(url)
 }
 
+export async function listarMateriaisPortalCliente(clienteId) {
+  return apiFetch(`/portal-admin/clientes/${encodeURIComponent(clienteId)}/materiais`)
+}
+
+export async function criarMaterialPortalCliente(clienteId, dados) {
+  return apiFetch(`/portal-admin/clientes/${encodeURIComponent(clienteId)}/materiais`, {
+    method: 'POST',
+    body: JSON.stringify(dados)
+  })
+}
+
+export async function atualizarMaterialPortalCliente(clienteId, materialId, dados) {
+  return apiFetch(`/portal-admin/clientes/${encodeURIComponent(clienteId)}/materiais/${encodeURIComponent(materialId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(dados)
+  })
+}
+
+export async function excluirMaterialPortalCliente(clienteId, materialId) {
+  return apiFetch(`/portal-admin/clientes/${encodeURIComponent(clienteId)}/materiais/${encodeURIComponent(materialId)}`, {
+    method: 'DELETE'
+  })
+}
+
 export async function visualizarAnexoCliente(clienteId, anexoId) {
   const token = getToken()
   const headers = token ? { Authorization: `Bearer ${token}` } : {}
