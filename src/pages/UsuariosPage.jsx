@@ -320,7 +320,7 @@ export default function UsuariosPage(){
   return <>
     <div className="page-heading row-between">
       <div>
-        <span className="eyebrow">SEGURANÇA V2.0</span>
+        <span className="eyebrow">SEGURANÇA 3.0</span>
         <h1>Usuários e Acessos</h1>
         <p>
           Perfis, foto, vínculo com funcionário, permissões
