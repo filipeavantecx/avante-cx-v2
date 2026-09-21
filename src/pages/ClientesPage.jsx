@@ -114,6 +114,8 @@ const FORM_VAZIO = {
   bairro: '',
   cep: '',
   endereco: '',
+  numero: '',
+  complemento: '',
   instagram: '',
   origem_lead: '',
   responsavel: '',
@@ -148,6 +150,8 @@ const CAMPOS_FORM = [
   ['bairro', 'Bairro', 'text'],
   ['cep', 'CEP', 'text'],
   ['endereco', 'Endereço', 'text'],
+  ['numero', 'Número', 'text'],
+  ['complemento', 'Complemento', 'text'],
   ['instagram', 'Instagram', 'text'],
   ['origem_lead', 'Origem do lead', 'text'],
   ['responsavel', 'Responsável', 'text'],
@@ -369,6 +373,7 @@ export default function ClientesPage() {
         setForm((atual) => ({
           ...atual,
           endereco: data.logradouro || atual.endereco,
+          bairro: data.bairro || atual.bairro,
           cidade: data.localidade || atual.cidade,
           estado: data.uf || atual.estado
         }))
