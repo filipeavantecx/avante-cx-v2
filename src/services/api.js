@@ -96,6 +96,17 @@ export async function meCrm() {
   return apiFetch('/auth/crm-me')
 }
 
+export async function statusMfaCrm() {
+  return apiFetch('/auth/crm-mfa-status')
+}
+
+export async function alterarMfaCrm(ativo) {
+  return apiFetch('/auth/crm-mfa', {
+    method: 'PATCH',
+    body: JSON.stringify({ ativo: Boolean(ativo) })
+  })
+}
+
 export async function definirSenhaPrimeiroAcesso(senha) {
   return apiFetch('/auth/crm-primeiro-acesso/senha', {
     method: 'POST',
