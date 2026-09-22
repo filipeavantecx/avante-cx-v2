@@ -10,6 +10,7 @@ import {
   Settings,
   ShieldCheck,
   UsersRound,
+  ScrollText,
   Waypoints,
   Clock3,
   Menu,
@@ -32,6 +33,7 @@ const menu = [
   ['/funcionarios', 'Funcionários', UsersRound, 'PODE_FUNCIONARIOS'],
   ['/relatorios', 'Relatórios', FileChartColumn, 'PODE_RELATORIOS'],
   ['/usuarios', 'Usuários e Acessos', ShieldCheck, 'PODE_USUARIOS'],
+  ['/auditoria', 'Usuários Conectados / Logs', ScrollText, null, true],
   ['/configuracoes', 'Configurações', Settings, 'PODE_CONFIGURACOES']
 ]
 
@@ -66,7 +68,7 @@ export default function AppLayout() {
         <div className="sidebar-section-label">NAVEGAÇÃO</div>
         <nav>
           {menu
-            .filter(([, , , permissao]) => permissoes[permissao] === true)
+            .filter(([, , , permissao, adminOnly]) => adminOnly ? String(user?.perfil || '').toUpperCase() === 'ADMINISTRADOR' : permissoes[permissao] === true)
             .map(([to, label, Icon]) => (
               <NavLink
                 key={to}
