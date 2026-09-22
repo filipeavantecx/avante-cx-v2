@@ -23,7 +23,8 @@ import {
   Camera,
   MessageCircle,
   Bell,
-  Network
+  Network,
+  ScrollText
 } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
@@ -54,6 +55,7 @@ const menu = [
   ['/avante-ia', 'AVANTE IA', Bot, 'PODE_AVANTE_IA'],
   ['/usuarios', 'Usuários e Acessos', ShieldCheck, 'PODE_USUARIOS'],
   ['/platform-2027', 'Platform 2027', Network, 'PODE_USUARIOS'],
+  ['/auditoria', 'Usuários Conectados / Logs', ScrollText, null, true],
   ['/seguranca', 'Segurança', LockKeyhole, 'PODE_SEGURANCA'],
   ['/configuracoes', 'Configurações', Settings, 'PODE_CONFIGURACOES']
 ]
@@ -93,8 +95,10 @@ export default function AppLayout() {
 
         <nav>
           {menu
-            .filter(([, , , permissao]) =>
-              permissao === null || permissoes[permissao] === true
+            .filter(([, , , permissao, adminOnly]) =>
+              adminOnly
+                ? String(user?.perfil || '').trim().toUpperCase() === 'ADMINISTRADOR'
+                : (permissao === null || permissoes[permissao] === true)
             )
             .map(([to, label, Icon]) => (
               <NavLink
