@@ -413,3 +413,11 @@ export async function marcarNotificacaoPlatformLida(id){ return apiFetch('/platf
 export async function criarTicketSsoPlatform(target='avante-eventos'){ return apiFetch('/platform/sso/ticket',{method:'POST',body:JSON.stringify({target})}) }
 
 export async function feedNotificacoesPlatform(){ return apiFetch('/platform/notifications/feed') }
+
+
+// Auditoria administrativa e presença
+export async function registrarHeartbeatCrm(){ return apiFetch('/auditoria/heartbeat',{method:'POST',body:'{}'}) }
+export async function desconectarSessaoCrm(){ return apiFetch('/auditoria/desconectar',{method:'POST',body:'{}'}) }
+export async function carregarResumoAuditoria(){ return apiFetch('/auditoria/resumo') }
+export async function listarUsuariosConectados(){ return apiFetch('/auditoria/usuarios-conectados') }
+export async function listarLogsAuditoria(query=''){ return apiFetch('/auditoria/logs'+(query?'?'+query:'')) }
