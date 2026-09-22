@@ -10,7 +10,9 @@ import {
   getToken,
   loginCrm,
   meCrm,
-  saveToken
+  saveToken,
+  registrarHeartbeatCrm,
+  desconectarSessaoCrm
 } from '../services/api'
 
 const AuthContext = createContext(null)
@@ -46,6 +48,23 @@ export function AuthProvider({ children }) {
   }, [])
 
   useEffect(() => {
+    if (!user) return
+
+    registrarHeartbeatCrm().catch(() => {})
+    const id = setInterval(() => registrarHeartbeatCrm().catch(() => {}), 60000)
+
+    function visibilityHeartbeat() {
+      if (document.visibilityState === 'visible') registrarHeartbeatCrm().catch(() => {})
+    }
+
+    document.addEventListener('visibilitychange', visibilityHeartbeat)
+    return () => {
+      clearInterval(id)
+      document.removeEventListener('visibilitychange', visibilityHeartbeat)
+    }
+  }, [user?.id])
+
+  useEffect(() => {
     function handleSessionExpired() {
       setUser(null)
     }
@@ -67,6 +86,7 @@ export function AuthProvider({ children }) {
   }
 
   function logout() {
+    desconectarSessaoCrm().catch(() => {})
     clearToken()
     setUser(null)
   }
