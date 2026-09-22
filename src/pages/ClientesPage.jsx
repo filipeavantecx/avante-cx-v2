@@ -61,6 +61,14 @@ function texto(valor, fallback = '—') {
   return v || fallback
 }
 
+function normalizarBusca(valor) {
+  return String(valor ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim()
+}
+
 function telefoneCliente(cliente) {
   return texto(cliente?.whatsapp || cliente?.telefone)
 }
@@ -247,7 +255,7 @@ export default function ClientesPage() {
   }, [])
 
   const clientesFiltrados = useMemo(() => {
-    const termo = busca.trim().toLowerCase()
+    const termo = normalizarBusca(busca)
 
     return clientes.filter((cliente) => {
       const status = statusCliente(cliente)
@@ -271,7 +279,7 @@ export default function ClientesPage() {
         cliente?.produto_servico,
         cliente?.mentor_consultor
       ]
-        .map((v) => String(v ?? '').toLowerCase())
+        .map((v) => normalizarBusca(v))
         .join(' ')
 
       return base.includes(termo)
