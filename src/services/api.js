@@ -283,3 +283,11 @@ export async function redefinirSenhaUsuarioCrm(id){ return apiFetch(`/auth/crm-u
 export async function statusConfiguracaoCrm(){ return apiFetch('/auth/crm-config-status') }
 export async function listarConfiguracoes(){ return apiFetch('/config-sistema') }
 export async function listarListasSistema(){ return apiFetch('/listas-sistema') }
+
+
+// Auditoria e usuários conectados
+export async function registrarHeartbeatCrm(){ return apiFetch('/auditoria/heartbeat',{method:'POST',body:'{}'}) }
+export async function desconectarSessaoCrm(){ return apiFetch('/auditoria/desconectar',{method:'POST',body:'{}'}) }
+export async function carregarResumoAuditoria(){ return apiFetch('/auditoria/resumo') }
+export async function listarUsuariosConectados(){ return apiFetch('/auditoria/usuarios-conectados') }
+export async function listarLogsAuditoria(query=''){ return apiFetch('/auditoria/logs'+(query?'?'+query:'')) }
