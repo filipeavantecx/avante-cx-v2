@@ -47,6 +47,82 @@ function Card({ label, value }) {
   return <div className="journey-kpi"><span>{label}</span><strong>{value}</strong></div>
 }
 
+function ProgressScore({ value }) {
+  const progresso = Math.max(0, Math.min(100, Number(value) || 0))
+  const size = 52
+  const stroke = 6
+  const radius = (size - stroke) / 2
+  const circumference = 2 * Math.PI * radius
+  const offset = circumference - (progresso / 100) * circumference
+
+  let cor = '#ef4444'
+  if (progresso >= 100) cor = '#22c55e'
+  else if (progresso >= 75) cor = '#ec4899'
+  else if (progresso >= 50) cor = '#eab308'
+  else if (progresso >= 25) cor = '#f97316'
+
+  return (
+    <div
+      title={`${progresso}% concluído`}
+      aria-label={`Progresso: ${progresso}%`}
+      style={{
+        position: 'relative',
+        width: size,
+        height: size,
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexShrink: 0
+      }}
+    >
+      <svg
+        width={size}
+        height={size}
+        viewBox={`0 0 ${size} ${size}`}
+        aria-hidden="true"
+        style={{ transform: 'rotate(-90deg)' }}
+      >
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke="#e9edf3"
+          strokeWidth={stroke}
+        />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke={cor}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+          style={{ transition: 'stroke-dashoffset .35s ease, stroke .35s ease' }}
+        />
+      </svg>
+
+      <strong
+        style={{
+          position: 'absolute',
+          inset: 0,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          fontSize: progresso === 100 ? 10 : 11,
+          lineHeight: 1,
+          color: '#111827',
+          fontWeight: 800
+        }}
+      >
+        {progresso}%
+      </strong>
+    </div>
+  )
+}
+
 const metaVazia = {
   TITULO: '', CATEGORIA: '', DESCRICAO: '', VALOR_INICIAL: 0,
   VALOR_ATUAL: 0, VALOR_META: 0, DATA_PREVISTA: '', STATUS: 'PENDENTE', OBSERVACOES: ''
@@ -319,7 +395,7 @@ export default function JornadaPage() {
             </div>
 
             <div className="journey-table-wrap">
-              {aba === 'metas' && (metas.length ? <table className="journey-table"><thead><tr><th>Meta</th><th>Prazo</th><th>Progresso</th><th>Status</th><th></th></tr></thead><tbody>{metas.map((m, i) => <tr key={m.ID_META || i}><td><strong>{texto(m.TITULO)}</strong><small>{texto(m.CATEGORIA, '')}</small></td><td>{dataBR(m.DATA_PREVISTA || m.DATA_LIMITE)}</td><td><div className="journey-progress"><div style={{ width: `${Math.max(0, Math.min(100, Number(m.PERCENTUAL_CONCLUSAO || 0)))}%` }} /></div><span>{Number(m.PERCENTUAL_CONCLUSAO || 0)}%</span></td><td><span className={badge(m.STATUS)}>{texto(m.STATUS)}</span></td><td><div style={{display:'flex',gap:8,justifyContent:'flex-end'}}><button className="journey-action" onClick={() => abrirEditarMeta(m)}>Editar</button><button className="journey-action" style={{color:'#b42318',borderColor:'#f0b8b8'}} onClick={() => excluirMeta(m)}>Excluir</button></div></td></tr>)}</tbody></table> : <div className="journey-empty-large">Nenhuma meta cadastrada para este cliente.</div>)}
+              {aba === 'metas' && (metas.length ? <table className="journey-table"><thead><tr><th>Meta</th><th>Prazo</th><th>Progresso</th><th>Status</th><th></th></tr></thead><tbody>{metas.map((m, i) => <tr key={m.ID_META || i}><td><strong>{texto(m.TITULO)}</strong><small>{texto(m.CATEGORIA, '')}</small></td><td>{dataBR(m.DATA_PREVISTA || m.DATA_LIMITE)}</td><td><ProgressScore value={m.PERCENTUAL_CONCLUSAO || 0} /></td><td><span className={badge(m.STATUS)}>{texto(m.STATUS)}</span></td><td><div style={{display:'flex',gap:8,justifyContent:'flex-end'}}><button className="journey-action" onClick={() => abrirEditarMeta(m)}>Editar</button><button className="journey-action" style={{color:'#b42318',borderColor:'#f0b8b8'}} onClick={() => excluirMeta(m)}>Excluir</button></div></td></tr>)}</tbody></table> : <div className="journey-empty-large">Nenhuma meta cadastrada para este cliente.</div>)}
               {aba === 'atividades' && (atividades.length ? <table className="journey-table"><thead><tr><th>Atividade</th><th>Prazo</th><th>Prioridade</th><th>Status</th><th></th></tr></thead><tbody>{atividades.map((a, i) => <tr key={a.ID_ATIVIDADE || i}><td><strong>{texto(a.TITULO)}</strong><small>{texto(a.CATEGORIA, '')}</small></td><td>{dataBR(a.PRAZO)}</td><td>{texto(a.PRIORIDADE)}</td><td><span className={badge(a.STATUS)}>{texto(a.STATUS)}</span></td><td><button className="journey-action" onClick={() => abrirEditarAtividade(a)}>Editar</button></td></tr>)}</tbody></table> : <div className="journey-empty-large">Nenhuma atividade cadastrada para este cliente.</div>)}
               {aba === 'sessoes' && (sessoes.length ? <table className="journey-table"><thead><tr><th>Data</th><th>Tipo</th><th>Pauta</th><th>Status</th></tr></thead><tbody>{sessoes.map((s, i) => <tr key={s.ID_SESSAO || i}><td><strong>{dataBR(s.DATA)}</strong><small>{texto(s.HORA_INICIO, '')}</small></td><td>{texto(s.TIPO_SESSAO)}</td><td>{texto(s.PAUTA)}</td><td><span className={badge(s.STATUS)}>{texto(s.STATUS)}</span></td></tr>)}</tbody></table> : <div className="journey-empty-large">Nenhuma sessão cadastrada para este cliente.</div>)}
               {aba === 'materiais' && (materiais.length ? <table className="journey-table"><thead><tr><th>Material</th><th>Categoria</th><th>Arquivo</th><th>Tamanho</th><th>Portal</th><th></th></tr></thead><tbody>{materiais.map((m)=><tr key={m.id}><td><strong>{texto(m.titulo)}</strong><small>{dataBR(m.criado_em)}</small></td><td>{texto(m.categoria,'Material')}</td><td>{texto(m.nome_original)}</td><td>{formatarTamanho(m.tamanho_bytes)}</td><td><span className={m.visivel?'journey-badge journey-ok':'journey-badge journey-neutral'}>{m.visivel?'Disponível':'Oculto'}</span></td><td><button className="journey-action" style={{color:'#b42318',borderColor:'#f0b8b8'}} onClick={()=>excluirMaterial(m)}>Remover</button></td></tr>)}</tbody></table> : <div className="journey-empty-large">Nenhum material disponibilizado para este cliente.</div>)}
