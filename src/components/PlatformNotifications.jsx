@@ -7,12 +7,36 @@ export default function PlatformNotifications(){
   const [open,setOpen]=useState(false)
   const [items,setItems]=useState([])
   const [unread,setUnread]=useState(0)
+  const [toast,setToast]=useState(null)
 
   async function load(){
     try{
       const r=await feedNotificacoesPlatform()
-      setItems(r.notifications||[])
+      const notifications=r.notifications||[]
+      setItems(notifications)
       setUnread(Number(r.unread||0))
+
+      const contratoNovo=notifications.find(item=>{
+        const meta=item?.metadata||{}
+        if(meta?.type!=='CONTRACT_EXPIRY'||item.read_at) return false
+        const chave='avante-contract-alert-seen-'+item.id
+        return !localStorage.getItem(chave)
+      })
+
+      if(contratoNovo){
+        localStorage.setItem('avante-contract-alert-seen-'+contratoNovo.id,'1')
+        setToast(contratoNovo)
+        window.setTimeout(()=>setToast(null),8000)
+
+        try{
+          if('Notification' in window && Notification.permission==='granted'){
+            new Notification(contratoNovo.title,{
+              body:contratoNovo.body,
+              tag:'avante-contract-'+contratoNovo.id
+            })
+          }
+        }catch{}
+      }
     }catch{}
   }
 
@@ -32,7 +56,18 @@ export default function PlatformNotifications(){
   }
 
   return <>
-    <button type="button" className="platform-bell" title="Notificações da Platform 2027" onClick={()=>{setOpen(true);load()}}>
+    {toast&&<button
+      type="button"
+      className={'platform-contract-toast '+(toast.severity||'warning')}
+      onClick={()=>{setOpen(true);markRead(toast);setToast(null)}}
+      title="Abrir central de notificações"
+    >
+      <span>{toast.severity==='critical'?'Atenção':'Aviso'}</span>
+      <strong>{toast.title}</strong>
+      <small>{toast.body}</small>
+    </button>}
+
+    <button type="button" className="platform-bell" title="Central de notificações" onClick={()=>{setOpen(true);load()}}>
       <Bell size={17}/>
       {unread>0&&<span>{unread>99?'99+':unread}</span>}
     </button>
@@ -40,7 +75,7 @@ export default function PlatformNotifications(){
     {open&&<div className="platform-note-overlay" onClick={()=>setOpen(false)}>
       <aside className="platform-note-drawer" onClick={e=>e.stopPropagation()}>
         <header>
-          <div><span>AVANTE PLATFORM 2027</span><h3>Notificações</h3></div>
+          <div><span>CENTRAL AVANTE CX</span><h3>Notificações</h3></div>
           <button onClick={()=>setOpen(false)}><X size={18}/></button>
         </header>
 
