@@ -1,7 +1,7 @@
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
-export default function ProtectedRoute({ children, permission }) {
+export default function ProtectedRoute({ children, permission, adminOnly = false }) {
   const { authenticated, loading, user } = useAuth()
 
   if (loading) {
@@ -10,6 +10,14 @@ export default function ProtectedRoute({ children, permission }) {
 
   if (!authenticated) {
     return <Navigate to="/login" replace />
+  }
+
+  if (adminOnly && String(user?.perfil || '').trim().toUpperCase() !== 'ADMINISTRADOR') {
+    return (
+      <div className="error-box">
+        Este módulo é exclusivo do Administrador do sistema.
+      </div>
+    )
   }
 
   if (permission && user?.permissoes?.[permission] !== true) {
