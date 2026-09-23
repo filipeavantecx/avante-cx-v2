@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Clock3, Coffee, LogIn, LogOut, Settings2, Wrench, CalendarDays, CalendarClock, Save } from 'lucide-react'
 import Avatar, { getPhotoSource } from '../components/Avatar'
+import { useAuth } from '../context/AuthContext'
 import { listarFuncionariosPonto, carregarPontoHoje, baterPonto, carregarEspelhoPonto, salvarConfigPonto, ajustarPonto, carregarEscalaPonto, salvarEscalaPonto } from '../services/pontoApi'
 
 const hoje=()=>new Date().toISOString().slice(0,10)
@@ -16,6 +17,8 @@ function dataBR(v){const s=String(v||'').slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.t
 function h5(v){return String(v||'').slice(0,5)}
 
 export default function PontoPage(){
+ const { user } = useAuth()
+ const isAdmin = String(user?.perfil || '').trim().toUpperCase() === 'ADMINISTRADOR'
  const [funcionarios,setFuncionarios]=useState([]),[funcionarioId,setFuncionarioId]=useState(''),[hojeData,setHojeData]=useState(null),[espelho,setEspelho]=useState(null),[escala,setEscala]=useState([])
  const [mes,setMes]=useState(mesAtual()),[erro,setErro]=useState(''),[sucesso,setSucesso]=useState(''),[loading,setLoading]=useState(false)
  const [config,setConfig]=useState({minutos_jornada_dia:480,minutos_intervalo:60,tolerancia_minutos:10,hora_entrada:'08:00',hora_saida:'18:00',ativo:true})
@@ -46,7 +49,7 @@ export default function PontoPage(){
  const previstoHoje=hojeData?.escala_hoje?.minutos_previstos??config.minutos_jornada_dia
 
  return <div style={{display:'grid',gap:22}}>
-  <div className="page-heading row-between"><div><span className="eyebrow">EQUIPE • PONTO</span><h1>Ponto AVANTE</h1><p>Controle de jornada, escala semanal, marcações, ajustes e banco de horas.</p></div><div style={{minWidth:300}}><select className="search-input" value={funcionarioId} onChange={e=>setFuncionarioId(e.target.value)}>{funcionarios.map(f=><option key={f.funcionario_id||f.id} value={f.funcionario_id||f.id}>{f.nome_completo}</option>)}</select></div></div>
+  <div className="page-heading row-between"><div><span className="eyebrow">{isAdmin?'EQUIPE • PONTO':'MEU PONTO'}</span><h1>Ponto AVANTE</h1><p>{isAdmin?'Controle de jornada, escala semanal, marcações, ajustes e banco de horas.':'Registre seu ponto e acompanhe suas marcações e seu resumo mensal.'}</p></div>{isAdmin&&<div style={{minWidth:300}}><select className="search-input" value={funcionarioId} onChange={e=>setFuncionarioId(e.target.value)}>{funcionarios.map(f=><option key={f.funcionario_id||f.id} value={f.funcionario_id||f.id}>{f.nome_completo}</option>)}</select></div>}</div>
   {erro&&<div className="error-box">{erro}</div>}{sucesso&&<div style={{...box,borderColor:'#b9dfc8',color:'#18794e'}}>{sucesso}</div>}
   {funcionario&&<div style={{...box,display:'flex',alignItems:'center',gap:16}}><Avatar name={funcionario.nome_completo} src={getPhotoSource(funcionario)} size="lg"/><div><strong style={{fontSize:20}}>{funcionario.nome_completo}</strong><div style={{color:'#786b70',marginTop:4}}>{funcionario.cargo||'Sem cargo'} {funcionario.setor?`• ${funcionario.setor}`:''}</div></div></div>}
 
@@ -56,12 +59,12 @@ export default function PontoPage(){
    <article style={box}><span style={{color:'#85747b',fontSize:13}}>SALDO DE HOJE</span><strong style={{display:'block',fontSize:30,marginTop:8}}>{minTxt(hojeData?.saldo_minutos)}</strong></article>
   </div>
 
-  <div style={{display:'grid',gridTemplateColumns:'1.2fr .8fr',gap:20,alignItems:'start'}}>
+  <div style={{display:'grid',gridTemplateColumns:isAdmin?'1.2fr .8fr':'1fr',gap:20,alignItems:'start'}}>
    <section style={box}><div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12}}><div><span className="eyebrow">HOJE</span><h2 style={{margin:'7px 0 0'}}>Registrar ponto</h2></div>{prox?<button disabled={loading} onClick={()=>marcar(prox)} style={{...btn,background:'#191315',color:'#fff'}}><Icone size={18}/>{tipos[prox]}</button>:<span className="status-pill">Jornada encerrada</span>}</div><div style={{display:'grid',gap:10,marginTop:18}}>{(hojeData?.registros||[]).length?(hojeData.registros||[]).map(r=><div key={r.id} style={{display:'flex',justifyContent:'space-between',padding:'12px 14px',border:'1px solid #eee7e9',borderRadius:12}}><span><b>{tipos[r.tipo]||r.tipo}</b>{r.ajustado&&<small style={{marginLeft:8,color:'#9b6f7d'}}>• ajustado</small>}</span><strong>{hora(r.registrado_em)}</strong></div>):<div style={{color:'#85747b',padding:'16px 0'}}>Nenhuma marcação realizada hoje.</div>}</div></section>
-   <section style={box}><div style={{display:'flex',gap:8,alignItems:'center'}}><Settings2 size={18}/><h2 style={{margin:0}}>Regras gerais</h2></div><div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:12,marginTop:16}}><label>Carga padrão (h)<input type="number" min="1" max="16" step="0.5" value={(config.minutos_jornada_dia/60)||8} onChange={e=>setConfig({...config,minutos_jornada_dia:Math.round(Number(e.target.value||0)*60)})}/></label><label>Intervalo padrão<input type="number" min="0" max="240" value={config.minutos_intervalo||0} onChange={e=>setConfig({...config,minutos_intervalo:Number(e.target.value)})}/></label><label style={{gridColumn:'1/-1'}}>Tolerância (min)<input type="number" min="0" max="120" value={config.tolerancia_minutos||0} onChange={e=>setConfig({...config,tolerancia_minutos:Number(e.target.value)})}/></label></div><button disabled={loading} onClick={salvarConfig} style={{...btn,background:'#f3edef',marginTop:14}}>Salvar regras</button></section>
+   {isAdmin&&<section style={box}><div style={{display:'flex',gap:8,alignItems:'center'}}><Settings2 size={18}/><h2 style={{margin:0}}>Regras gerais</h2></div><div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:12,marginTop:16}}><label>Carga padrão (h)<input type="number" min="1" max="16" step="0.5" value={(config.minutos_jornada_dia/60)||8} onChange={e=>setConfig({...config,minutos_jornada_dia:Math.round(Number(e.target.value||0)*60)})}/></label><label>Intervalo padrão<input type="number" min="0" max="240" value={config.minutos_intervalo||0} onChange={e=>setConfig({...config,minutos_intervalo:Number(e.target.value)})}/></label><label style={{gridColumn:'1/-1'}}>Tolerância (min)<input type="number" min="0" max="120" value={config.tolerancia_minutos||0} onChange={e=>setConfig({...config,tolerancia_minutos:Number(e.target.value)})}/></label></div><button disabled={loading} onClick={salvarConfig} style={{...btn,background:'#f3edef',marginTop:14}}>Salvar regras</button></section>}
   </div>
 
-  <section style={box}>
+  {isAdmin&&<section style={box}>
    <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap'}}><div style={{display:'flex',gap:9,alignItems:'center'}}><CalendarClock size={19}/><div><span className="eyebrow">ESCALA DE TRABALHO</span><h2 style={{margin:'6px 0 0'}}>Dias e horários</h2></div></div><div style={{display:'flex',gap:8}}><button type="button" onClick={copiarSegunda} style={{...btn,background:'#f5f1f2'}}>Copiar segunda para Seg–Sex</button><button disabled={loading} onClick={salvarEscala} style={{...btn,background:'#191315',color:'#fff'}}><Save size={17}/>Salvar escala</button></div></div>
    <p style={{color:'#7d7075',margin:'10px 0 18px'}}>Defina individualmente os dias de trabalho, folgas e horários. O banco de horas e as faltas serão calculados com base nesta escala.</p>
    <div style={{display:'grid',gap:9}}>{escala.map((d,i)=><div key={d.dia_semana} style={{display:'grid',gridTemplateColumns:'180px 110px repeat(4,minmax(120px,1fr))',gap:10,alignItems:'end',padding:'12px 14px',border:'1px solid #eee7e9',borderRadius:12,background:d.trabalha===false?'#faf8f8':'#fff'}}>
@@ -72,7 +75,7 @@ export default function PontoPage(){
     <label style={{fontSize:12,color:'#75676c'}}>Fim intervalo<input type="time" disabled={d.trabalha===false} value={d.fim_intervalo||''} onChange={e=>mudarEscala(i,'fim_intervalo',e.target.value)}/></label>
     <label style={{fontSize:12,color:'#75676c'}}>Saída<input type="time" disabled={d.trabalha===false} value={d.hora_saida||''} onChange={e=>mudarEscala(i,'hora_saida',e.target.value)}/></label>
    </div>)}</div>
-  </section>
+  </section>}
 
   <section style={box}>
    <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:16,flexWrap:'wrap'}}><div style={{display:'flex',gap:8,alignItems:'center'}}><CalendarDays size={18}/><div><span className="eyebrow">ESPELHO DE PONTO</span><h2 style={{margin:'6px 0 0'}}>Resumo mensal</h2></div></div><input type="month" value={mes} onChange={e=>setMes(e.target.value)}/></div>
@@ -80,6 +83,6 @@ export default function PontoPage(){
    <div className="data-table"><div className="table-row table-head"><span>Data</span><span>Marcações</span><span>Previsto / Trabalhado</span><span>Saldo</span><span>Status</span></div>{(espelho?.dias||[]).map(d=><div className="table-row" key={d.data}><span><b>{dataBR(d.data)}</b></span><span>{d.registros.length?d.registros.map(r=>`${tipos[r.tipo]||r.tipo} ${hora(r.registrado_em)}`).join(' • '):'—'}</span><span>{minTxt(d.minutos_previstos)} / {minTxt(d.minutos_trabalhados)}</span><span>{minTxt(d.saldo_minutos)}</span><span><em className="status-pill">{d.status}</em></span></div>)}</div>
   </section>
 
-  <section style={box}><div style={{display:'flex',gap:8,alignItems:'center'}}><Wrench size={18}/><div><span className="eyebrow">AJUSTE MANUAL</span><h2 style={{margin:'6px 0 0'}}>Corrigir marcação</h2></div></div><div className="form-grid" style={{marginTop:16}}><label>Tipo<select value={ajuste.tipo} onChange={e=>setAjuste({...ajuste,tipo:e.target.value})}>{Object.entries(tipos).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label><label>Data<input type="date" value={ajuste.data} onChange={e=>setAjuste({...ajuste,data:e.target.value})}/></label><label>Hora<input type="time" value={ajuste.hora} onChange={e=>setAjuste({...ajuste,hora:e.target.value})}/></label><label className="form-span-2">Justificativa<textarea rows="2" placeholder="Ex.: Funcionário esqueceu de registrar a saída" value={ajuste.observacao} onChange={e=>setAjuste({...ajuste,observacao:e.target.value})}/></label></div><button disabled={loading||!ajuste.observacao.trim()} onClick={salvarAjuste} style={{...btn,background:'#191315',color:'#fff',marginTop:12}}>Registrar ajuste</button></section>
+  {isAdmin&&<section style={box}><div style={{display:'flex',gap:8,alignItems:'center'}}><Wrench size={18}/><div><span className="eyebrow">AJUSTE MANUAL</span><h2 style={{margin:'6px 0 0'}}>Corrigir marcação</h2></div></div><div className="form-grid" style={{marginTop:16}}><label>Tipo<select value={ajuste.tipo} onChange={e=>setAjuste({...ajuste,tipo:e.target.value})}>{Object.entries(tipos).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label><label>Data<input type="date" value={ajuste.data} onChange={e=>setAjuste({...ajuste,data:e.target.value})}/></label><label>Hora<input type="time" value={ajuste.hora} onChange={e=>setAjuste({...ajuste,hora:e.target.value})}/></label><label className="form-span-2">Justificativa<textarea rows="2" placeholder="Ex.: Funcionário esqueceu de registrar a saída" value={ajuste.observacao} onChange={e=>setAjuste({...ajuste,observacao:e.target.value})}/></label></div><button disabled={loading||!ajuste.observacao.trim()} onClick={salvarAjuste} style={{...btn,background:'#191315',color:'#fff',marginTop:12}}>Registrar ajuste</button></section>}
  </div>
 }
