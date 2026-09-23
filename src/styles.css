@@ -1986,3 +1986,134 @@ button, input { font: inherit; }
     align-items:flex-start;
   }
 }
+
+
+/* =====================================================
+   TEMAS PERSONALIZADOS POR USUÁRIO
+   ===================================================== */
+.app-shell{
+  --theme-accent:#e91e63;
+  --theme-accent-dark:#bd1450;
+  --theme-accent-soft:rgba(233,30,99,.14);
+  --theme-accent-glow:rgba(233,30,99,.22);
+  --theme-sidebar:#07080b;
+  --theme-topbar:#090a0d;
+  --theme-main:#f4f6fa;
+  --theme-hero-1:#080b10;
+  --theme-hero-2:#16070f;
+  --theme-secondary:#123b5a;
+  --theme-secondary-2:#1a4261;
+}
+
+.app-shell[data-theme="GOLD"]{
+  --theme-accent:#d6a84b;
+  --theme-accent-dark:#a97922;
+  --theme-accent-soft:rgba(214,168,75,.15);
+  --theme-accent-glow:rgba(214,168,75,.24);
+  --theme-sidebar:#080807;
+  --theme-topbar:#0c0b08;
+  --theme-main:#f7f5ef;
+  --theme-hero-1:#0d0c09;
+  --theme-hero-2:#241b0d;
+  --theme-secondary:#3e321d;
+  --theme-secondary-2:#5a4423;
+}
+
+.app-shell[data-theme="MIDNIGHT"]{
+  --theme-accent:#4aa8ff;
+  --theme-accent-dark:#2574bb;
+  --theme-accent-soft:rgba(74,168,255,.14);
+  --theme-accent-glow:rgba(74,168,255,.24);
+  --theme-sidebar:#060b13;
+  --theme-topbar:#08101b;
+  --theme-main:#f2f6fb;
+  --theme-hero-1:#07111c;
+  --theme-hero-2:#0c2540;
+  --theme-secondary:#123858;
+  --theme-secondary-2:#1a4d77;
+}
+
+.app-shell{
+  --av-pink:var(--theme-accent);
+  --av-pink-dark:var(--theme-accent-dark);
+}
+.app-shell .sidebar{background:var(--theme-sidebar)}
+.app-shell .topbar{background:var(--theme-topbar)}
+.app-shell .main-area{
+  background:
+    radial-gradient(circle at 82% 18%,var(--theme-accent-soft),transparent 24%),
+    linear-gradient(var(--theme-main),var(--theme-main));
+}
+.app-shell .menu-link:hover{background:var(--theme-accent-soft)}
+.app-shell .menu-link.active{
+  background:var(--theme-accent);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.8),0 8px 22px var(--theme-accent-glow);
+}
+.app-shell .primary-button,
+.app-shell .btn-primary,
+.app-shell .agenda-new-button,
+.app-shell .journey-tabs .journey-add{
+  background:var(--theme-accent)!important;
+  border-color:var(--theme-accent)!important;
+}
+.app-shell .link-button,
+.app-shell .journey-action,
+.app-shell .eyebrow.pink{color:var(--theme-accent)!important}
+.app-shell .secondary-button:hover,
+.app-shell input:focus,
+.app-shell select:focus,
+.app-shell textarea:focus{border-color:var(--theme-accent)!important}
+.app-shell .dashboard-hero{
+  background:
+    radial-gradient(circle at 80% 20%,var(--theme-accent-soft),transparent 23%),
+    linear-gradient(135deg,var(--theme-hero-1),var(--theme-hero-2) 72%);
+}
+.app-shell .dashboard-hero:after{border-color:var(--theme-accent-glow)}
+.app-shell .quote-banner{background:linear-gradient(105deg,var(--theme-secondary),var(--theme-secondary-2))}
+.app-shell .quote-icon{color:var(--theme-accent)}
+.app-shell .topbar .av-avatar{box-shadow:0 0 0 1px var(--theme-accent),0 5px 18px rgba(0,0,0,.28)}
+
+.theme-switcher{
+  display:flex!important;
+  align-items:center;
+  gap:6px!important;
+  padding:3px;
+  border:1px solid rgba(255,255,255,.10);
+  border-radius:999px;
+  background:rgba(255,255,255,.035);
+}
+.theme-button{
+  border:0;
+  min-height:30px;
+  padding:4px 8px;
+  border-radius:999px;
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  background:transparent;
+  color:#b7bec8;
+  cursor:pointer;
+  font-size:9px;
+  font-weight:800;
+  transition:.18s ease;
+}
+.theme-button:hover{background:rgba(255,255,255,.07);color:#fff}
+.theme-button.active{background:rgba(255,255,255,.11);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+.theme-button:disabled{cursor:wait;opacity:.65}
+.theme-dot{
+  width:11px;
+  height:11px;
+  border-radius:50%;
+  box-shadow:0 0 0 2px rgba(255,255,255,.10);
+}
+.theme-pink .theme-dot{background:linear-gradient(135deg,#ff77b0,#d91866)}
+.theme-gold .theme-dot{background:linear-gradient(135deg,#f2d180,#b67a17)}
+.theme-midnight .theme-dot{background:linear-gradient(135deg,#70c5ff,#235fba)}
+
+@media(max-width:980px){
+  .theme-label{display:none}
+  .theme-button{padding:5px;min-width:28px;justify-content:center}
+}
+@media(max-width:760px){
+  .theme-switcher{display:none!important}
+}
