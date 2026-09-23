@@ -340,6 +340,17 @@ export async function transferirEntreContas(dados) { return apiFetch('/transfere
 export async function gerarCobrancaInter(id,dados={}) { return apiFetch(`/financeiro/inter/contas-receber/${encodeURIComponent(id)}/gerar`, { method:'POST', body:JSON.stringify(dados) }) }
 export async function sincronizarCobrancaInter(id) { return apiFetch(`/financeiro/inter/contas-receber/${encodeURIComponent(id)}/sincronizar`, { method:'POST', body:'{}' }) }
 
+
+// Comissões - Representantes Comerciais
+export async function listarRepresentantesComerciais(){ return apiFetch('/comissoes/representantes') }
+export async function criarRepresentanteComercial(dados){ return apiFetch('/comissoes/representantes',{method:'POST',body:JSON.stringify(dados)}) }
+export async function atualizarRepresentanteComercial(id,dados){ return apiFetch('/comissoes/representantes/'+encodeURIComponent(id),{method:'PUT',body:JSON.stringify(dados)}) }
+export async function alterarStatusRepresentanteComercial(id,ativo){ return apiFetch('/comissoes/representantes/'+encodeURIComponent(id)+'/status',{method:'PATCH',body:JSON.stringify({ativo})}) }
+export async function listarComissoesRepresentantes(){ return apiFetch('/comissoes') }
+export async function criarComissaoRepresentante(dados){ return apiFetch('/comissoes',{method:'POST',body:JSON.stringify(dados)}) }
+export async function atualizarComissaoRepresentante(id,dados){ return apiFetch('/comissoes/'+encodeURIComponent(id),{method:'PUT',body:JSON.stringify(dados)}) }
+export async function cancelarComissaoRepresentante(id){ return apiFetch('/comissoes/'+encodeURIComponent(id)+'/cancelar',{method:'PATCH',body:'{}'}) }
+
 // Catálogo v2.0
 export async function listarProdutos(){ return apiFetch('/produtos') }
 export async function criarProduto(dados){ return apiFetch('/produtos',{method:'POST',body:JSON.stringify(dados)}) }
