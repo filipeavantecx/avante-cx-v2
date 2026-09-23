@@ -32,7 +32,7 @@ export default function PontoPage(){
   setLoading(true);setErro('')
   try{
    const [h,e,s]=await Promise.all([carregarPontoHoje(funcionarioId),carregarEspelhoPonto(funcionarioId,mes),carregarEscalaPonto(funcionarioId)])
-   setHojeData(h);setEspelho(e);setEscala((s.escala||[]).map(x=>({...x,hora_entrada:h5(x.hora_entrada),inicio_intervalo:h5(x.inicio_intervalo),fim_intervalo:h5(x.fim_intervalo),hora_saida:h5(x.hora_saida)})))
+   setHojeData(h);setEspelho(e);setEscala((s.escala||[]).map(x=>({...x,tipo_jornada:x.tipo_jornada||((x.inicio_intervalo&&x.fim_intervalo)?'DOIS_TURNOS':'UM_TURNO'),hora_entrada:h5(x.hora_entrada),inicio_intervalo:h5(x.inicio_intervalo),fim_intervalo:h5(x.fim_intervalo),hora_saida:h5(x.hora_saida)})))
    setConfig({minutos_jornada_dia:Number(h.config?.minutos_jornada_dia||480),minutos_intervalo:Number(h.config?.minutos_intervalo||60),tolerancia_minutos:Number(h.config?.tolerancia_minutos||10),hora_entrada:h5(h.config?.hora_entrada||'08:00'),hora_saida:h5(h.config?.hora_saida||'18:00'),ativo:h.config?.ativo!==false})
   }catch(e){setErro(e.message)}finally{setLoading(false)}
  }
@@ -41,8 +41,8 @@ export default function PontoPage(){
  async function salvarConfig(){setLoading(true);setErro('');setSucesso('');try{await salvarConfigPonto(funcionarioId,config);setSucesso('Configuração geral atualizada.');await carregarTudo()}catch(e){setErro(e.message)}finally{setLoading(false)}}
  async function salvarAjuste(){setLoading(true);setErro('');setSucesso('');try{await ajustarPonto({...ajuste,funcionario_id:funcionarioId});setSucesso('Ajuste registrado com justificativa.');setAjuste(v=>({...v,observacao:''}));await carregarTudo()}catch(e){setErro(e?.data?.erro||e.message)}finally{setLoading(false)}}
  async function salvarEscala(){setLoading(true);setErro('');setSucesso('');try{await salvarEscalaPonto(funcionarioId,escala);setSucesso('Escala semanal atualizada.');await carregarTudo()}catch(e){setErro(e?.data?.erro||e.message)}finally{setLoading(false)}}
- function mudarEscala(i,campo,valor){setEscala(prev=>prev.map((d,idx)=>idx===i?{...d,[campo]:valor}:d))}
- function copiarSegunda(){const base=escala.find(d=>Number(d.dia_semana)===1);if(!base)return;setEscala(prev=>prev.map(d=>Number(d.dia_semana)>=1&&Number(d.dia_semana)<=5?{...d,trabalha:base.trabalha,hora_entrada:base.hora_entrada,inicio_intervalo:base.inicio_intervalo,fim_intervalo:base.fim_intervalo,hora_saida:base.hora_saida}:d))}
+ function mudarEscala(i,campo,valor){setEscala(prev=>prev.map((d,idx)=>{if(idx!==i)return d;const novo={...d,[campo]:valor};if(campo==='tipo_jornada'&&valor==='UM_TURNO'){novo.inicio_intervalo='';novo.fim_intervalo=''}return novo}))}
+ function copiarSegunda(){const base=escala.find(d=>Number(d.dia_semana)===1);if(!base)return;setEscala(prev=>prev.map(d=>Number(d.dia_semana)>=1&&Number(d.dia_semana)<=5?{...d,trabalha:base.trabalha,tipo_jornada:base.tipo_jornada,hora_entrada:base.hora_entrada,inicio_intervalo:base.inicio_intervalo,fim_intervalo:base.fim_intervalo,hora_saida:base.hora_saida}:d))}
 
  const prox=hojeData?.proximo_tipo
  const Icone={ENTRADA:LogIn,INICIO_INTERVALO:Coffee,FIM_INTERVALO:Coffee,SAIDA:LogOut}[prox]||Clock3
@@ -67,14 +67,20 @@ export default function PontoPage(){
   {isAdmin&&<section style={box}>
    <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap'}}><div style={{display:'flex',gap:9,alignItems:'center'}}><CalendarClock size={19}/><div><span className="eyebrow">ESCALA DE TRABALHO</span><h2 style={{margin:'6px 0 0'}}>Dias e horários</h2></div></div><div style={{display:'flex',gap:8}}><button type="button" onClick={copiarSegunda} style={{...btn,background:'#f5f1f2'}}>Copiar segunda para Seg–Sex</button><button disabled={loading} onClick={salvarEscala} style={{...btn,background:'#191315',color:'#fff'}}><Save size={17}/>Salvar escala</button></div></div>
    <p style={{color:'#7d7075',margin:'10px 0 18px'}}>Defina individualmente os dias de trabalho, folgas e horários. O banco de horas e as faltas serão calculados com base nesta escala.</p>
-   <div style={{display:'grid',gap:9}}>{escala.map((d,i)=><div key={d.dia_semana} style={{display:'grid',gridTemplateColumns:'180px 110px repeat(4,minmax(120px,1fr))',gap:10,alignItems:'end',padding:'12px 14px',border:'1px solid #eee7e9',borderRadius:12,background:d.trabalha===false?'#faf8f8':'#fff'}}>
-    <div><strong>{diasNomes[Number(d.dia_semana)]}</strong><small style={{display:'block',color:'#8b7b81',marginTop:4}}>{d.trabalha===false?'Folga':'Dia de trabalho'}</small></div>
-    <label style={{fontSize:12,color:'#75676c'}}>Trabalha?<select value={d.trabalha===false?'NAO':'SIM'} onChange={e=>mudarEscala(i,'trabalha',e.target.value==='SIM')}><option value="SIM">Sim</option><option value="NAO">Folga</option></select></label>
-    <label style={{fontSize:12,color:'#75676c'}}>Entrada<input type="time" disabled={d.trabalha===false} value={d.hora_entrada||''} onChange={e=>mudarEscala(i,'hora_entrada',e.target.value)}/></label>
-    <label style={{fontSize:12,color:'#75676c'}}>Início intervalo<input type="time" disabled={d.trabalha===false} value={d.inicio_intervalo||''} onChange={e=>mudarEscala(i,'inicio_intervalo',e.target.value)}/></label>
-    <label style={{fontSize:12,color:'#75676c'}}>Fim intervalo<input type="time" disabled={d.trabalha===false} value={d.fim_intervalo||''} onChange={e=>mudarEscala(i,'fim_intervalo',e.target.value)}/></label>
-    <label style={{fontSize:12,color:'#75676c'}}>Saída<input type="time" disabled={d.trabalha===false} value={d.hora_saida||''} onChange={e=>mudarEscala(i,'hora_saida',e.target.value)}/></label>
-   </div>)}</div>
+   <div style={{display:'grid',gap:9}}>{escala.map((d,i)=>{
+    const doisTurnos=(d.tipo_jornada||'DOIS_TURNOS')==='DOIS_TURNOS'
+    return <div key={d.dia_semana} style={{display:'grid',gridTemplateColumns:'180px 110px 210px minmax(0,1fr)',gap:10,alignItems:'end',padding:'12px 14px',border:'1px solid #eee7e9',borderRadius:12,background:d.trabalha===false?'#faf8f8':'#fff'}}>
+     <div><strong>{diasNomes[Number(d.dia_semana)]}</strong><small style={{display:'block',color:'#8b7b81',marginTop:4}}>{d.trabalha===false?'Folga':doisTurnos?'2 turnos':'1 turno sem intervalo'}</small></div>
+     <label style={{fontSize:12,color:'#75676c'}}>Trabalha?<select value={d.trabalha===false?'NAO':'SIM'} onChange={e=>mudarEscala(i,'trabalha',e.target.value==='SIM')}><option value="SIM">Sim</option><option value="NAO">Folga</option></select></label>
+     <label style={{fontSize:12,color:'#75676c'}}>Tipo de jornada<select disabled={d.trabalha===false} value={d.tipo_jornada||'DOIS_TURNOS'} onChange={e=>mudarEscala(i,'tipo_jornada',e.target.value)}><option value="DOIS_TURNOS">2 turnos</option><option value="UM_TURNO">1 turno sem intervalo</option></select></label>
+     <div style={{display:'grid',gridTemplateColumns:doisTurnos?'repeat(4,minmax(110px,1fr))':'repeat(2,minmax(140px,1fr))',gap:10}}>
+      <label style={{fontSize:12,color:'#75676c'}}>{doisTurnos?'Entrada 1':'Entrada'}<input type="time" disabled={d.trabalha===false} value={d.hora_entrada||''} onChange={e=>mudarEscala(i,'hora_entrada',e.target.value)}/></label>
+      {doisTurnos&&<label style={{fontSize:12,color:'#75676c'}}>Saída 1<input type="time" disabled={d.trabalha===false} value={d.inicio_intervalo||''} onChange={e=>mudarEscala(i,'inicio_intervalo',e.target.value)}/></label>}
+      {doisTurnos&&<label style={{fontSize:12,color:'#75676c'}}>Entrada 2<input type="time" disabled={d.trabalha===false} value={d.fim_intervalo||''} onChange={e=>mudarEscala(i,'fim_intervalo',e.target.value)}/></label>}
+      <label style={{fontSize:12,color:'#75676c'}}>{doisTurnos?'Saída 2':'Saída'}<input type="time" disabled={d.trabalha===false} value={d.hora_saida||''} onChange={e=>mudarEscala(i,'hora_saida',e.target.value)}/></label>
+     </div>
+    </div>
+   })}</div>
   </section>}
 
   <section style={box}>
