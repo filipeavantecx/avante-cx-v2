@@ -17,8 +17,11 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: https:",
   "font-src 'self'",
-  "connect-src 'self' https://api-v3.avantecx.com.br https://avante-cx-api-production.up.railway.app https://app.avantecx.com.br https://v3.avantecx.com.br https://viacep.com.br https://static.cloudflareinsights.com",
-  "frame-ancestors 'none'"
+  "connect-src 'self' https://api-v3.avantecx.com.br https://app.avantecx.com.br https://v3.avantecx.com.br https://viacep.com.br https://static.cloudflareinsights.com",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'"
 ].join('; ')
 
 app.use((req, res, next) => {
@@ -28,6 +31,8 @@ app.use((req, res, next) => {
   res.setHeader('X-Frame-Options', 'DENY')
   res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin')
+  res.setHeader('Cross-Origin-Resource-Policy', 'same-site')
   next()
 })
 
