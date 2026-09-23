@@ -174,13 +174,34 @@ export default function ComissoesPage(){
   }
   function editarComissao(c){
     if(num(c.valor_pago)>0){setErro('Comissão com pagamento iniciado não pode ter a regra/valor alterados.');return}
+
+    const repAtual=representantes.find(r=>
+      String(r.id)===String(c.representante_db_id??c.representante_id??'') ||
+      String(r.representante_id||'')===String(c.representante_codigo||'') ||
+      String(r.nome||'').trim().toLowerCase()===String(c.representante_nome||'').trim().toLowerCase()
+    )
+
+    const base=num(c.valor_base)
+    const percentual=num(c.percentual)
+    const valorAtual=num(c.valor_comissao)
+    const percentualIncompleto=String(c.tipo_calculo||'PERCENTUAL').toUpperCase()==='PERCENTUAL' &&
+      valorAtual>0 && (!(base>0) || !(percentual>0))
+
     setComEditId(c.id||c.comissao_id)
     setComForm({
-      ...comVazia,...c,
-      representante_id:c.representante_id,
+      ...comVazia,
+      ...c,
+      representante_id:repAtual?.id??c.representante_db_id??c.representante_id??'',
+      tipo_calculo:percentualIncompleto?'FIXO':(c.tipo_calculo||'PERCENTUAL'),
+      valor_comissao:valorAtual||'',
+      valor_base:c.valor_base??'',
+      percentual:c.percentual??repAtual?.percentual_padrao??'',
       data_venda:String(c.data_venda||'').slice(0,10),
       data_vencimento:String(c.data_vencimento||'').slice(0,10)
     })
+    setErro(percentualIncompleto
+      ? 'Esta comissão possui dados antigos/incompletos de cálculo. O valor existente foi preservado como valor fixo para edição.'
+      : '')
     setModal('comissao')
   }
   function mudarRepComissao(id){
