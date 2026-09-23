@@ -347,9 +347,11 @@ export async function criarRepresentanteComercial(dados){ return apiFetch('/comi
 export async function atualizarRepresentanteComercial(id,dados){ return apiFetch('/comissoes/representantes/'+encodeURIComponent(id),{method:'PUT',body:JSON.stringify(dados)}) }
 export async function alterarStatusRepresentanteComercial(id,ativo){ return apiFetch('/comissoes/representantes/'+encodeURIComponent(id)+'/status',{method:'PATCH',body:JSON.stringify({ativo})}) }
 export async function listarComissoesRepresentantes(){ return apiFetch('/comissoes') }
+export async function buscarComissaoRepresentante(id){ return apiFetch('/comissoes/'+encodeURIComponent(id)) }
 export async function criarComissaoRepresentante(dados){ return apiFetch('/comissoes',{method:'POST',body:JSON.stringify(dados)}) }
 export async function atualizarComissaoRepresentante(id,dados){ return apiFetch('/comissoes/'+encodeURIComponent(id),{method:'PUT',body:JSON.stringify(dados)}) }
 export async function cancelarComissaoRepresentante(id){ return apiFetch('/comissoes/'+encodeURIComponent(id)+'/cancelar',{method:'PATCH',body:'{}'}) }
+export async function excluirComissaoRepresentante(id){ return apiFetch('/comissoes/'+encodeURIComponent(id),{method:'DELETE'}) }
 
 // Catálogo v2.0
 export async function listarProdutos(){ return apiFetch('/produtos') }
