@@ -264,8 +264,11 @@ export default function ComissoesPage(){
       <div className="page-actions">
         <button className="secondary-button" onClick={exportarCSV}><Download size={16}/> Exportar</button>
         {aba==='representantes'
-          ? <button className="primary-button" onClick={abrirNovoRep}><Plus size={17}/> Novo representante</button>
-          : <button className="primary-button" onClick={abrirNovaComissao}><Plus size={17}/> Nova comissão</button>}
+          ? <button className="primary-button" onClick={abrirNovoRep}><Plus size={17}/> Nova representante</button>
+          : <>
+              <button className="secondary-button" onClick={abrirNovoRep}><UserRound size={16}/> Nova representante</button>
+              <button className="primary-button" onClick={abrirNovaComissao}><Plus size={17}/> Nova comissão</button>
+            </>}
       </div>
     </div>
 
@@ -356,7 +359,7 @@ export default function ComissoesPage(){
       )}
     </div>
 
-    {modal==='rep'&&<Modal title={repEditId?'Editar representante':'Novo representante comercial'} onClose={()=>setModal('')} onSave={salvarRep} saving={saving}>
+    {modal==='rep'&&<Modal title={repEditId?'Editar representante':'Nova representante comercial'} onClose={()=>setModal('')} onSave={salvarRep} saving={saving}>
       <div className="fin-form-grid">
         <Field label="Nome completo / Razão social" full><input value={repForm.nome} onChange={e=>setRepForm(f=>({...f,nome:e.target.value}))}/></Field>
         <Field label="Tipo"><select value={repForm.tipo_pessoa} onChange={e=>setRepForm(f=>({...f,tipo_pessoa:e.target.value}))}><option value="PF">Pessoa Física</option><option value="PJ">Pessoa Jurídica</option></select></Field>
@@ -364,14 +367,19 @@ export default function ComissoesPage(){
         <Field label="Telefone"><input value={repForm.telefone||''} onChange={e=>setRepForm(f=>({...f,telefone:e.target.value}))}/></Field>
         <Field label="E-mail"><input type="email" value={repForm.email||''} onChange={e=>setRepForm(f=>({...f,email:e.target.value}))}/></Field>
         <Field label="% padrão de comissão"><input type="number" step="0.01" min="0" value={repForm.percentual_padrao??''} onChange={e=>setRepForm(f=>({...f,percentual_padrao:e.target.value}))}/></Field>
-        <Field label="Tipo da chave Pix"><select value={repForm.pix_tipo||''} onChange={e=>setRepForm(f=>({...f,pix_tipo:e.target.value}))}><option>CPF/CNPJ</option><option>Telefone</option><option>E-mail</option><option>Chave aleatória</option></select></Field>
-        <Field label="Chave Pix"><input value={repForm.pix_chave||''} onChange={e=>setRepForm(f=>({...f,pix_chave:e.target.value}))}/></Field>
-        <Field label="Banco"><input value={repForm.banco||''} onChange={e=>setRepForm(f=>({...f,banco:e.target.value}))}/></Field>
-        <Field label="Agência"><input value={repForm.agencia||''} onChange={e=>setRepForm(f=>({...f,agencia:e.target.value}))}/></Field>
-        <Field label="Conta"><input value={repForm.conta||''} onChange={e=>setRepForm(f=>({...f,conta:e.target.value}))}/></Field>
-        <Field label="Favorecido"><input value={repForm.favorecido||''} onChange={e=>setRepForm(f=>({...f,favorecido:e.target.value}))}/></Field>
         <Field label="Observações" full><textarea rows="3" value={repForm.observacoes||''} onChange={e=>setRepForm(f=>({...f,observacoes:e.target.value}))}/></Field>
       </div>
+      <details style={{marginTop:16}}>
+        <summary style={{cursor:'pointer',fontWeight:800}}>Dados de pagamento (opcional)</summary>
+        <div className="fin-form-grid" style={{marginTop:14}}>
+          <Field label="Tipo da chave Pix"><select value={repForm.pix_tipo||''} onChange={e=>setRepForm(f=>({...f,pix_tipo:e.target.value}))}><option>CPF/CNPJ</option><option>Telefone</option><option>E-mail</option><option>Chave aleatória</option></select></Field>
+          <Field label="Chave Pix"><input value={repForm.pix_chave||''} onChange={e=>setRepForm(f=>({...f,pix_chave:e.target.value}))}/></Field>
+          <Field label="Banco"><input value={repForm.banco||''} onChange={e=>setRepForm(f=>({...f,banco:e.target.value}))}/></Field>
+          <Field label="Agência"><input value={repForm.agencia||''} onChange={e=>setRepForm(f=>({...f,agencia:e.target.value}))}/></Field>
+          <Field label="Conta"><input value={repForm.conta||''} onChange={e=>setRepForm(f=>({...f,conta:e.target.value}))}/></Field>
+          <Field label="Favorecido"><input value={repForm.favorecido||''} onChange={e=>setRepForm(f=>({...f,favorecido:e.target.value}))}/></Field>
+        </div>
+      </details>
     </Modal>}
 
     {modal==='comissao'&&<Modal title={comEditId?'Editar comissão':'Nova comissão'} onClose={()=>setModal('')} onSave={salvarComissao} saving={saving}>
