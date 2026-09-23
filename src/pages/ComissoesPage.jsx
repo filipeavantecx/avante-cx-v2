@@ -174,47 +174,40 @@ export default function ComissoesPage(){
     setComForm({...comVazia,representante_id:ativo?.id||'',percentual:ativo?.percentual_padrao||''})
     setModal('comissao')
   }
-  async function editarComissao(c){
-    if(num(c.valor_pago)>0){setErro('Comissão com pagamento iniciado não pode ter a regra/valor alterados.');return}
-    setLoading(true);setErro('');setSucesso('')
-    try{
-      let detalhe=null
-      try{ detalhe=await buscarComissaoRepresentante(c.comissao_id) }catch{}
-      const atual=detalhe?.comissao||c
-      const repAtual=representantes.find(r=>
-        String(r.id)===String(atual.representante_db_id??atual.representante_id??'') ||
-        String(r.representante_id||'')===String(atual.representante_codigo||'') ||
-        String(r.nome||'').trim().toLowerCase()===String(atual.representante_nome||'').trim().toLowerCase()
-      )
-
-      const base=num(atual.valor_base)
-      const percentual=num(atual.percentual)
-      const valorAtual=num(atual.valor_comissao)
-      const percentualIncompleto=String(atual.tipo_calculo||'PERCENTUAL').toUpperCase()==='PERCENTUAL' &&
-        valorAtual>0 && (!(base>0) || !(percentual>0))
-
-      setComEditId(atual.id||atual.comissao_id)
-      setComForm({
-        ...comVazia,
-        ...atual,
-        representante_id:repAtual?.id??atual.representante_db_id??atual.representante_id??'',
-        tipo_calculo:percentualIncompleto?'FIXO':(atual.tipo_calculo||'PERCENTUAL'),
-        valor_comissao:valorAtual||'',
-        valor_base:atual.valor_base??'',
-        percentual:atual.percentual??repAtual?.percentual_padrao??'',
-        data_venda:String(atual.data_venda||'').slice(0,10),
-        data_vencimento:String(atual.data_vencimento||'').slice(0,10)
-      })
-      if(percentualIncompleto){
-        setErro('Esta comissão possui dados antigos/incompletos de cálculo. O valor existente foi preservado como valor fixo para edição.')
-      }
-      setModal('comissao')
-    }catch(e){
-      setErro(e?.message||'Não foi possível carregar os dados da comissão para edição.')
-    }finally{
-      setLoading(false)
+  function editarComissao(c){
+    if(num(c.valor_pago)>0){
+      setErro('Comissão com pagamento iniciado não pode ter a regra/valor alterados.')
+      return
     }
+
+    const repAtual=representantes.find(r=>
+      String(r.id)===String(c.representante_db_id??c.representante_id??'') ||
+      String(r.representante_id||'')===String(c.representante_codigo||'') ||
+      String(r.nome||'').trim().toLowerCase()===String(c.representante_nome||'').trim().toLowerCase()
+    )
+
+    const base=num(c.valor_base)
+    const percentual=num(c.percentual)
+    const valorAtual=num(c.valor_comissao)
+    const percentualIncompleto=String(c.tipo_calculo||'PERCENTUAL').toUpperCase()==='PERCENTUAL' &&
+      valorAtual>0 && (!(base>0) || !(percentual>0))
+
+    setComEditId(c.comissao_id || c.id)
+    setComForm({
+      ...comVazia,
+      ...c,
+      representante_id:repAtual?.id ?? c.representante_db_id ?? '',
+      tipo_calculo:percentualIncompleto?'FIXO':(c.tipo_calculo||'PERCENTUAL'),
+      valor_comissao:valorAtual||'',
+      valor_base:c.valor_base??'',
+      percentual:c.percentual??repAtual?.percentual_padrao??'',
+      data_venda:String(c.data_venda||'').slice(0,10),
+      data_vencimento:String(c.data_vencimento||'').slice(0,10)
+    })
+    setErro('')
+    setModal('comissao')
   }
+
   function mudarRepComissao(id){
     const r=representantes.find(x=>String(x.id)===String(id))
     setComForm(f=>({...f,representante_id:id,percentual:r?.percentual_padrao??f.percentual}))
@@ -425,10 +418,13 @@ export default function ComissoesPage(){
 
     {modal==='comissao'&&<Modal title={comEditId?'Editar comissão':'Nova comissão'} onClose={()=>setModal('')} onSave={salvarComissao} saving={saving}>
       <div className="fin-form-grid">
-        <Field label="Representante comercial" full><select value={comForm.representante_id} onChange={e=>mudarRepComissao(e.target.value)}>
-          <option value="">Selecione...</option>
-          {representantes.filter(r=>r.ativo!==false||String(r.id)===String(comForm.representante_id)).map(r=><option key={r.id} value={r.id}>{r.nome} — {r.representante_id}</option>)}
-        </select></Field>
+        <Field label="Representante comercial" full>
+          <select value={comForm.representante_id} onChange={e=>mudarRepComissao(e.target.value)}>
+            <option value="">Selecione...</option>
+            {representantes.filter(r=>r.ativo!==false||String(r.id)===String(comForm.representante_id)).map(r=><option key={r.id} value={r.id}>{r.nome} — {r.representante_id}</option>)}
+          </select>
+          {!comForm.representante_id&&<small style={{color:'#b4234c',fontWeight:700}}>Selecione a representante para corrigir este registro antigo.</small>}
+        </Field>
         <Field label="Cliente"><select value={comForm.cliente_id||''} onChange={e=>mudarCliente(e.target.value)}><option value="">Sem cliente vinculado</option>{clientes.map(c=><option key={clienteId(c)} value={clienteId(c)}>{clienteNome(c)}</option>)}</select></Field>
         <Field label="Contrato / ID"><input value={comForm.contrato_id||''} onChange={e=>setComForm(f=>({...f,contrato_id:e.target.value}))}/></Field>
         <Field label="Referência da venda"><input placeholder="Ex.: Mentoria Premium - 6 meses" value={comForm.referencia_venda||''} onChange={e=>setComForm(f=>({...f,referencia_venda:e.target.value}))}/></Field>
