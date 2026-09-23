@@ -178,7 +178,8 @@ export default function ComissoesPage(){
     if(num(c.valor_pago)>0){setErro('Comissão com pagamento iniciado não pode ter a regra/valor alterados.');return}
     setLoading(true);setErro('');setSucesso('')
     try{
-      const detalhe=await buscarComissaoRepresentante(c.id||c.comissao_id)
+      let detalhe=null
+      try{ detalhe=await buscarComissaoRepresentante(c.comissao_id) }catch{}
       const atual=detalhe?.comissao||c
       const repAtual=representantes.find(r=>
         String(r.id)===String(atual.representante_db_id??atual.representante_id??'') ||
@@ -269,7 +270,7 @@ export default function ComissoesPage(){
     if(!window.confirm(`Excluir definitivamente a comissão ${c.comissao_id}? A Conta a Pagar vinculada também será removida.`)) return
     setLoading(true);setErro('');setSucesso('')
     try{
-      await excluirComissaoRepresentante(c.id||c.comissao_id)
+      await excluirComissaoRepresentante(c.comissao_id)
       setSucesso('Comissão excluída com sucesso.')
       await carregar()
     }catch(e){
