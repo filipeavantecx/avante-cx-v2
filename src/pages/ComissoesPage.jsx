@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
-import { BadgeDollarSign, Plus, Search, UserRound, WalletCards, Pencil, Power, CheckCircle2, XCircle, Download } from 'lucide-react'
+import { BadgeDollarSign, Plus, Search, UserRound, WalletCards, Pencil, Power, CheckCircle2, Trash2, Download } from 'lucide-react'
 import {
   listarRepresentantesComerciais,
   criarRepresentanteComercial,
   atualizarRepresentanteComercial,
   alterarStatusRepresentanteComercial,
   listarComissoesRepresentantes,
+  buscarComissaoRepresentante,
   criarComissaoRepresentante,
   atualizarComissaoRepresentante,
   cancelarComissaoRepresentante,
+  excluirComissaoRepresentante,
   listarClientes,
   listarBancosFinanceiro,
   registrarPagamento
@@ -172,37 +174,45 @@ export default function ComissoesPage(){
     setComForm({...comVazia,representante_id:ativo?.id||'',percentual:ativo?.percentual_padrao||''})
     setModal('comissao')
   }
-  function editarComissao(c){
+  async function editarComissao(c){
     if(num(c.valor_pago)>0){setErro('Comissão com pagamento iniciado não pode ter a regra/valor alterados.');return}
+    setLoading(true);setErro('');setSucesso('')
+    try{
+      const detalhe=await buscarComissaoRepresentante(c.id||c.comissao_id)
+      const atual=detalhe?.comissao||c
+      const repAtual=representantes.find(r=>
+        String(r.id)===String(atual.representante_db_id??atual.representante_id??'') ||
+        String(r.representante_id||'')===String(atual.representante_codigo||'') ||
+        String(r.nome||'').trim().toLowerCase()===String(atual.representante_nome||'').trim().toLowerCase()
+      )
 
-    const repAtual=representantes.find(r=>
-      String(r.id)===String(c.representante_db_id??c.representante_id??'') ||
-      String(r.representante_id||'')===String(c.representante_codigo||'') ||
-      String(r.nome||'').trim().toLowerCase()===String(c.representante_nome||'').trim().toLowerCase()
-    )
+      const base=num(atual.valor_base)
+      const percentual=num(atual.percentual)
+      const valorAtual=num(atual.valor_comissao)
+      const percentualIncompleto=String(atual.tipo_calculo||'PERCENTUAL').toUpperCase()==='PERCENTUAL' &&
+        valorAtual>0 && (!(base>0) || !(percentual>0))
 
-    const base=num(c.valor_base)
-    const percentual=num(c.percentual)
-    const valorAtual=num(c.valor_comissao)
-    const percentualIncompleto=String(c.tipo_calculo||'PERCENTUAL').toUpperCase()==='PERCENTUAL' &&
-      valorAtual>0 && (!(base>0) || !(percentual>0))
-
-    setComEditId(c.id||c.comissao_id)
-    setComForm({
-      ...comVazia,
-      ...c,
-      representante_id:repAtual?.id??c.representante_db_id??c.representante_id??'',
-      tipo_calculo:percentualIncompleto?'FIXO':(c.tipo_calculo||'PERCENTUAL'),
-      valor_comissao:valorAtual||'',
-      valor_base:c.valor_base??'',
-      percentual:c.percentual??repAtual?.percentual_padrao??'',
-      data_venda:String(c.data_venda||'').slice(0,10),
-      data_vencimento:String(c.data_vencimento||'').slice(0,10)
-    })
-    setErro(percentualIncompleto
-      ? 'Esta comissão possui dados antigos/incompletos de cálculo. O valor existente foi preservado como valor fixo para edição.'
-      : '')
-    setModal('comissao')
+      setComEditId(atual.id||atual.comissao_id)
+      setComForm({
+        ...comVazia,
+        ...atual,
+        representante_id:repAtual?.id??atual.representante_db_id??atual.representante_id??'',
+        tipo_calculo:percentualIncompleto?'FIXO':(atual.tipo_calculo||'PERCENTUAL'),
+        valor_comissao:valorAtual||'',
+        valor_base:atual.valor_base??'',
+        percentual:atual.percentual??repAtual?.percentual_padrao??'',
+        data_venda:String(atual.data_venda||'').slice(0,10),
+        data_vencimento:String(atual.data_vencimento||'').slice(0,10)
+      })
+      if(percentualIncompleto){
+        setErro('Esta comissão possui dados antigos/incompletos de cálculo. O valor existente foi preservado como valor fixo para edição.')
+      }
+      setModal('comissao')
+    }catch(e){
+      setErro(e?.message||'Não foi possível carregar os dados da comissão para edição.')
+    }finally{
+      setLoading(false)
+    }
   }
   function mudarRepComissao(id){
     const r=representantes.find(x=>String(x.id)===String(id))
@@ -251,13 +261,22 @@ export default function ComissoesPage(){
     finally{setSaving(false)}
   }
 
-  async function cancelar(c){
-    if(!window.confirm(`Cancelar a comissão ${c.comissao_id}? Isso também cancelará a Conta a Pagar vinculada.`)) return
+  async function excluirComissao(c){
+    if(num(c.valor_pago)>0){
+      setErro('Comissão com pagamento registrado não pode ser excluída. Faça o estorno financeiro primeiro.')
+      return
+    }
+    if(!window.confirm(`Excluir definitivamente a comissão ${c.comissao_id}? A Conta a Pagar vinculada também será removida.`)) return
+    setLoading(true);setErro('');setSucesso('')
     try{
-      await cancelarComissaoRepresentante(c.id||c.comissao_id)
-      setSucesso('Comissão cancelada.')
+      await excluirComissaoRepresentante(c.id||c.comissao_id)
+      setSucesso('Comissão excluída com sucesso.')
       await carregar()
-    }catch(e){setErro(e?.message||'Não foi possível cancelar a comissão.')}
+    }catch(e){
+      setErro(e?.data?.erro||e?.message||'Não foi possível excluir a comissão.')
+    }finally{
+      setLoading(false)
+    }
   }
 
   function exportarCSV(){
@@ -347,8 +366,8 @@ export default function ComissoesPage(){
                       <button title="Registrar pagamento" onClick={()=>abrirPagamento(c)}><WalletCards size={16}/></button>}
                     {num(c.valor_pago)<=0&&statusTxt(c.pagamento_status)!=='CANCELADO'&&
                       <button title="Editar" onClick={()=>editarComissao(c)}><Pencil size={16}/></button>}
-                    {num(c.valor_pago)<=0&&statusTxt(c.pagamento_status)!=='CANCELADO'&&
-                      <button title="Cancelar" onClick={()=>cancelar(c)}><XCircle size={16}/></button>}
+                    {num(c.valor_pago)<=0&&
+                      <button title="Excluir comissão" aria-label="Excluir comissão" onClick={()=>excluirComissao(c)}><Trash2 size={16}/></button>}
                   </div>
                 </td>
               </tr>)}
