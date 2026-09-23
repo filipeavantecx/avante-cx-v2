@@ -380,6 +380,11 @@ export async function criarUsuarioCrm(dados){ return apiFetch('/auth/crm-usuario
 export async function atualizarUsuarioCrm(id,dados){ return apiFetch(`/auth/crm-usuarios/${encodeURIComponent(id)}`,{method:'PATCH',body:JSON.stringify(dados)}) }
 export async function redefinirSenhaUsuarioCrm(id){ return apiFetch(`/auth/crm-usuarios/${encodeURIComponent(id)}/senha-temporaria`,{method:'POST',body:'{}'}) }
 
+
+// Preferência visual por usuário
+export async function carregarTemaUsuario(){ return apiFetch('/auth/crm-theme') }
+export async function salvarTemaUsuario(tema){ return apiFetch('/auth/crm-theme',{method:'PATCH',body:JSON.stringify({tema})}) }
+
 // Configurações
 export async function statusConfiguracaoCrm(){ return apiFetch('/auth/crm-config-status') }
 export async function listarConfiguracoes(){ return apiFetch('/config-sistema') }
