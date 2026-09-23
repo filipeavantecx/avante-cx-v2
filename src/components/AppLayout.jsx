@@ -27,13 +27,20 @@ import {
   Network,
   ScrollText
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import BrandLogo from './BrandLogo'
 import Avatar, { getPhotoSource } from './Avatar'
 import { ChatNotificationCenter, ChatNotificationSettings } from './ChatNotifications'
 import PlatformNotifications from './PlatformNotifications'
+import { carregarTemaUsuario, salvarTemaUsuario } from '../services/api'
+
+const temasAvante = [
+  { id:'PINK', label:'Pink', title:'AVANTE Pink' },
+  { id:'GOLD', label:'Gold', title:'AVANTE Gold' },
+  { id:'MIDNIGHT', label:'Midnight', title:'AVANTE Midnight' }
+]
 
 const menu = [
   ['/', 'Dashboard', Gauge, 'PODE_DASHBOARD'],
@@ -67,13 +74,39 @@ export default function AppLayout() {
   const [menuMobileAberto, setMenuMobileAberto] = useState(false)
   const [chatNaoLidas, setChatNaoLidas] = useState(0)
   const [notificacoesAbertas, setNotificacoesAbertas] = useState(false)
+  const [tema, setTema] = useState('PINK')
+  const [temaSalvando, setTemaSalvando] = useState(false)
   const permissoes = user?.permissoes || {}
   const agora = new Date()
   const nome = user?.nome || user?.NOME || user?.login || user?.LOGIN || 'Usuário'
   const foto = getPhotoSource(user || {})
 
+  useEffect(() => {
+    let ativo = true
+    carregarTemaUsuario()
+      .then((r) => {
+        if (ativo && r?.tema) setTema(String(r.tema).toUpperCase())
+      })
+      .catch(() => {})
+    return () => { ativo = false }
+  }, [user?.id])
+
+  async function alterarTema(novoTema) {
+    if (!novoTema || novoTema === tema || temaSalvando) return
+    const anterior = tema
+    setTema(novoTema)
+    setTemaSalvando(true)
+    try {
+      await salvarTemaUsuario(novoTema)
+    } catch {
+      setTema(anterior)
+    } finally {
+      setTemaSalvando(false)
+    }
+  }
+
   return (
-    <div className={`app-shell ${menuMobileAberto ? 'mobile-menu-open' : ''}`}>
+    <div className={`app-shell ${menuMobileAberto ? 'mobile-menu-open' : ''}`} data-theme={tema}>
       <button
         type="button"
         className={`mobile-menu-overlay ${menuMobileAberto ? 'visible' : ''}`}
@@ -160,6 +193,24 @@ export default function AppLayout() {
             <span className="profile-pill">
               {user?.perfil || user?.PERFIL || 'SEM PERFIL'}
             </span>
+
+            <div className="theme-switcher" aria-label="Tema visual">
+              {temasAvante.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`theme-button theme-${item.id.toLowerCase()} ${tema === item.id ? 'active' : ''}`}
+                  title={item.title}
+                  aria-label={item.title}
+                  aria-pressed={tema === item.id}
+                  disabled={temaSalvando}
+                  onClick={() => alterarTema(item.id)}
+                >
+                  <span className="theme-dot" />
+                  <span className="theme-label">{item.label}</span>
+                </button>
+              ))}
+            </div>
 
             <PlatformNotifications />
 
