@@ -9,6 +9,7 @@ import JornadaPage from './pages/JornadaPage'
 import AgendaPage from './pages/AgendaPage'
 import AniversariantesPage from './pages/AniversariantesPage'
 import FinanceiroPage from './pages/FinanceiroPage'
+import ComissoesPage from './pages/ComissoesPage'
 import CatalogoPage from './pages/CatalogoPage'
 import FuncionariosPage from './pages/FuncionariosPage'
 import PontoPage from './pages/PontoPage'
@@ -52,6 +53,7 @@ export default function App(){
       <Route path="agenda" element={guard('PODE_AGENDA', <AgendaPage/>)}/>
       <Route path="aniversariantes" element={guard('PODE_ANIVERSARIANTES', <AniversariantesPage/>)}/>
       <Route path="financeiro" element={guard('PODE_FINANCEIRO', <FinanceiroPage/>)}/>
+      <Route path="comissoes" element={guard('PODE_FINANCEIRO', <ComissoesPage/>)}/>
       <Route path="catalogo" element={guard('PODE_PRODUTOS', <CatalogoPage/>)}/>
       <Route path="funcionarios" element={guard('PODE_FUNCIONARIOS', <FuncionariosPage/>)}/>
       <Route path="ponto" element={guard('PODE_PONTO', <PontoPage/>)}/>
