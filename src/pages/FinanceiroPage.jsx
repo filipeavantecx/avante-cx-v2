@@ -173,6 +173,16 @@ export default function FinanceiroPage() {
   const [executandoBackup, setExecutandoBackup] = useState(false)
   const [relInicio, setRelInicio] = useState(primeiroDiaMesAtual())
   const [relFim, setRelFim] = useState(ultimoDiaMesAtual())
+  const [consultaFinanceira, setConsultaFinanceira] = useState({
+    tipo:'PAGAR',
+    inicio:primeiroDiaMesAtual(),
+    fim:ultimoDiaMesAtual(),
+    status:'TODOS',
+    plano_conta:'TODOS',
+    categoria:'TODAS',
+    banco_id:'TODOS',
+    busca:''
+  })
 
   async function carregar() {
     setLoading(true); setErro('')
@@ -250,6 +260,183 @@ export default function FinanceiroPage() {
     })
   },[aba,receber,pagar,fluxo,busca,status,dataInicio,dataFim])
 
+
+  const opcoesPlanoConta = useMemo(()=>{
+    const valores=new Set(Object.keys(PLANOS_CONTAS))
+    pagar.forEach(item=>{ const v=String(item?.plano_conta||'').trim(); if(v) valores.add(v) })
+    return Array.from(valores).sort((a,b)=>a.localeCompare(b,'pt-BR'))
+  },[pagar])
+
+  const opcoesCategoriaConsulta = useMemo(()=>{
+    const valores=new Set()
+    const plano=consultaFinanceira.plano_conta
+    if(plano!=='TODOS' && Array.isArray(PLANOS_CONTAS[plano])){
+      PLANOS_CONTAS[plano].forEach(v=>valores.add(v))
+    } else {
+      Object.values(PLANOS_CONTAS).flat().forEach(v=>valores.add(v))
+      ;[...receber,...pagar,...fluxo].forEach(item=>{
+        const v=String(item?.categoria||'').trim()
+        if(v) valores.add(v)
+      })
+    }
+    return Array.from(valores).sort((a,b)=>a.localeCompare(b,'pt-BR'))
+  },[consultaFinanceira.plano_conta,receber,pagar,fluxo])
+
+  const consultaFinanceiraResultado = useMemo(()=>{
+    const tipo=consultaFinanceira.tipo
+    const origem=tipo==='RECEBER'?receber:tipo==='FLUXO'?fluxo:pagar
+    const q=String(consultaFinanceira.busca||'').trim().toLowerCase()
+    const itens=origem.filter(item=>{
+      const data=String(tipo==='FLUXO'?(item.data||item.criado_em||''):(item.data_vencimento||'')).slice(0,10)
+      if(consultaFinanceira.inicio && (!data||data<consultaFinanceira.inicio)) return false
+      if(consultaFinanceira.fim && (!data||data>consultaFinanceira.fim)) return false
+
+      if(tipo!=='FLUXO' && consultaFinanceira.status!=='TODOS' &&
+        String(item.status||'PENDENTE').toUpperCase()!==consultaFinanceira.status) return false
+
+      if(tipo==='PAGAR' && consultaFinanceira.plano_conta!=='TODOS' &&
+        String(item.plano_conta||'').trim()!==consultaFinanceira.plano_conta) return false
+
+      if(consultaFinanceira.categoria!=='TODAS' &&
+        String(item.categoria||'').trim()!==consultaFinanceira.categoria) return false
+
+      if(consultaFinanceira.banco_id!=='TODOS' &&
+        String(item.banco_id||'')!==String(consultaFinanceira.banco_id)) return false
+
+      if(q){
+        const haystack=[
+          item.descricao,item.fornecedor,item.cliente_nome,item.categoria,item.plano_conta,
+          item.forma_pagamento,item.documento,item.observacoes
+        ].map(v=>String(v||'').toLowerCase()).join(' ')
+        if(!haystack.includes(q)) return false
+      }
+      return true
+    })
+
+    const total=itens.reduce((s,item)=>{
+      if(tipo==='FLUXO') return s+num(item.valor||item.entrada||item.saida)
+      return s+num(item.valor_pago??item.saldo_aberto??item.valor_final??item.valor)
+    },0)
+
+    const entradas=tipo==='FLUXO'
+      ? itens.filter(item=>String(item.tipo||'').toUpperCase()==='ENTRADA').reduce((s,item)=>s+num(item.valor||item.entrada),0)
+      : 0
+    const saidas=tipo==='FLUXO'
+      ? itens.filter(item=>String(item.tipo||'').toUpperCase()==='SAIDA').reduce((s,item)=>s+num(item.valor||item.saida),0)
+      : 0
+
+    return {itens,total,entradas,saidas,saldo:entradas-saidas}
+  },[consultaFinanceira,receber,pagar,fluxo])
+
+  function abrirConsultaFinanceira(){
+    setErro('')
+    setConsultaFinanceira(prev=>({...prev,tipo:aba==='receber'?'RECEBER':aba==='fluxo'?'FLUXO':'PAGAR'}))
+    setModal('consulta-financeira')
+  }
+
+  function descricaoFiltrosConsulta(){
+    const f=consultaFinanceira
+    return [
+      f.inicio||f.fim ? `Período: ${f.inicio?dataBR(f.inicio):'início'} a ${f.fim?dataBR(f.fim):'hoje'}` : 'Período: todos',
+      f.status!=='TODOS' ? `Status: ${f.status}` : null,
+      f.plano_conta!=='TODOS' ? `Plano de conta: ${f.plano_conta}` : null,
+      f.categoria!=='TODAS' ? `Categoria: ${f.categoria}` : null,
+      f.banco_id!=='TODOS' ? `Banco/Conta: ${nomeBancoId(f.banco_id)}` : null,
+      f.busca ? `Busca: ${f.busca}` : null
+    ].filter(Boolean).join(' • ')
+  }
+
+  function exportarConsultaCSV(){
+    const tipo=consultaFinanceira.tipo
+    const cabecalho=tipo==='RECEBER'
+      ? ['Vencimento','Descrição','Cliente','Categoria','Status','Banco/Conta','Forma de pagamento','Valor']
+      : tipo==='PAGAR'
+        ? ['Vencimento','Descrição','Fornecedor','Plano de conta','Categoria','Status','Banco/Conta','Forma de pagamento','Valor']
+        : ['Data','Tipo','Descrição','Categoria','Banco/Conta','Forma de pagamento','Valor']
+
+    const linhasDados=consultaFinanceiraResultado.itens.map(item=>{
+      const valor=tipo==='FLUXO'
+        ? num(item.valor||item.entrada||item.saida)
+        : num(item.valor_pago??item.saldo_aberto??item.valor_final??item.valor)
+      if(tipo==='RECEBER') return [
+        dataBR(item.data_vencimento),txt(item.descricao,''),txt(item.cliente_nome||item.id_cliente,''),
+        txt(item.categoria,''),txt(item.status,'PENDENTE'),nomeBancoId(item.banco_id),
+        txt(item.forma_pagamento,''),valor.toFixed(2).replace('.',',')
+      ]
+      if(tipo==='PAGAR') return [
+        dataBR(item.data_vencimento),txt(item.descricao,''),txt(item.fornecedor,''),
+        txt(item.plano_conta,''),txt(item.categoria,''),txt(item.status,'PENDENTE'),
+        nomeBancoId(item.banco_id),txt(item.forma_pagamento,''),valor.toFixed(2).replace('.',',')
+      ]
+      return [
+        dataBR(item.data||item.criado_em),txt(item.tipo,''),txt(item.descricao,''),
+        txt(item.categoria,''),nomeBancoId(item.banco_id),txt(item.forma_pagamento,''),
+        valor.toFixed(2).replace('.',',')
+      ]
+    })
+
+    const linhas=[
+      ['RELATÓRIO FINANCEIRO DETALHADO'],
+      [descricaoFiltrosConsulta()],
+      [],
+      cabecalho,
+      ...linhasDados,
+      [],
+      ['TOTAL',consultaFinanceiraResultado.total.toFixed(2).replace('.',',')]
+    ]
+    if(tipo==='FLUXO'){
+      linhas.push(['ENTRADAS',consultaFinanceiraResultado.entradas.toFixed(2).replace('.',',')])
+      linhas.push(['SAÍDAS',consultaFinanceiraResultado.saidas.toFixed(2).replace('.',',')])
+      linhas.push(['SALDO',consultaFinanceiraResultado.saldo.toFixed(2).replace('.',',')])
+    }
+    const csv='\ufeff'+linhas.map(l=>l.map(csvCampo).join(';')).join('\n')
+    const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'})
+    const url=URL.createObjectURL(blob)
+    const a=document.createElement('a')
+    a.href=url
+    a.download=`relatorio-financeiro-${tipo.toLowerCase()}-${consultaFinanceira.inicio||'inicio'}-a-${consultaFinanceira.fim||'hoje'}.csv`
+    document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url)
+    setSucesso('Relatório financeiro exportado em CSV.')
+  }
+
+  function imprimirConsultaFinanceira(){
+    const tipo=consultaFinanceira.tipo
+    const itens=consultaFinanceiraResultado.itens
+    const colunas=tipo==='PAGAR'
+      ? ['Data','Descrição','Fornecedor','Plano de conta','Categoria','Status','Valor']
+      : tipo==='RECEBER'
+        ? ['Data','Descrição','Cliente','Categoria','Status','Valor']
+        : ['Data','Tipo','Descrição','Categoria','Conta','Valor']
+
+    const rows=itens.map(item=>{
+      const valor=tipo==='FLUXO'
+        ? num(item.valor||item.entrada||item.saida)
+        : num(item.valor_pago??item.saldo_aberto??item.valor_final??item.valor)
+      const cells=tipo==='PAGAR'
+        ? [dataBR(item.data_vencimento),txt(item.descricao,''),txt(item.fornecedor,''),txt(item.plano_conta,''),txt(item.categoria,''),txt(item.status,'PENDENTE'),moeda(valor)]
+        : tipo==='RECEBER'
+          ? [dataBR(item.data_vencimento),txt(item.descricao,''),txt(item.cliente_nome||item.id_cliente,''),txt(item.categoria,''),txt(item.status,'PENDENTE'),moeda(valor)]
+          : [dataBR(item.data||item.criado_em),txt(item.tipo,''),txt(item.descricao,''),txt(item.categoria,''),nomeBancoId(item.banco_id),moeda(valor)]
+      return '<tr>'+cells.map(v=>'<td>'+String(v??'')+'</td>').join('')+'</tr>'
+    }).join('')
+
+    const w=window.open('','_blank','width=1100,height=780')
+    if(!w){setErro('O navegador bloqueou a janela de impressão. Libere pop-ups e tente novamente.');return}
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Relatório Financeiro</title><style>
+      body{font-family:Arial,sans-serif;color:#151515;padding:30px}h1{margin:0 0 4px}.muted{color:#666;font-size:12px;margin-bottom:18px}
+      .summary{display:flex;gap:12px;margin:14px 0 22px}.box{border:1px solid #ddd;border-radius:10px;padding:12px 16px;min-width:160px}
+      .box span{font-size:10px;color:#666;text-transform:uppercase}.box strong{display:block;font-size:20px;margin-top:5px}
+      table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #e5e5e5;padding:8px;text-align:left;font-size:11px}th{background:#f7f7f7}
+      @media print{body{padding:0}}
+    </style></head><body>
+      <h1>AVANTE CX — Relatório Financeiro</h1>
+      <div class="muted">${descricaoFiltrosConsulta()}</div>
+      <div class="summary"><div class="box"><span>Registros</span><strong>${itens.length}</strong></div><div class="box"><span>Total</span><strong>${moeda(consultaFinanceiraResultado.total)}</strong></div>
+      ${tipo==='FLUXO'?'<div class="box"><span>Saldo</span><strong>'+moeda(consultaFinanceiraResultado.saldo)+'</strong></div>':''}</div>
+      <table><thead><tr>${colunas.map(v=>'<th>'+v+'</th>').join('')}</tr></thead><tbody>${rows||'<tr><td colspan="'+colunas.length+'">Nenhum registro encontrado.</td></tr>'}</tbody></table>
+      <script>window.onload=()=>window.print()<\/script></body></html>`)
+    w.document.close()
+  }
 
   const previsaoPeriodo = useMemo(()=>{
     const dentroPeriodo = (c) => {
@@ -932,7 +1119,7 @@ export default function FinanceiroPage() {
   const btnNovo = aba==='receber'?'+ Nova conta a receber':aba==='pagar'?'+ Nova conta a pagar':'+ Novo lançamento'
 
   return <div className="page-shell fin-page">
-    <div className="page-heading fin-heading"><div><p className="eyebrow pink">FINANCEIRO 3.0</p><h1>Financeiro</h1><p>Contas a receber, contas a pagar, fluxo de caixa e Banco Inter conectados à API Node/PostgreSQL.</p></div><div className="fin-head-actions"><button className="secondary-button" onClick={carregar}>Atualizar</button><button className="secondary-button" onClick={abrirBancos}>Bancos / Contas</button><button className="secondary-button" onClick={abrirTransferencia}>Transferir entre contas</button><button className="secondary-button" onClick={abrirRelatorioPrevisao}>Relatório de previsão</button><button className="secondary-button" onClick={abrirBackup}>Backup do Sistema</button>{aba==='receber'&&<button className="secondary-button" onClick={abrirLoteReceber}>+ Várias parcelas</button>}{aba==='pagar'&&<button className="secondary-button" onClick={abrirLotePagar}>+ Várias contas a pagar</button>}<button className="primary-button" onClick={abrirNovo}>{btnNovo}</button></div></div>
+    <div className="page-heading fin-heading"><div><p className="eyebrow pink">FINANCEIRO 3.0</p><h1>Financeiro</h1><p>Contas a receber, contas a pagar, fluxo de caixa e Banco Inter conectados à API Node/PostgreSQL.</p></div><div className="fin-head-actions"><button className="secondary-button" onClick={carregar}>Atualizar</button><button className="secondary-button" onClick={abrirBancos}>Bancos / Contas</button><button className="secondary-button" onClick={abrirTransferencia}>Transferir entre contas</button><button className="secondary-button" onClick={abrirConsultaFinanceira}>Consulta / Relatórios</button><button className="secondary-button" onClick={abrirRelatorioPrevisao}>Relatório de previsão</button><button className="secondary-button" onClick={abrirBackup}>Backup do Sistema</button>{aba==='receber'&&<button className="secondary-button" onClick={abrirLoteReceber}>+ Várias parcelas</button>}{aba==='pagar'&&<button className="secondary-button" onClick={abrirLotePagar}>+ Várias contas a pagar</button>}<button className="primary-button" onClick={abrirNovo}>{btnNovo}</button></div></div>
 
     {erro && <div className="form-message error">{erro}</div>}
     {sucesso && <div className="form-message success">{sucesso}</div>}
@@ -1100,6 +1287,89 @@ export default function FinanceiroPage() {
       {parcelasLote.length>0&&<div className="fin-full fin-lote-preview"><div className="fin-lote-head"><strong>Prévia das parcelas</strong><span>{parcelasLote.length} lançamentos</span></div>{parcelasLote.map((p,i)=><div className="fin-lote-row" key={`${p.parcela_atual}-${i}`}><span className="fin-lote-num">{p.parcela_atual}/{p.total_parcelas}</span><input value={p.descricao} onChange={e=>atualizarParcelaLote(i,'descricao',e.target.value)} aria-label={`Descrição da parcela ${p.parcela_atual}`}/><input type="number" step="0.01" min="0" value={p.valor} onChange={e=>atualizarParcelaLote(i,'valor',e.target.value)} aria-label={`Valor da parcela ${p.parcela_atual}`}/><input type="date" value={p.data_vencimento} onChange={e=>atualizarParcelaLote(i,'data_vencimento',e.target.value)} aria-label={`Vencimento da parcela ${p.parcela_atual}`}/></div>)}</div>}
     </div></Modal>}
 
+
+
+    {modal==='consulta-financeira' && <Modal
+      title="Consulta e relatório financeiro"
+      eyebrow="ANÁLISE DETALHADA"
+      onClose={()=>setModal('')}
+      onSave={exportarConsultaCSV}
+      saving={false}
+      saveLabel="Baixar CSV"
+    >
+      <div className="fin-form-grid">
+        <Field label="Movimentação">
+          <select value={consultaFinanceira.tipo} onChange={e=>setConsultaFinanceira({...consultaFinanceira,tipo:e.target.value,plano_conta:'TODOS',categoria:'TODAS',status:'TODOS'})}>
+            <option value="PAGAR">Contas a pagar</option>
+            <option value="RECEBER">Contas a receber</option>
+            <option value="FLUXO">Fluxo de caixa</option>
+          </select>
+        </Field>
+        <Field label="Status">
+          <select value={consultaFinanceira.status} disabled={consultaFinanceira.tipo==='FLUXO'} onChange={e=>setConsultaFinanceira({...consultaFinanceira,status:e.target.value})}>
+            <option value="TODOS">Todos</option><option value="PENDENTE">Pendente</option><option value="PARCIAL">Parcial</option><option value="PAGO">Pago</option><option value="CANCELADO">Cancelado</option>
+          </select>
+        </Field>
+        <Field label="De"><input type="date" value={consultaFinanceira.inicio} onChange={e=>setConsultaFinanceira({...consultaFinanceira,inicio:e.target.value})}/></Field>
+        <Field label="Até"><input type="date" value={consultaFinanceira.fim} onChange={e=>setConsultaFinanceira({...consultaFinanceira,fim:e.target.value})}/></Field>
+
+        {consultaFinanceira.tipo==='PAGAR'&&<Field label="Plano de Conta">
+          <select value={consultaFinanceira.plano_conta} onChange={e=>setConsultaFinanceira({...consultaFinanceira,plano_conta:e.target.value,categoria:'TODAS'})}>
+            <option value="TODOS">Todos os planos de conta</option>
+            {opcoesPlanoConta.map(v=><option key={v} value={v}>{v}</option>)}
+          </select>
+        </Field>}
+
+        <Field label="Categoria">
+          <select value={consultaFinanceira.categoria} onChange={e=>setConsultaFinanceira({...consultaFinanceira,categoria:e.target.value})}>
+            <option value="TODAS">Todas as categorias</option>
+            {opcoesCategoriaConsulta.map(v=><option key={v} value={v}>{v}</option>)}
+          </select>
+        </Field>
+
+        <Field label="Banco / Conta">
+          <select value={consultaFinanceira.banco_id} onChange={e=>setConsultaFinanceira({...consultaFinanceira,banco_id:e.target.value})}>
+            <option value="TODOS">Todas as contas</option>
+            {bancos.map(b=><option key={idBanco(b)} value={idBanco(b)}>{nomeBanco(b)}</option>)}
+          </select>
+        </Field>
+
+        <Field label="Busca livre" full>
+          <input value={consultaFinanceira.busca} onChange={e=>setConsultaFinanceira({...consultaFinanceira,busca:e.target.value})} placeholder="Descrição, fornecedor, cliente, documento..." />
+        </Field>
+
+        <div className="fin-full" style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:12}}>
+          <div className="fin-kpi"><span>REGISTROS</span><strong>{consultaFinanceiraResultado.itens.length}</strong><small>resultado dos filtros</small></div>
+          <div className="fin-kpi"><span>TOTAL</span><strong>{moeda(consultaFinanceiraResultado.total)}</strong><small>valor encontrado</small></div>
+          <div className="fin-kpi"><span>{consultaFinanceira.tipo==='FLUXO'?'SALDO':'FILTRO PRINCIPAL'}</span><strong>{consultaFinanceira.tipo==='FLUXO'?moeda(consultaFinanceiraResultado.saldo):consultaFinanceira.plano_conta!=='TODOS'?consultaFinanceira.plano_conta:consultaFinanceira.categoria!=='TODAS'?consultaFinanceira.categoria:'Geral'}</strong><small>{consultaFinanceira.tipo==='PAGAR'?'plano de conta / categoria':'categoria / período'}</small></div>
+        </div>
+
+        <div className="fin-full fin-inter-help">
+          <strong>Filtros aplicados:</strong><br/>{descricaoFiltrosConsulta()}
+        </div>
+
+        <div className="fin-full" style={{display:'flex',justifyContent:'flex-end',gap:10,flexWrap:'wrap'}}>
+          <button type="button" className="secondary-button" onClick={imprimirConsultaFinanceira}>Imprimir / salvar em PDF</button>
+        </div>
+
+        <div className="fin-full fin-bank-list">
+          <div className="fin-lote-head"><strong>Prévia da consulta</strong><span>{consultaFinanceiraResultado.itens.length}</span></div>
+          {consultaFinanceiraResultado.itens.slice(0,12).map((item,i)=><div className="fin-bank-row" key={item.receber_id||item.pagar_id||item.fluxo_id||item.id||i}>
+            <div>
+              <b>{txt(item.descricao,'Sem descrição')}</b>
+              <small>
+                {dataBR(consultaFinanceira.tipo==='FLUXO'?(item.data||item.criado_em):item.data_vencimento)}
+                {consultaFinanceira.tipo==='PAGAR'&&<> • {txt(item.plano_conta,'Sem plano')} • {txt(item.categoria,'Sem categoria')}</>}
+                {consultaFinanceira.tipo==='RECEBER'&&<> • {txt(item.categoria,'Sem categoria')}</>}
+                {consultaFinanceira.tipo==='FLUXO'&&<> • {txt(item.categoria,'Sem categoria')}</>}
+              </small>
+            </div>
+            <strong>{moeda(consultaFinanceira.tipo==='FLUXO'?(item.valor||item.entrada||item.saida):(item.valor_pago??item.saldo_aberto??item.valor_final??item.valor))}</strong>
+          </div>)}
+          {!consultaFinanceiraResultado.itens.length&&<p>Nenhum registro encontrado com os filtros selecionados.</p>}
+        </div>
+      </div>
+    </Modal>}
 
 
     {modal==='previsao' && <Modal
