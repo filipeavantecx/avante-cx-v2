@@ -137,7 +137,8 @@ export default function AppLayout() {
 
         <nav>
           {menu
-            .filter(([, , , permissao, adminOnly]) =>
+            .filter(([to, , , permissao, adminOnly]) =>
+              to === '/ponto' ? ['ADMINISTRADOR','GESTOR'].includes(String(user?.perfil || '').toUpperCase()) :
               adminOnly
                 ? perfil === 'ADMINISTRADOR'
                 : (permissao === 'PODE_PONTO' ? (gestorPonto || (to === '/ponto-avante' && alinePonto)) : (permissao === null || permissoes[permissao] === true))
