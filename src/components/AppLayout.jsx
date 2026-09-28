@@ -139,6 +139,7 @@ export default function AppLayout() {
           {menu
             .filter(([to, , , permissao, adminOnly]) =>
               to === '/ponto' ? ['ADMINISTRADOR','GESTOR'].includes(String(user?.perfil || '').toUpperCase()) :
+              to === '/ponto-avante' ? (['ADMINISTRADOR','GESTOR'].includes(String(user?.perfil || '').toUpperCase()) || (String(user?.nome || '').toUpperCase().startsWith('ALINE') && permissoes.PODE_PONTO === true)) :
               adminOnly
                 ? perfil === 'ADMINISTRADOR'
                 : (permissao === 'PODE_PONTO' ? (gestorPonto || (to === '/ponto-avante' && alinePonto)) : (permissao === null || permissoes[permissao] === true))
