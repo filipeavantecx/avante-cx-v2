@@ -1,7 +1,7 @@
 import { Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
-export default function ProtectedRoute({ children, permission, adminOnly = false }) {
+export default function ProtectedRoute({ children, permission, adminOnly = false, allowedProfiles = null }) {
   const { authenticated, loading, user } = useAuth()
   const location = useLocation()
 
@@ -21,7 +21,15 @@ export default function ProtectedRoute({ children, permission, adminOnly = false
     return <div className="error-box">Este módulo é exclusivo do Administrador do sistema.</div>
   }
 
-  if (permission && user?.permissoes?.[permission] !== true) {
+  const perfil = String(user?.perfil || '').trim().toUpperCase()
+  const perfilPermitido = Array.isArray(allowedProfiles) && allowedProfiles.includes(perfil)
+  const permissaoDireta = permission && user?.permissoes?.[permission] === true
+
+  if (Array.isArray(allowedProfiles) && !perfilPermitido && !permissaoDireta) {
+    return <div className="error-box">Você não possui permissão para acessar este módulo.</div>
+  }
+
+  if (permission && !Array.isArray(allowedProfiles) && !permissaoDireta) {
     return (
       <div className="error-box">
         Você não possui permissão para acessar este módulo.
