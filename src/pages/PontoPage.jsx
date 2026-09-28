@@ -1,94 +1,235 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Clock3, Coffee, LogIn, LogOut, Settings2, Wrench, CalendarDays, CalendarClock, Save } from 'lucide-react'
-import Avatar, { getPhotoSource } from '../components/Avatar'
-import { useAuth } from '../context/AuthContext'
-import { listarFuncionariosPonto, carregarPontoHoje, baterPonto, carregarEspelhoPonto, salvarConfigPonto, ajustarPonto, carregarEscalaPonto, salvarEscalaPonto } from '../services/pontoApi'
+import { ArrowDownToLine, CalendarDays, Clock3, RefreshCw, Search, ShieldCheck, UsersRound } from 'lucide-react'
+import { listarColaboradoresTangerino, consultarPontosTangerino } from '../services/tangerinoApi'
 
-const hoje=()=>new Date().toISOString().slice(0,10)
-const mesAtual=()=>new Date().toISOString().slice(0,7)
-const box={background:'#fff',border:'1px solid #ebe5e7',borderRadius:18,padding:20,boxShadow:'0 8px 24px rgba(25,15,18,.04)'}
-const btn={border:0,borderRadius:12,padding:'12px 16px',fontWeight:800,cursor:'pointer',display:'inline-flex',alignItems:'center',gap:8}
-const tipos={ENTRADA:'Entrada',INICIO_INTERVALO:'Início do intervalo',FIM_INTERVALO:'Fim do intervalo',SAIDA:'Saída'}
-const diasNomes=['Domingo','Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado']
+const caixa = {
+  background:'#fff', border:'1px solid #ebe5e7', borderRadius:16, padding:20,
+  boxShadow:'0 8px 24px rgba(25,15,18,.04)'
+}
+const botao = {
+  display:'inline-flex', alignItems:'center', justifyContent:'center', gap:8,
+  border:'1px solid #e8dfe4', borderRadius:10, background:'#fff',
+  padding:'10px 14px', fontWeight:800, cursor:'pointer'
+}
+function dataLocal() {
+  return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bahia',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
+}
+function mesLocal() { return dataLocal().slice(0,7) }
+function intervalo(mes) {
+  const [a,m] = mes.split('-').map(Number)
+  const fim = new Date(Date.UTC(a,m,0)).getUTCDate()
+  return { inicio:mes+'-01', fim:mes+'-'+String(fim).padStart(2,'0') }
+}
+function dataBR(s) {
+  if (!s) return '—'
+  const dia = /^\d{4}-\d{2}-\d{2}/.exec(String(s))
+  return dia ? dia[0].split('-').reverse().join('/') : String(s)
+}
+function formatarHora(iso) {
+  if (!iso) return '—'
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? '—' :
+    new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Bahia',hour:'2-digit',minute:'2-digit'}).format(d)
+}
+function diaPonto(p) {
+  const original = p.data ? /^\d{4}-\d{2}-\d{2}/.exec(String(p.data)) : null
+  if (original) return original[0]
+  const iso = p.entrada || p.saida
+  if (!iso) return null
+  return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bahia',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(iso))
+}
+function duracao(entrada,saida) {
+  if (!entrada || !saida) return null
+  const ms = new Date(saida) - new Date(entrada)
+  return Number.isFinite(ms) && ms>=0 ? Math.round(ms/60000) : null
+}
+function textoMinutos(v) {
+  if (v === null || v === undefined) return '—'
+  return Math.floor(v/60)+'h '+String(v%60).padStart(2,'0')+'min'
+}
 
-function minTxt(v){const n=Number(v||0),s=n<0?'-':'',a=Math.abs(n),h=Math.floor(a/60),m=a%60;return `${s}${h}h ${String(m).padStart(2,'0')}min`}
-function hora(v){try{return new Date(v).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}catch{return '—'}}
-function dataBR(v){const s=String(v||'').slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return s||'—';const[a,m,d]=s.split('-');return `${d}/${m}/${a}`}
-function h5(v){return String(v||'').slice(0,5)}
+export default function PontoPage() {
+  const [colaboradores,setColaboradores] = useState([])
+  const [selecionado,setSelecionado] = useState('')
+  const [busca,setBusca] = useState('')
+  const [mes,setMes] = useState(mesLocal())
+  const [pontos,setPontos] = useState([])
+  const [sincronizadoEm,setSincronizadoEm] = useState(null)
+  const [consultaEm,setConsultaEm] = useState(null)
+  const [carregandoEquipe,setCarregandoEquipe] = useState(true)
+  const [carregandoPontos,setCarregandoPontos] = useState(false)
+  const [erroEquipe,setErroEquipe] = useState('')
+  const [erroPontos,setErroPontos] = useState('')
 
-export default function PontoPage(){
- const { user } = useAuth()
- const isAdmin = String(user?.perfil || '').trim().toUpperCase() === 'ADMINISTRADOR'
- const [funcionarios,setFuncionarios]=useState([]),[funcionarioId,setFuncionarioId]=useState(''),[hojeData,setHojeData]=useState(null),[espelho,setEspelho]=useState(null),[escala,setEscala]=useState([])
- const [mes,setMes]=useState(mesAtual()),[erro,setErro]=useState(''),[sucesso,setSucesso]=useState(''),[loading,setLoading]=useState(false)
- const [config,setConfig]=useState({minutos_jornada_dia:480,minutos_intervalo:60,tolerancia_minutos:10,hora_entrada:'08:00',hora_saida:'18:00',ativo:true})
- const [ajuste,setAjuste]=useState({tipo:'ENTRADA',data:hoje(),hora:'08:00',observacao:''})
- const funcionario=useMemo(()=>funcionarios.find(f=>String(f.funcionario_id||f.id)===String(funcionarioId)),[funcionarios,funcionarioId])
+  async function carregarEquipe(atualizar=false) {
+    setCarregandoEquipe(true)
+    setErroEquipe('')
+    try {
+      const r = await listarColaboradoresTangerino(atualizar)
+      const lista = r.colaboradores || []
+      setColaboradores(lista)
+      setSincronizadoEm(r.sincronizadoEm)
+      setSelecionado(atual => lista.some(c=>c.id===atual) ? atual : (lista[0]?.id || ''))
+    } catch(e) {
+      setErroEquipe(e.message || 'Não foi possível consultar o Tangerino.')
+      // Em caso de erro, não exibir cadastros antigos do AVANTE CX.
+      setColaboradores([])
+      setSelecionado('')
+      setPontos([])
+    } finally {
+      setCarregandoEquipe(false)
+    }
+  }
 
- useEffect(()=>{listarFuncionariosPonto().then(r=>{const a=r.funcionarios||[];setFuncionarios(a);if(a[0])setFuncionarioId(a[0].funcionario_id||a[0].id)}).catch(e=>setErro(e.message))},[])
- useEffect(()=>{if(funcionarioId)carregarTudo()},[funcionarioId,mes])
+  useEffect(()=>{
+    carregarEquipe()
+    const id = window.setInterval(()=>carregarEquipe(true),15*60*1000)
+    return ()=>window.clearInterval(id)
+  },[])
 
- async function carregarTudo(){
-  setLoading(true);setErro('')
-  try{
-   const [h,e,s]=await Promise.all([carregarPontoHoje(funcionarioId),carregarEspelhoPonto(funcionarioId,mes),carregarEscalaPonto(funcionarioId)])
-   setHojeData(h);setEspelho(e);setEscala((s.escala||[]).map(x=>({...x,tipo_jornada:x.tipo_jornada||((x.inicio_intervalo&&x.fim_intervalo)?'DOIS_TURNOS':'UM_TURNO'),hora_entrada:h5(x.hora_entrada),inicio_intervalo:h5(x.inicio_intervalo),fim_intervalo:h5(x.fim_intervalo),hora_saida:h5(x.hora_saida)})))
-   setConfig({minutos_jornada_dia:Number(h.config?.minutos_jornada_dia||480),minutos_intervalo:Number(h.config?.minutos_intervalo||60),tolerancia_minutos:Number(h.config?.tolerancia_minutos||10),hora_entrada:h5(h.config?.hora_entrada||'08:00'),hora_saida:h5(h.config?.hora_saida||'18:00'),ativo:h.config?.ativo!==false})
-  }catch(e){setErro(e.message)}finally{setLoading(false)}
- }
+  useEffect(()=>{
+    if (!selecionado || !mes) {
+      setPontos([])
+      return
+    }
+    let ativo = true
+    const {inicio,fim} = intervalo(mes)
+    setCarregandoPontos(true)
+    setErroPontos('')
+    setPontos([])
+    consultarPontosTangerino(selecionado,inicio,fim)
+      .then(r=>{
+        if (!ativo) return
+        setPontos(r.pontos || [])
+        setConsultaEm(r.consultadoEm)
+      })
+      .catch(e=>{if (ativo) setErroPontos(e.message || 'Falha ao consultar as marcações.')})
+      .finally(()=>{if (ativo) setCarregandoPontos(false)})
+    return ()=>{ativo=false}
+  },[selecionado,mes,sincronizadoEm])
 
- async function marcar(tipo){setLoading(true);setErro('');setSucesso('');try{const r=await baterPonto(funcionarioId,tipo);setSucesso(r.mensagem||'Ponto registrado.');await carregarTudo()}catch(e){setErro(e?.data?.erro||e.message)}finally{setLoading(false)}}
- async function salvarConfig(){setLoading(true);setErro('');setSucesso('');try{await salvarConfigPonto(funcionarioId,config);setSucesso('Configuração geral atualizada.');await carregarTudo()}catch(e){setErro(e.message)}finally{setLoading(false)}}
- async function salvarAjuste(){setLoading(true);setErro('');setSucesso('');try{await ajustarPonto({...ajuste,funcionario_id:funcionarioId});setSucesso('Ajuste registrado com justificativa.');setAjuste(v=>({...v,observacao:''}));await carregarTudo()}catch(e){setErro(e?.data?.erro||e.message)}finally{setLoading(false)}}
- async function salvarEscala(){setLoading(true);setErro('');setSucesso('');try{await salvarEscalaPonto(funcionarioId,escala);setSucesso('Escala semanal atualizada.');await carregarTudo()}catch(e){setErro(e?.data?.erro||e.message)}finally{setLoading(false)}}
- function mudarEscala(i,campo,valor){setEscala(prev=>prev.map((d,idx)=>{if(idx!==i)return d;const novo={...d,[campo]:valor};if(campo==='tipo_jornada'&&valor==='UM_TURNO'){novo.inicio_intervalo='';novo.fim_intervalo=''}return novo}))}
- function copiarSegunda(){const base=escala.find(d=>Number(d.dia_semana)===1);if(!base)return;setEscala(prev=>prev.map(d=>Number(d.dia_semana)>=1&&Number(d.dia_semana)<=5?{...d,trabalha:base.trabalha,tipo_jornada:base.tipo_jornada,hora_entrada:base.hora_entrada,inicio_intervalo:base.inicio_intervalo,fim_intervalo:base.fim_intervalo,hora_saida:base.hora_saida}:d))}
+  const equipeFiltrada = useMemo(()=>colaboradores.filter(c=>
+    [c.nome,c.cargo,c.setor].some(v=>String(v||'').toLocaleLowerCase('pt-BR').includes(busca.toLocaleLowerCase('pt-BR')))
+  ),[colaboradores,busca])
+  const pessoa = colaboradores.find(c=>c.id===selecionado)
+  const dias = useMemo(()=>{
+    const grupos = new Map()
+    for (const p of pontos) {
+      const dia = diaPonto(p)
+      if (!dia) continue
+      if (!grupos.has(dia)) grupos.set(dia,[])
+      grupos.get(dia).push(p)
+    }
+    return Array.from(grupos.entries()).sort(([a],[b])=>b.localeCompare(a))
+  },[pontos])
+  const aprovados = pontos.filter(p=>String(p.status).toUpperCase()==='APPROVED')
+  const minutosConfirmados = aprovados.reduce((n,p)=>n+(duracao(p.entrada,p.saida)||0),0)
 
- const prox=hojeData?.proximo_tipo
- const Icone={ENTRADA:LogIn,INICIO_INTERVALO:Coffee,FIM_INTERVALO:Coffee,SAIDA:LogOut}[prox]||Clock3
- const previstoHoje=hojeData?.escala_hoje?.minutos_previstos??config.minutos_jornada_dia
+  function exportarCsv() {
+    const linhas = [
+      ['Data','Colaborador','Entrada','Saída','Status','Observação'],
+      ...pontos.map(p=>[dataBR(diaPonto(p)),pessoa?.nome||'',formatarHora(p.entrada),formatarHora(p.saida),p.status,p.observacao])
+    ]
+    const csv = '\uFEFF'+linhas.map(l=>l.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(';')).join('\r\n')
+    const url = URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}))
+    const a = document.createElement('a')
+    a.href=url;a.download='ponto-tangerino-'+selecionado+'-'+mes+'.csv';a.click()
+    URL.revokeObjectURL(url)
+  }
 
- return <div style={{display:'grid',gap:22}}>
-  <div className="page-heading row-between"><div><span className="eyebrow">{isAdmin?'EQUIPE • PONTO':'MEU PONTO'}</span><h1>Ponto AVANTE</h1><p>{isAdmin?'Controle de jornada, escala semanal, marcações, ajustes e banco de horas.':'Registre seu ponto e acompanhe suas marcações e seu resumo mensal.'}</p></div>{isAdmin&&<div style={{minWidth:300}}><select className="search-input" value={funcionarioId} onChange={e=>setFuncionarioId(e.target.value)}>{funcionarios.map(f=><option key={f.funcionario_id||f.id} value={f.funcionario_id||f.id}>{f.nome_completo}</option>)}</select></div>}</div>
-  {erro&&<div className="error-box">{erro}</div>}{sucesso&&<div style={{...box,borderColor:'#b9dfc8',color:'#18794e'}}>{sucesso}</div>}
-  {funcionario&&<div style={{...box,display:'flex',alignItems:'center',gap:16}}><Avatar name={funcionario.nome_completo} src={getPhotoSource(funcionario)} size="lg"/><div><strong style={{fontSize:20}}>{funcionario.nome_completo}</strong><div style={{color:'#786b70',marginTop:4}}>{funcionario.cargo||'Sem cargo'} {funcionario.setor?`• ${funcionario.setor}`:''}</div></div></div>}
-
-  <div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:16}}>
-   <article style={box}><span style={{color:'#85747b',fontSize:13}}>TRABALHADO HOJE</span><strong style={{display:'block',fontSize:30,marginTop:8}}>{minTxt(hojeData?.minutos_trabalhados)}</strong></article>
-   <article style={box}><span style={{color:'#85747b',fontSize:13}}>PREVISTO HOJE</span><strong style={{display:'block',fontSize:30,marginTop:8}}>{minTxt(previstoHoje)}</strong><small>{hojeData?.escala_hoje?.trabalha===false?'Folga programada':'Conforme escala'}</small></article>
-   <article style={box}><span style={{color:'#85747b',fontSize:13}}>SALDO DE HOJE</span><strong style={{display:'block',fontSize:30,marginTop:8}}>{minTxt(hojeData?.saldo_minutos)}</strong></article>
-  </div>
-
-  <div style={{display:'grid',gridTemplateColumns:isAdmin?'1.2fr .8fr':'1fr',gap:20,alignItems:'start'}}>
-   <section style={box}><div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12}}><div><span className="eyebrow">HOJE</span><h2 style={{margin:'7px 0 0'}}>Registrar ponto</h2></div>{prox?<button disabled={loading} onClick={()=>marcar(prox)} style={{...btn,background:'#191315',color:'#fff'}}><Icone size={18}/>{tipos[prox]}</button>:<span className="status-pill">Jornada encerrada</span>}</div><div style={{display:'grid',gap:10,marginTop:18}}>{(hojeData?.registros||[]).length?(hojeData.registros||[]).map(r=><div key={r.id} style={{display:'flex',justifyContent:'space-between',padding:'12px 14px',border:'1px solid #eee7e9',borderRadius:12}}><span><b>{tipos[r.tipo]||r.tipo}</b>{r.ajustado&&<small style={{marginLeft:8,color:'#9b6f7d'}}>• ajustado</small>}</span><strong>{hora(r.registrado_em)}</strong></div>):<div style={{color:'#85747b',padding:'16px 0'}}>Nenhuma marcação realizada hoje.</div>}</div></section>
-   {isAdmin&&<section style={box}><div style={{display:'flex',gap:8,alignItems:'center'}}><Settings2 size={18}/><h2 style={{margin:0}}>Regras gerais</h2></div><div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:12,marginTop:16}}><label>Carga padrão (h)<input type="number" min="1" max="16" step="0.5" value={(config.minutos_jornada_dia/60)||8} onChange={e=>setConfig({...config,minutos_jornada_dia:Math.round(Number(e.target.value||0)*60)})}/></label><label>Intervalo padrão<input type="number" min="0" max="240" value={config.minutos_intervalo||0} onChange={e=>setConfig({...config,minutos_intervalo:Number(e.target.value)})}/></label><label style={{gridColumn:'1/-1'}}>Tolerância (min)<input type="number" min="0" max="120" value={config.tolerancia_minutos||0} onChange={e=>setConfig({...config,tolerancia_minutos:Number(e.target.value)})}/></label></div><button disabled={loading} onClick={salvarConfig} style={{...btn,background:'#f3edef',marginTop:14}}>Salvar regras</button></section>}
-  </div>
-
-  {isAdmin&&<section style={box}>
-   <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap'}}><div style={{display:'flex',gap:9,alignItems:'center'}}><CalendarClock size={19}/><div><span className="eyebrow">ESCALA DE TRABALHO</span><h2 style={{margin:'6px 0 0'}}>Dias e horários</h2></div></div><div style={{display:'flex',gap:8}}><button type="button" onClick={copiarSegunda} style={{...btn,background:'#f5f1f2'}}>Copiar segunda para Seg–Sex</button><button disabled={loading} onClick={salvarEscala} style={{...btn,background:'#191315',color:'#fff'}}><Save size={17}/>Salvar escala</button></div></div>
-   <p style={{color:'#7d7075',margin:'10px 0 18px'}}>Defina individualmente os dias de trabalho, folgas e horários. O banco de horas e as faltas serão calculados com base nesta escala.</p>
-   <div style={{display:'grid',gap:9}}>{escala.map((d,i)=>{
-    const doisTurnos=(d.tipo_jornada||'DOIS_TURNOS')==='DOIS_TURNOS'
-    return <div key={d.dia_semana} style={{display:'grid',gridTemplateColumns:'180px 110px 210px minmax(0,1fr)',gap:10,alignItems:'end',padding:'12px 14px',border:'1px solid #eee7e9',borderRadius:12,background:d.trabalha===false?'#faf8f8':'#fff'}}>
-     <div><strong>{diasNomes[Number(d.dia_semana)]}</strong><small style={{display:'block',color:'#8b7b81',marginTop:4}}>{d.trabalha===false?'Folga':doisTurnos?'2 turnos':'1 turno sem intervalo'}</small></div>
-     <label style={{fontSize:12,color:'#75676c'}}>Trabalha?<select value={d.trabalha===false?'NAO':'SIM'} onChange={e=>mudarEscala(i,'trabalha',e.target.value==='SIM')}><option value="SIM">Sim</option><option value="NAO">Folga</option></select></label>
-     <label style={{fontSize:12,color:'#75676c'}}>Tipo de jornada<select disabled={d.trabalha===false} value={d.tipo_jornada||'DOIS_TURNOS'} onChange={e=>mudarEscala(i,'tipo_jornada',e.target.value)}><option value="DOIS_TURNOS">2 turnos</option><option value="UM_TURNO">1 turno sem intervalo</option></select></label>
-     <div style={{display:'grid',gridTemplateColumns:doisTurnos?'repeat(4,minmax(110px,1fr))':'repeat(2,minmax(140px,1fr))',gap:10}}>
-      <label style={{fontSize:12,color:'#75676c'}}>{doisTurnos?'Entrada 1':'Entrada'}<input type="time" disabled={d.trabalha===false} value={d.hora_entrada||''} onChange={e=>mudarEscala(i,'hora_entrada',e.target.value)}/></label>
-      {doisTurnos&&<label style={{fontSize:12,color:'#75676c'}}>Saída 1<input type="time" disabled={d.trabalha===false} value={d.inicio_intervalo||''} onChange={e=>mudarEscala(i,'inicio_intervalo',e.target.value)}/></label>}
-      {doisTurnos&&<label style={{fontSize:12,color:'#75676c'}}>Entrada 2<input type="time" disabled={d.trabalha===false} value={d.fim_intervalo||''} onChange={e=>mudarEscala(i,'fim_intervalo',e.target.value)}/></label>}
-      <label style={{fontSize:12,color:'#75676c'}}>{doisTurnos?'Saída 2':'Saída'}<input type="time" disabled={d.trabalha===false} value={d.hora_saida||''} onChange={e=>mudarEscala(i,'hora_saida',e.target.value)}/></label>
-     </div>
+  return <div style={{display:'grid',gap:20}}>
+    <div className="page-heading row-between" style={{alignItems:'flex-start',flexWrap:'wrap',gap:16}}>
+      <div>
+        <span className="eyebrow">INTEGRAÇÃO • SÓLIDES PONTO</span>
+        <h1>Ponto Tangerino</h1>
+        <p>Colaboradores e marcações consultados exclusivamente no Tangerino, sem registros ou ajustes pelo AVANTE CX.</p>
+      </div>
+      <button type="button" style={botao} disabled={carregandoEquipe} onClick={()=>carregarEquipe(true)}>
+        <RefreshCw size={16}/> {carregandoEquipe?'Atualizando...':'Sincronizar agora'}
+      </button>
     </div>
-   })}</div>
-  </section>}
+    <div style={{...caixa,background:'#faf8f9',display:'flex',gap:12,alignItems:'center',flexWrap:'wrap'}}>
+      <ShieldCheck size={22} color="#a71956"/>
+      <div style={{flex:1,minWidth:210}}>
+        <strong>Fonte oficial: Tangerino (somente leitura)</strong>
+        <small style={{display:'block',marginTop:4,color:'#766c72'}}>
+          Atualização automática da lista a cada 15 minutos.
+          {sincronizadoEm?' Última consulta: '+new Date(sincronizadoEm).toLocaleString('pt-BR',{timeZone:'America/Bahia'})+'.':''}
+        </small>
+      </div>
+    </div>
 
-  <section style={box}>
-   <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:16,flexWrap:'wrap'}}><div style={{display:'flex',gap:8,alignItems:'center'}}><CalendarDays size={18}/><div><span className="eyebrow">ESPELHO DE PONTO</span><h2 style={{margin:'6px 0 0'}}>Resumo mensal</h2></div></div><input type="month" value={mes} onChange={e=>setMes(e.target.value)}/></div>
-   <div style={{display:'grid',gridTemplateColumns:'repeat(4,minmax(0,1fr))',gap:12,margin:'16px 0'}}><div style={{padding:14,borderRadius:12,background:'#f8f5f6'}}>Previsto <strong style={{display:'block',fontSize:22}}>{minTxt(espelho?.totais?.minutos_previstos)}</strong></div><div style={{padding:14,borderRadius:12,background:'#f8f5f6'}}>Trabalhado <strong style={{display:'block',fontSize:22}}>{minTxt(espelho?.totais?.minutos_trabalhados)}</strong></div><div style={{padding:14,borderRadius:12,background:'#f8f5f6'}}>Banco de horas <strong style={{display:'block',fontSize:22}}>{minTxt(espelho?.totais?.saldo_minutos)}</strong></div><div style={{padding:14,borderRadius:12,background:'#f8f5f6'}}>Faltas <strong style={{display:'block',fontSize:22}}>{Number(espelho?.totais?.faltas||0)}</strong></div></div>
-   <div className="data-table"><div className="table-row table-head"><span>Data</span><span>Marcações</span><span>Previsto / Trabalhado</span><span>Saldo</span><span>Status</span></div>{(espelho?.dias||[]).map(d=><div className="table-row" key={d.data}><span><b>{dataBR(d.data)}</b></span><span>{d.registros.length?d.registros.map(r=>`${tipos[r.tipo]||r.tipo} ${hora(r.registrado_em)}`).join(' • '):'—'}</span><span>{minTxt(d.minutos_previstos)} / {minTxt(d.minutos_trabalhados)}</span><span>{minTxt(d.saldo_minutos)}</span><span><em className="status-pill">{d.status}</em></span></div>)}</div>
-  </section>
+    {erroEquipe&&<div className="error-box" role="alert">{erroEquipe}</div>}
+    <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,320px),1fr))',gap:18,alignItems:'start'}}>
+      <section style={caixa}>
+        <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:14}}>
+          <UsersRound size={18}/><h2 style={{margin:0,fontSize:19}}>Colaboradores</h2>
+          <span className="status-pill">{colaboradores.length}</span>
+        </div>
+        <div style={{position:'relative',marginBottom:14}}>
+          <Search size={17} style={{position:'absolute',left:12,top:13,color:'#887982'}}/>
+          <input className="search-input" style={{width:'100%',paddingLeft:39}} placeholder="Buscar nome, setor ou cargo" value={busca} onChange={e=>setBusca(e.target.value)} aria-label="Buscar colaboradores"/>
+        </div>
+        {carregandoEquipe&&!colaboradores.length&&<p>Consultando colaboradores do Tangerino...</p>}
+        {!carregandoEquipe&&!erroEquipe&&!colaboradores.length&&<p>Nenhum colaborador retornado pelo Tangerino.</p>}
+        <div style={{maxHeight:550,overflowY:'auto',display:'grid',gap:7}}>
+          {equipeFiltrada.map(c=><button key={c.id} type="button" onClick={()=>setSelecionado(c.id)}
+            style={{...botao,width:'100%',textAlign:'left',justifyContent:'flex-start',background:selecionado===c.id?'#fceff4':'#fff',borderColor:selecionado===c.id?'#e9b3c9':'#ece8eb',gap:12}}>
+            <span style={{width:36,height:36,borderRadius:12,background:'#f0e3e9',color:'#a71956',display:'grid',placeItems:'center',fontWeight:900,flexShrink:0}}>
+              {String(c.nome||'?').charAt(0).toLocaleUpperCase('pt-BR')}
+            </span>
+            <span style={{flex:1,minWidth:0}}>
+              <strong style={{display:'block',fontSize:13,overflowWrap:'anywhere'}}>{c.nome}</strong>
+              <small style={{display:'block',fontWeight:400,color:'#8e7e85',marginTop:3}}>{[c.cargo,c.setor].filter(Boolean).join(' • ')||'Cadastro Tangerino'}</small>
+            </span>
+            <small style={{fontWeight:700,color:c.ativo?'#258355':'#967780'}}>{c.ativo?'Ativo':'Inativo'}</small>
+          </button>)}
+        </div>
+      </section>
 
-  {isAdmin&&<section style={box}><div style={{display:'flex',gap:8,alignItems:'center'}}><Wrench size={18}/><div><span className="eyebrow">AJUSTE MANUAL</span><h2 style={{margin:'6px 0 0'}}>Corrigir marcação</h2></div></div><div className="form-grid" style={{marginTop:16}}><label>Tipo<select value={ajuste.tipo} onChange={e=>setAjuste({...ajuste,tipo:e.target.value})}>{Object.entries(tipos).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label><label>Data<input type="date" value={ajuste.data} onChange={e=>setAjuste({...ajuste,data:e.target.value})}/></label><label>Hora<input type="time" value={ajuste.hora} onChange={e=>setAjuste({...ajuste,hora:e.target.value})}/></label><label className="form-span-2">Justificativa<textarea rows="2" placeholder="Ex.: Funcionário esqueceu de registrar a saída" value={ajuste.observacao} onChange={e=>setAjuste({...ajuste,observacao:e.target.value})}/></label></div><button disabled={loading||!ajuste.observacao.trim()} onClick={salvarAjuste} style={{...btn,background:'#191315',color:'#fff',marginTop:12}}>Registrar ajuste</button></section>}
- </div>
+      <section style={{...caixa,display:'grid',gap:16}}>
+        <div style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}}>
+          <Clock3 size={19}/><h2 style={{margin:0,fontSize:19}}>Espelho de marcações</h2>
+        </div>
+        {pessoa&&<div style={{padding:14,borderRadius:12,background:'#f9f5f7'}}>
+          <strong>{pessoa.nome}</strong>
+          <small style={{display:'block',color:'#8d7a83',marginTop:4}}>ID Tangerino: {pessoa.id}</small>
+        </div>}
+        <label style={{display:'grid',gap:8,fontWeight:700}}>
+          <span style={{display:'flex',alignItems:'center',gap:6}}><CalendarDays size={16}/> Mês de consulta</span>
+          <input type="month" value={mes} onChange={e=>setMes(e.target.value)} style={{width:'100%'}}/>
+        </label>
+        {erroPontos&&<div className="error-box" role="alert">{erroPontos}</div>}
+        {pessoa&&<div style={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:10}}>
+          <div style={{padding:14,borderRadius:12,background:'#f8f5f6'}}>
+            <small>Registros do período</small><strong style={{display:'block',fontSize:25,marginTop:6}}>{carregandoPontos?'…':pontos.length}</strong>
+          </div>
+          <div style={{padding:14,borderRadius:12,background:'#f8f5f6'}}>
+            <small>Horas de marcações aprovadas</small>
+            <strong style={{display:'block',fontSize:23,marginTop:6}}>{carregandoPontos?'…':textoMinutos(minutosConfirmados)}</strong>
+          </div>
+        </div>}
+        <small style={{color:'#82747a'}}>O total soma apenas intervalos de entrada e saída completos e aprovados; não representa banco de horas ou folha fechada.</small>
+        {carregandoPontos&&<p>Consultando marcações do Tangerino...</p>}
+        {!carregandoPontos&&!erroPontos&&pessoa&&!pontos.length&&<p>Nenhuma marcação encontrada no período selecionado.</p>}
+        {dias.map(([dia,registros])=><div key={dia} style={{border:'1px solid #eee7e9',borderRadius:12,overflow:'hidden'}}>
+          <div style={{background:'#faf7f8',padding:'11px 13px',fontWeight:800}}>{dataBR(dia)}</div>
+          {registros.map((p,i)=><div key={p.id+'-'+i} style={{padding:'12px 13px',display:'flex',alignItems:'center',gap:12,flexWrap:'wrap',borderTop:'1px solid #f2edef'}}>
+            <div style={{flex:1,minWidth:150}}>
+              <strong style={{display:'block',fontSize:14}}>{formatarHora(p.entrada)} → {formatarHora(p.saida)}</strong>
+              {p.observacao&&<small style={{color:'#766a70'}}>{p.observacao}</small>}
+            </div>
+            <small className="status-pill">{p.status||'Status não informado'}</small>
+            <strong style={{fontSize:13}}>{textoMinutos(duracao(p.entrada,p.saida))}</strong>
+          </div>)}
+        </div>)}
+        <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,flexWrap:'wrap'}}>
+          <small style={{color:'#887982'}}>{consultaEm?'Consultado em '+new Date(consultaEm).toLocaleString('pt-BR',{timeZone:'America/Bahia'}):''}</small>
+          <button type="button" style={botao} disabled={!pontos.length||carregandoPontos} onClick={exportarCsv}>
+            <ArrowDownToLine size={16}/> Exportar CSV
+          </button>
+        </div>
+      </section>
+    </div>
+  </div>
 }
