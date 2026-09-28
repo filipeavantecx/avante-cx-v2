@@ -2117,3 +2117,15 @@ button, input { font: inherit; }
 @media(max-width:760px){
   .theme-switcher{display:none!important}
 }
+
+/* Health Score dinâmico — média das metas da Jornada */
+.journey-health-card{display:flex;flex-direction:column;gap:7px;background:linear-gradient(140deg,#fff,#fcf8fa)}
+.journey-health-head{display:flex;justify-content:space-between;align-items:flex-start;gap:7px}
+.journey-health-head>span{margin:0}
+.journey-health-head>small{font-size:9px;color:#9a657d;text-align:right;line-height:1.25}
+.journey-health-result{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.journey-health-result strong{font-size:29px;line-height:1.1;letter-spacing:-.04em}
+.journey-health-result small{font-size:10px;color:#697386}
+.journey-health-track{height:8px;border-radius:999px;background:#eaeef3;overflow:hidden}
+.journey-health-track>div{height:100%;border-radius:inherit;transition:width .4s ease,background .4s ease}
+.journey-health-note{font-size:9px;color:#8993a2;line-height:1.3}
