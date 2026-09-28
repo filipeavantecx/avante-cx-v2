@@ -80,6 +80,10 @@ export default function AppLayout() {
   const [tema, setTema] = useState('PINK')
   const [temaSalvando, setTemaSalvando] = useState(false)
   const permissoes = user?.permissoes || {}
+  const perfil = String(user?.perfil || '').trim().toUpperCase()
+  const gestorPonto = perfil === 'ADMINISTRADOR' || perfil === 'GESTOR'
+  const nomeSemAcentos = String(user?.nome || user?.NOME || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase()
+  const alinePonto = /^ALINE(?:\s|$)/.test(nomeSemAcentos) && permissoes.PODE_PONTO === true
   const agora = new Date()
   const nome = user?.nome || user?.NOME || user?.login || user?.LOGIN || 'Usuário'
   const foto = getPhotoSource(user || {})
@@ -135,8 +139,9 @@ export default function AppLayout() {
           {menu
             .filter(([, , , permissao, adminOnly]) =>
               adminOnly
-                ? String(user?.perfil || '').trim().toUpperCase() === 'ADMINISTRADOR'
-                : (permissao === null || permissoes[permissao] === true)
+                ? perfil === 'ADMINISTRADOR'
+                : (permissao === 'PODE_PONTO' ? (gestorPonto || (to === '/ponto-avante' && alinePonto)) : (permissao === null || permissoes[permissao] === true))
+
             )
             .map(([to, label, Icon]) => (
               <NavLink
