@@ -60,7 +60,7 @@ const menu = [
   ['/comissoes', 'Comissões', BadgeDollarSign, 'PODE_FINANCEIRO'],
   ['/catalogo', 'Produtos / Serviços', PackageOpen, 'PODE_PRODUTOS'],
   ['/funcionarios', 'Funcionários', UsersRound, 'PODE_FUNCIONARIOS'],
-  ['/ponto', 'Ponto Tangerino', Clock3, 'PODE_PONTO'],
+  ['/ponto', 'Ponto Tangerino', Clock3, null],
   ['/ponto-avante', 'Ponto AVANTE • Histórico', Clock3, 'PODE_PONTO'],
   ['/relatorios', 'Relatórios', FileChartColumn, 'PODE_RELATORIOS'],
   ['/metas', 'Metas', Target, 'PODE_METAS'],
