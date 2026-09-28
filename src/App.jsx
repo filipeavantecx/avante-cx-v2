@@ -59,8 +59,8 @@ export default function App(){
       <Route path="comissoes" element={guard('PODE_FINANCEIRO', <ComissoesPage/>)}/>
       <Route path="catalogo" element={guard('PODE_PRODUTOS', <CatalogoPage/>)}/>
       <Route path="funcionarios" element={guard('PODE_FUNCIONARIOS', <FuncionariosPage/>)}/>
-      <Route path="ponto" element={guard('PODE_PONTO', <PontoPage/>)}/>
-      <Route path="ponto-avante" element={guard('PODE_PONTO', <PontoAvanteLegadoPage/>)}/>
+      <Route path="ponto" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><PontoPage/></ProtectedRoute>}/>
+      <Route path="ponto-avante" element={<ProtectedRoute permission="PODE_PONTO" allowedProfiles={['ADMINISTRADOR','GESTOR']}><PontoAvanteLegadoPage/></ProtectedRoute>}/>
       <Route path="relatorios" element={guard('PODE_RELATORIOS', <RelatoriosPage/>)}/>
       <Route path="usuarios" element={guard('PODE_USUARIOS', <UsuariosPage/>)}/>
       <Route path="platform-2027" element={guard('PODE_USUARIOS', <Platform2027Page/>)}/>
