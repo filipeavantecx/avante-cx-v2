@@ -40,7 +40,8 @@ const PLANOS_CONTAS = {
     'Internet',
     'Contabilidade',
     'Plano Móvel',
-    'Empréstimos'
+    'Empréstimos',
+    'Pró Labore'
   ],
   'Custos Variáveis': [
     'Energia Elétrica',
