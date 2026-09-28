@@ -28,6 +28,7 @@ import ChatPage from './pages/ChatPage'
 import WhatsAppPage from './pages/WhatsAppPage'
 import Platform2027Page from './pages/Platform2027Page'
 import AuditoriaPage from './pages/AuditoriaPage'
+import EquipePage from './pages/EquipePage'
 
 const guard = (permission, component) => (
   <ProtectedRoute permission={permission}>{component}</ProtectedRoute>
@@ -47,6 +48,7 @@ export default function App(){
       <Route path="metas" element={guard('PODE_METAS', <MetasPage/>)}/>
       <Route path="avante-ia" element={guard('PODE_AVANTE_IA', <AvanteIAPage/>)}/>
       <Route path="chat" element={guard('PODE_CHAT', <ChatPage/>)}/>
+      <Route path="equipe" element={<ProtectedRoute><EquipePage/></ProtectedRoute>}/>
       <Route path="whatsapp" element={guard('PODE_WHATSAPP', <WhatsAppPage/>)}/>
       <Route path="seguranca" element={guard('PODE_SEGURANCA', <SegurancaPage/>)}/>
       <Route path="jornada" element={guard('PODE_JORNADA', <JornadaPage/>)}/>
