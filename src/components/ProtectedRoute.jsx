@@ -23,7 +23,8 @@ export default function ProtectedRoute({ children, permission, adminOnly = false
 
   const perfil = String(user?.perfil || '').trim().toUpperCase()
   const perfilPermitido = Array.isArray(allowedProfiles) && allowedProfiles.includes(perfil)
-  const permissaoDireta = permission && user?.permissoes?.[permission] === true
+  const acessoAline = location.pathname !== '/ponto-avante' || String(user?.nome || '').trim().toUpperCase().startsWith('ALINE')
+  const permissaoDireta = permission && user?.permissoes?.[permission] === true && acessoAline
 
   if (Array.isArray(allowedProfiles) && !perfilPermitido && !permissaoDireta) {
     return <div className="error-box">Você não possui permissão para acessar este módulo.</div>
