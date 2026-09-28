@@ -13,6 +13,7 @@ import ComissoesPage from './pages/ComissoesPage'
 import CatalogoPage from './pages/CatalogoPage'
 import FuncionariosPage from './pages/FuncionariosPage'
 import PontoPage from './pages/PontoPage'
+import PontoAvanteLegadoPage from './pages/PontoAvanteLegadoPage'
 import RelatoriosPage from './pages/RelatoriosPage'
 import UsuariosPage from './pages/UsuariosPage'
 import ConfiguracoesPage from './pages/ConfiguracoesPage'
@@ -59,6 +60,7 @@ export default function App(){
       <Route path="catalogo" element={guard('PODE_PRODUTOS', <CatalogoPage/>)}/>
       <Route path="funcionarios" element={guard('PODE_FUNCIONARIOS', <FuncionariosPage/>)}/>
       <Route path="ponto" element={guard('PODE_PONTO', <PontoPage/>)}/>
+      <Route path="ponto-avante" element={guard('PODE_PONTO', <PontoAvanteLegadoPage/>)}/>
       <Route path="relatorios" element={guard('PODE_RELATORIOS', <RelatoriosPage/>)}/>
       <Route path="usuarios" element={guard('PODE_USUARIOS', <UsuariosPage/>)}/>
       <Route path="platform-2027" element={guard('PODE_USUARIOS', <Platform2027Page/>)}/>
