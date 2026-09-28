@@ -25,7 +25,8 @@ import {
   MessageCircle,
   Bell,
   Network,
-  ScrollText
+  ScrollText,
+  ListTodo
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
@@ -50,6 +51,7 @@ const menu = [
   ['/cliente-360', 'Cliente 360°', ScanSearch, 'PODE_CLIENTE_360'],
   ['/funil', 'Funil Comercial', GitBranch, 'PODE_FUNIL'],
   ['/jornada', 'Jornada', Waypoints, 'PODE_JORNADA'],
+  ['/equipe', 'Espaço da Equipe', ListTodo, null],
   ['/agenda', 'Agenda', CalendarDays, 'PODE_AGENDA'],
   ['/aniversariantes', 'Aniversariantes', CakeSlice, 'PODE_ANIVERSARIANTES'],
   ['/chat', 'Chat', MessageCircle, 'PODE_CHAT'],
