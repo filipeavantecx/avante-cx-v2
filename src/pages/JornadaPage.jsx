@@ -47,6 +47,30 @@ function Card({ label, value }) {
   return <div className="journey-kpi"><span>{label}</span><strong>{value}</strong></div>
 }
 
+function calcularHealthScore(metas = []) {
+  const validas = metas.filter(meta => !String(meta.STATUS || '').toUpperCase().includes('CANCEL'))
+  if (!validas.length) return { media: null, quantidade: 0 }
+  const total = validas.reduce((soma, meta) => {
+    const status = String(meta.STATUS || '').toUpperCase()
+    if (status.includes('CONCLU')) return soma + 100
+    const valor = Number(meta.PERCENTUAL_CONCLUSAO)
+    return soma + (Number.isFinite(valor) ? Math.max(0, Math.min(100, valor)) : 0)
+  }, 0)
+  return { media: Math.round(total / validas.length), quantidade: validas.length }
+}
+
+function HealthScoreCard({ media, quantidade }) {
+  const cor = media == null ? '#b8bdc8' : media >= 75 ? '#18a66d' : media >= 40 ? '#d62f78' : '#e5a52e'
+  return <div className="journey-kpi journey-health-card">
+    <div className="journey-health-head"><span>Health Score</span><small>Média geral do progresso</small></div>
+    <div className="journey-health-result"><strong>{media == null ? '—' : media + '%'}</strong><small>{quantidade ? quantidade + (quantidade === 1 ? ' meta considerada' : ' metas consideradas') : 'Sem metas para calcular'}</small></div>
+    <div className="journey-health-track" role="progressbar" aria-label="Média de progresso das metas" aria-valuemin={0} aria-valuemax={100} aria-valuenow={media == null ? undefined : media}>
+      <div style={{width: (media ?? 0) + '%', background: cor}}/>
+    </div>
+    <small className="journey-health-note">Metas canceladas não entram na média.</small>
+  </div>
+}
+
 function ProgressScore({ value }) {
   const progresso = Math.max(0, Math.min(100, Number(value) || 0))
   const size = 52
@@ -184,7 +208,7 @@ export default function JornadaPage() {
   const [materialTitulo, setMaterialTitulo] = useState('')
   const [materialCategoria, setMaterialCategoria] = useState('Material')
   const [materialArquivo, setMaterialArquivo] = useState(null)
-  const [resumoForm, setResumoForm] = useState({ etapa_jornada: '', health_score: 0, objetivo_principal: '', meta_principal: '', mentor_consultor: '', proxima_sessao: '' })
+  const [resumoForm, setResumoForm] = useState({ etapa_jornada: '', objetivo_principal: '', meta_principal: '', mentor_consultor: '', proxima_sessao: '' })
 
   useEffect(() => {
     async function carregar() {
@@ -228,6 +252,7 @@ export default function JornadaPage() {
   const metas = Array.isArray(dados?.metas) ? dados.metas : []
   const atividades = Array.isArray(dados?.atividades) ? dados.atividades : []
   const sessoes = Array.isArray(dados?.sessoes) ? dados.sessoes : []
+  const health = useMemo(() => calcularHealthScore(dados?.metas || []), [dados?.metas])
 
   function abrirNovaMeta() { setMetaForm({ ...metaVazia }); setModal('meta-nova') }
   function abrirEditarMeta(m) { setMetaForm({ ...metaVazia, ...m, DATA_PREVISTA: dataInput(m.DATA_PREVISTA || m.DATA_LIMITE) }); setModal('meta-editar') }
@@ -274,7 +299,6 @@ export default function JornadaPage() {
   function abrirResumo() {
     setResumoForm({
       etapa_jornada: c.ETAPA_JORNADA || j.ETAPA_JORNADA || '',
-      health_score: Number(c.HEALTH_SCORE ?? j.HEALTH_SCORE ?? 0),
       objetivo_principal: c.OBJETIVO_PRINCIPAL || j.OBJETIVO_PRINCIPAL || '',
       meta_principal: c.META_PRINCIPAL || j.META_PRINCIPAL || '',
       mentor_consultor: c.MENTOR_CONSULTOR || j.MENTOR_CONSULTOR || '',
@@ -373,7 +397,7 @@ export default function JornadaPage() {
               <div className="journey-hero-actions"><span className="journey-stage">{texto(c.ETAPA_JORNADA || j.ETAPA_JORNADA, 'Etapa não definida')}</span><button className="secondary-button" onClick={abrirResumo}>Editar jornada</button></div>
             </div>
 
-            <div className="journey-kpis"><Card label="Health Score" value={`${Number(c.HEALTH_SCORE ?? j.HEALTH_SCORE ?? 0)}`} /><Card label="Metas" value={metas.length} /><Card label="Atividades" value={atividades.length} /><Card label="Sessões" value={sessoes.length} /></div>
+            <div className="journey-kpis"><HealthScoreCard media={health.media} quantidade={health.quantidade} /><Card label="Metas" value={metas.length} /><Card label="Atividades" value={atividades.length} /><Card label="Sessões" value={sessoes.length} /></div>
 
             <div className="journey-summary-grid">
               <div className="journey-summary-card"><span>Objetivo principal</span><strong>{texto(c.OBJETIVO_PRINCIPAL || j.OBJETIVO_PRINCIPAL)}</strong></div>
@@ -456,7 +480,6 @@ export default function JornadaPage() {
       {modal === 'resumo' && <Modal titulo="Editar dados da jornada" onClose={() => setModal('')} onSave={salvarResumo} salvando={salvando}>
         <div className="client-form-grid">
           <Campo label="Etapa da jornada"><input value={resumoForm.etapa_jornada} onChange={(e) => setResumoForm({ ...resumoForm, etapa_jornada: e.target.value })} /></Campo>
-          <Campo label="Health Score"><input type="number" min="0" max="100" value={resumoForm.health_score} onChange={(e) => setResumoForm({ ...resumoForm, health_score: e.target.value })} /></Campo>
           <Campo label="Mentor / Consultor"><input value={resumoForm.mentor_consultor} onChange={(e) => setResumoForm({ ...resumoForm, mentor_consultor: e.target.value })} /></Campo>
           <Campo label="Próxima sessão"><input type="date" value={resumoForm.proxima_sessao} onChange={(e) => setResumoForm({ ...resumoForm, proxima_sessao: e.target.value })} /></Campo>
           <Campo label="Objetivo principal" full><textarea value={resumoForm.objetivo_principal} onChange={(e) => setResumoForm({ ...resumoForm, objetivo_principal: e.target.value })} /></Campo>
