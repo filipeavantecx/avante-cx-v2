@@ -55,7 +55,8 @@ const PLANOS_CONTAS = {
   ],
   'Folha de Pagamento': [
     'Salário Líquido',
-    'Impostos'
+    'Impostos',
+    '13º Salário'
   ],
   'Despesas Administrativas': [
     'Licença Software',
