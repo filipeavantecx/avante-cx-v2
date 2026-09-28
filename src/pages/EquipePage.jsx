@@ -88,7 +88,7 @@ export default function EquipePage(){
   }
   const podeEditar=a=>gestor||[a.criado_por,a.responsavel_id].includes(String(user?.id||''))
   return <div className="eq-page">
-    <div className="eq-top"><div><span className="eyebrow pink">AVANTE CX · GESTÃO INTERNA</span><h1>Espaço da Equipe</h1><p>Planejamento compartilhado, metas, entregas e autoconhecimento profissional.</p></div><button className="eq-light-btn" disabled={ocupado} onClick={carregar}><RefreshCw size={16}/> Atualizar</button></div>
+    <div className="eq-top"><div><span className="eyebrow pink">AVANTE CX · GESTÃO INTERNA</span><h1>Espaço da Equipe</h1><p>Organize suas atividades, acompanhe metas e conheça seu perfil profissional.</p></div><button className="eq-light-btn" disabled={ocupado} onClick={carregar}><RefreshCw size={16}/> Atualizar</button></div>
     {erro&&<div className="eq-alert danger">{erro}</div>}
     {sucesso&&<div className="eq-alert success">{sucesso}</div>}
     <div className="eq-tabs" role="tablist">
@@ -103,14 +103,14 @@ export default function EquipePage(){
         <article><Activity size={18}/><span>Em andamento</span><strong>{resumo.andamento??0}</strong></article>
         <article><span>Progresso médio</span><strong>{resumo.progresso_medio==null?'—':resumo.progresso_medio+'%'}</strong><Barrinha valor={Number(resumo.progresso_medio)||0}/></article>
       </div>
-      <div className="eq-section-title"><div><span>ACOMPANHAMENTO</span><h2>Atividades da equipe</h2><p>Todos podem criar registros. Criador, responsável e gestão podem editá-los ou excluí-los.</p></div><button className="eq-primary" onClick={()=>abrir(null)}><Plus size={17}/> Nova atividade</button></div>
+      <div className="eq-section-title"><div><span>ACOMPANHAMENTO</span><h2>Atividades da equipe</h2><p>{gestor?'Visualize e administre tarefas, metas e entregas de toda a equipe.':'Visualize e gerencie somente suas próprias tarefas, metas e entregas.'}</p></div><button className="eq-primary" onClick={()=>abrir(null)}><Plus size={17}/> Nova atividade</button></div>
       <div className="eq-filters">{[['TODOS','Todos'],...Object.entries(tipos)].map(([v,l])=><button key={v} className={filtro===v?'active':''} onClick={()=>setFiltro(v)}>{l}</button>)}</div>
       <div className="eq-list">
         {filtradas.map(a=><article className="eq-item" key={a.id}>
           <div className="eq-item-main">
             <div className="eq-item-top"><span className={'eq-type '+a.tipo.toLowerCase()}>{tipos[a.tipo]}</span><span className={'eq-status '+a.status.toLowerCase()}>{estados[a.status]}</span><span className={'eq-priority '+a.prioridade.toLowerCase()}>{niveis[a.prioridade]}</span></div>
             <h3>{a.titulo}</h3>{a.descricao&&<p>{a.descricao}</p>}
-            <small>Responsável: {a.responsavel_nome} · Criado por {a.criador_nome} · Prazo: {dia(a.prazo)}</small>
+            <small>{gestor?'Responsável: '+a.responsavel_nome+' · Criado por '+a.criador_nome+' · ':''}Prazo: {dia(a.prazo)}</small>
           </div>
           <div className="eq-item-side"><strong>{a.percentual}%</strong><Barrinha valor={a.percentual}/>{podeEditar(a)&&<div className="eq-item-actions"><button onClick={()=>abrir(a)} aria-label={'Editar '+a.titulo}><Pencil size={15}/></button><button onClick={()=>excluir(a)} aria-label={'Excluir '+a.titulo}><Trash2 size={15}/></button></div>}</div>
         </article>)}
