@@ -69,6 +69,16 @@ export default function TrabalheConoscoPage(){
    }
   }catch(e){setErro(e.message)}finally{setBusy(false)}
  }
+ async function atualizarPDF(file){
+  if(!file)return
+  if(file.type!=='application/pdf'||file.size>5*1024*1024){setErro('Selecione um PDF válido de até 5 MB.');return}
+  setBusy(true);setErro('')
+  try{
+   const fd=new FormData();fd.append('curriculo',file)
+   await request('/rh-public/me/'+token+'/curriculo',{method:'PUT',body:fd})
+   setSucesso('Currículo atualizado com sucesso.')
+  }catch(e){setErro(e.message)}finally{setBusy(false)}
+ }
  async function excluir(){
   if(!window.confirm('Excluir seu cadastro e currículo permanentemente? Esta ação não pode ser desfeita.'))return
   setBusy(true);setErro('')
@@ -86,6 +96,7 @@ export default function TrabalheConoscoPage(){
     </div>
     {!token&&<div style={{marginTop:16}}><Label label="Vaga de interesse (opcional)"><select style={input} value={vaga} onChange={e=>setVaga(e.target.value)}><option value="">Banco de Talentos — todas as vagas</option>{vagas.map(v=><option key={v.id} value={v.id}>{v.titulo} · {v.empresa}{v.cidade?' · '+v.cidade:''}</option>)}</select></Label></div>}
     {Object.entries({experiencias:'Experiências profissionais',habilidades:'Habilidades e cursos'}).map(([k,l])=><div style={{marginTop:16}} key={k}><Label label={l}><textarea style={input} rows={4} maxLength={k==='experiencias'?5000:2000} value={form[k]||''} onChange={e=>mudar(k,e.target.value)} /></Label></div>)}
+    {token&&<div style={{marginTop:16}}><Label label="Substituir currículo PDF (até 5 MB)"><input style={input} disabled={busy} type="file" accept="application/pdf,.pdf" onChange={e=>atualizarPDF(e.target.files?.[0])}/></Label></div>}
     {!token&&<><div style={{marginTop:16}}><Label label="Currículo PDF (opcional, até 5 MB)"><input style={input} type="file" accept="application/pdf,.pdf" onChange={e=>analisarPDF(e.target.files?.[0])}/></Label></div>
      {extrai&&<p>Lendo texto do PDF...</p>}
      {!!sugestoes&&<details style={{marginTop:12,background:'#faf1f5',padding:12,borderRadius:9}}><summary>Prévia de texto extraído — confira as informações antes de enviar</summary><p style={{fontSize:13,overflowWrap:'anywhere',whiteSpace:'pre-wrap'}}>{sugestoes}</p><button type="button" onClick={()=>mudar('experiencias',sugestoes)} style={{padding:10}}>Usar texto em Experiências</button></details>}
