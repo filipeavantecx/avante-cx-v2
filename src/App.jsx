@@ -31,6 +31,7 @@ import Platform2027Page from './pages/Platform2027Page'
 import AuditoriaPage from './pages/AuditoriaPage'
 import EquipePage from './pages/EquipePage'
 import RhPage from './pages/RhPage'
+import TrabalheConoscoPage from './pages/TrabalheConoscoPage'
 
 const guard = (permission, component) => (
   <ProtectedRoute permission={permission}>{component}</ProtectedRoute>
@@ -39,6 +40,7 @@ const guard = (permission, component) => (
 export default function App(){
   return <BrowserRouter><AuthProvider><Routes>
     <Route path="/login" element={<LoginPage/>}/>
+    <Route path="/trabalhe-conosco" element={<TrabalheConoscoPage/>}/>
     <Route path="/primeiro-acesso" element={<ProtectedRoute><TrocarSenhaPage/></ProtectedRoute>}/>
     <Route element={<ProtectedRoute><AppLayout/></ProtectedRoute>}>
       <Route index element={guard('PODE_DASHBOARD', <DashboardPage/>)}/>
