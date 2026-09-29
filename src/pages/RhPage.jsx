@@ -30,6 +30,7 @@ export default function RhPage(){
  const [loading,setLoading]=useState(false)
  const [uploadId,setUploadId]=useState(null)
  const [mostrarQR,setMostrarQR]=useState(false)
+ const [filtroSalvo,setFiltroSalvo]=useState(false)
  const [notas,setNotas]=useState({})
  const [datas,setDatas]=useState({})
  const publicLink=window.location.origin+'/trabalhe-conosco'
@@ -74,6 +75,27 @@ export default function RhPage(){
   setVagaAtual(v);setAba('funil');setErro('')
   try{const r=await apiFetch('/rh/vagas/'+v.id+'/candidaturas');setCandidaturas(r.candidaturas||[])}
   catch(e){setErro(e.message)}
+ }
+ function exportarCSV(){
+  const cabecalho=['Nome','Profissão','Cidade','UF','Telefone','E-mail','Disponibilidade','Status','Última atualização']
+  // Prefixo protege contra fórmula executável ao abrir em programas de planilha.
+  const escape=v=>{const value=String(v??'');const safe=/^[=+@\-\t\r]/.test(value)?"'"+value:value;return '"'+safe.replaceAll('"','""')+'"'}
+  const linhas=encontrados.map(c=>[c.nome,c.profissao,c.cidade,c.uf,c.telefone,c.email,c.disponibilidade,c.status,c.atualizado_em])
+  const csv='\uFEFF'+[cabecalho,...linhas].map(row=>row.map(escape).join(';')).join('\r\n')
+  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}))
+  const a=document.createElement('a');a.href=url;a.download='avante-rh-candidatos.csv';a.click();URL.revokeObjectURL(url)
+ }
+ function mensagemWhatsApp(c){
+  const numero=String(c.telefone||'').replace(/\D/g,'')
+  const texto='Olá, '+c.nome+'! Aqui é a equipe da AVANTE RH. Podemos conversar sobre oportunidades profissionais?'
+  return 'https://wa.me/'+(numero.startsWith('55')?'':'55')+numero+'?text='+encodeURIComponent(texto)
+ }
+ function salvarBusca(){
+  localStorage.setItem('avanteRhBusca',JSON.stringify({q,cidade,profissao,status}))
+  setFiltroSalvo(true);setAviso('Filtros salvos neste navegador.')
+ }
+ function recuperarBusca(){
+  try{const f=JSON.parse(localStorage.getItem('avanteRhBusca')||'{}');setQ(f.q||'');setCidade(f.cidade||'');setProfissao(f.profissao||'');setStatus(f.status||'')}catch(e){setErro('Não foi possível recuperar a busca.')}
  }
  async function enviarPDF(file){
   if(!file||!uploadId)return
@@ -129,7 +151,7 @@ export default function RhPage(){
    {vagaAtual&&<button style={aba==='funil'?rosa:btn} onClick={()=>setAba('funil')}>Funil: {vagaAtual.titulo}</button>}
   </div>
   {aba==='candidatos'&&<section style={card}>
-   <div style={{display:'flex',justifyContent:'space-between',gap:12,flexWrap:'wrap',alignItems:'center',marginBottom:16}}><h2 style={{margin:0}}>Pesquisar candidatos</h2><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button style={btn} onClick={()=>setMostrarQR(x=>!x)}>QR Code para inscrições</button><button style={btn} onClick={()=>navigator.clipboard.writeText(publicLink).then(()=>setAviso('Link público copiado.')).catch(()=>setErro('Não foi possível copiar.'))}>Copiar link</button><button style={rosa} onClick={novo}><UserPlus size={16}/> Novo candidato</button></div></div>
+   <div style={{display:'flex',justifyContent:'space-between',gap:12,flexWrap:'wrap',alignItems:'center',marginBottom:16}}><h2 style={{margin:0}}>Pesquisar candidatos</h2><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button style={btn} onClick={exportarCSV}>Exportar CSV</button><button style={btn} onClick={salvarBusca}>Salvar busca</button><button style={btn} onClick={recuperarBusca}>Recuperar busca</button><button style={btn} onClick={()=>setMostrarQR(x=>!x)}>QR Code para inscrições</button><button style={btn} onClick={()=>navigator.clipboard.writeText(publicLink).then(()=>setAviso('Link público copiado.')).catch(()=>setErro('Não foi possível copiar.'))}>Copiar link</button><button style={rosa} onClick={novo}><UserPlus size={16}/> Novo candidato</button></div></div>
    {mostrarQR&&<div style={{background:'#fff8fb',padding:14,border:'1px solid #eadfe5',borderRadius:12,marginBottom:16}}><strong>Formulário público AVANTE RH</strong><p style={{fontSize:13,overflowWrap:'anywhere'}}>{publicLink}</p><img src={qrLink} alt="QR Code do link público de inscrições" width={200} height={200} style={{display:'block'}}/><small>O QR Code é gerado por um serviço externo a partir do endereço público, sem dados de candidatos.</small></div>}
    <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(185px,1fr))',gap:10,marginBottom:18}}>
     <Field label="Buscar por nome ou habilidade"><input placeholder="Ex.: recepção, vendas..." value={q} onChange={e=>setQ(e.target.value)}/></Field>
@@ -142,7 +164,7 @@ export default function RhPage(){
     {encontrados.map(c=><article key={c.id} style={{...card,boxShadow:'none',display:'flex',gap:12,justifyContent:'space-between',alignItems:'center',flexWrap:'wrap'}}>
       <div style={{flex:1,minWidth:190}}><strong>{c.nome}</strong><p style={{margin:'5px 0',fontSize:13}}>{[c.profissao,c.cidade,c.uf].filter(Boolean).join(' · ')}</p><small>{c.habilidades||'Habilidades não informadas'} · {c.status.replaceAll('_',' ')}</small><small style={{display:'block',marginTop:4,color:'#777'}}>Atualizado: {date(c.atualizado_em)}</small></div>
       <div style={{display:'flex',gap:7,flexWrap:'wrap'}}>
-       {c.telefone&&<a style={btn} href={'https://wa.me/'+(c.telefone.replace(/\D/g,'').startsWith('55')?'':'55')+c.telefone.replace(/\D/g,'')} target="_blank" rel="noreferrer"><MessageCircle size={15}/> WhatsApp</a>}
+       {c.telefone&&<a style={btn} href={mensagemWhatsApp(c)} target="_blank" rel="noreferrer"><MessageCircle size={15}/> WhatsApp</a>}
        <button style={btn} onClick={()=>baixarPDF(c)}>Baixar PDF</button><button style={btn} onClick={()=>setUploadId(c.id)}>Anexar PDF</button>
        <button style={btn} onClick={()=>editar(c)}>Editar</button><button style={{...btn,color:'#b42318'}} disabled={busy} onClick={()=>excluir(c)}>Excluir</button>
       </div>
@@ -154,7 +176,7 @@ export default function RhPage(){
   {aba==='vagas'&&<section style={card}><div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap'}}><h2>Vagas</h2><button style={rosa} onClick={()=>{setVagaForm({titulo:'',empresa:'',cidade:'',descricao:'',requisitos:''});setModal('vaga')}}>+ Nova vaga</button></div>
    <div style={{display:'grid',gap:12}}>{vagas.map(v=><article key={v.id} style={card}>
     <strong style={{fontSize:17}}>{v.titulo}</strong><p>{v.empresa}{v.cidade?' · '+v.cidade:''}</p><small>{v.requisitos||'Sem requisitos cadastrados'} · {v.candidaturas} candidatura(s)</small>
-    <div style={{display:'flex',gap:10,alignItems:'center',marginTop:12}}><button style={rosa} onClick={()=>abrirVaga(v)}>Abrir funil</button><select disabled={busy} value={v.status} onChange={async e=>{try{await apiFetch('/rh/vagas/'+v.id,{method:'PATCH',body:JSON.stringify({status:e.target.value})});await carregar()}catch(err){setErro(err.message)}}}>{['ABERTA','PAUSADA','ENCERRADA'].map(x=><option key={x}>{x}</option>)}</select></div>
+    <div style={{display:'flex',gap:10,alignItems:'center',marginTop:12}}><button style={rosa} onClick={()=>abrirVaga(v)}>Abrir funil</button><button style={btn} onClick={()=>navigator.clipboard.writeText(publicLink+'?vaga='+v.id).then(()=>setAviso('Link da vaga copiado.')).catch(()=>setErro('Não foi possível copiar.'))}>Copiar link da vaga</button><select disabled={busy} value={v.status} onChange={async e=>{try{await apiFetch('/rh/vagas/'+v.id,{method:'PATCH',body:JSON.stringify({status:e.target.value})});await carregar()}catch(err){setErro(err.message)}}}>{['ABERTA','PAUSADA','ENCERRADA'].map(x=><option key={x}>{x}</option>)}</select></div>
    </article>)}</div>
   </section>}
   {aba==='funil'&&vagaAtual&&<section style={card}><h2>{vagaAtual.titulo} · {vagaAtual.empresa}</h2>
