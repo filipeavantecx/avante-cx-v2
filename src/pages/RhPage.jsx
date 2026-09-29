@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Search, UserPlus, BriefcaseBusiness, RefreshCw, MessageCircle } from 'lucide-react'
-import { apiFetch } from '../services/api'
+import { apiFetch, getToken } from '../services/api'
 
 const vazio={nome:'',email:'',telefone:'',cidade:'',uf:'',profissao:'',experiencias:'',habilidades:'',disponibilidade:'',pretensao_salarial:'',origem:'',observacoes:'',status:'DISPONIVEL',consentimento:false}
 const etapas=['TRIAGEM','CONTATO','ENTREVISTA','TESTE','PROPOSTA','CONTRATADO','ENCERRADO']
@@ -28,6 +28,13 @@ export default function RhPage(){
  const [erro,setErro]=useState('')
  const [aviso,setAviso]=useState('')
  const [loading,setLoading]=useState(false)
+ const [uploadId,setUploadId]=useState(null)
+ const [mostrarQR,setMostrarQR]=useState(false)
+ const [notas,setNotas]=useState({})
+ const [datas,setDatas]=useState({})
+ const publicLink=window.location.origin+'/trabalhe-conosco'
+ const qrLink='https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=12&data='+encodeURIComponent(publicLink)
+ const apiBase=import.meta.env.VITE_AVANTE_API_BASE||'https://api-v3.avantecx.com.br'
  async function carregar(){
   setLoading(true);setErro('')
   const [c,v]=await Promise.allSettled([apiFetch('/rh/candidatos'),apiFetch('/rh/vagas')])
@@ -68,6 +75,33 @@ export default function RhPage(){
   try{const r=await apiFetch('/rh/vagas/'+v.id+'/candidaturas');setCandidaturas(r.candidaturas||[])}
   catch(e){setErro(e.message)}
  }
+ async function enviarPDF(file){
+  if(!file||!uploadId)return
+  if(file.type!=='application/pdf'||file.size>5*1024*1024){setErro('Selecione um PDF de até 5 MB.');return}
+  setBusy(true);setErro('')
+  try{
+   const fd=new FormData();fd.append('curriculo',file)
+   await apiFetch('/rh/candidatos/'+uploadId+'/curriculo',{method:'POST',body:fd})
+   setAviso('Currículo anexado com segurança.');setUploadId(null)
+  }catch(e){setErro(e.message)}finally{setBusy(false)}
+ }
+ async function baixarPDF(c){
+  setErro('')
+  try{
+   const r=await fetch(apiBase+'/rh/candidatos/'+c.id+'/curriculo',{headers:{Authorization:'Bearer '+getToken()}})
+   if(!r.ok){const body=await r.json().catch(()=>({}));throw Error(body.erro||'Currículo ainda não anexado.')}
+   const url=URL.createObjectURL(await r.blob()),a=document.createElement('a')
+   a.href=url;a.download='curriculo-'+c.nome.replace(/[^a-z0-9]/gi,'-')+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
+  }catch(e){setErro(e.message)}
+ }
+ async function salvarNota(c){
+  setBusy(true);setErro('')
+  try{
+   await apiFetch('/rh/candidaturas/'+c.id,{method:'PATCH',body:JSON.stringify({etapa:c.etapa,observacoes:notas[c.id]??c.observacoes??''})})
+   if(datas[c.id])await apiFetch('/rh/candidaturas/'+c.id+'/agenda',{method:'PATCH',body:JSON.stringify({entrevista_em:new Date(datas[c.id]).toISOString()})})
+   setAviso('Anotações e agenda atualizadas.');await abrirVaga(vagaAtual)
+  }catch(e){setErro(e.message)}finally{setBusy(false)}
+ }
  async function incluir(){
   if(!selecionado||!vagaAtual)return
   setBusy(true);setErro('')
@@ -95,7 +129,8 @@ export default function RhPage(){
    {vagaAtual&&<button style={aba==='funil'?rosa:btn} onClick={()=>setAba('funil')}>Funil: {vagaAtual.titulo}</button>}
   </div>
   {aba==='candidatos'&&<section style={card}>
-   <div style={{display:'flex',justifyContent:'space-between',gap:12,flexWrap:'wrap',alignItems:'center',marginBottom:16}}><h2 style={{margin:0}}>Pesquisar candidatos</h2><button style={rosa} onClick={novo}><UserPlus size={16}/> Novo candidato</button></div>
+   <div style={{display:'flex',justifyContent:'space-between',gap:12,flexWrap:'wrap',alignItems:'center',marginBottom:16}}><h2 style={{margin:0}}>Pesquisar candidatos</h2><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button style={btn} onClick={()=>setMostrarQR(x=>!x)}>QR Code para inscrições</button><button style={btn} onClick={()=>navigator.clipboard.writeText(publicLink).then(()=>setAviso('Link público copiado.')).catch(()=>setErro('Não foi possível copiar.'))}>Copiar link</button><button style={rosa} onClick={novo}><UserPlus size={16}/> Novo candidato</button></div></div>
+   {mostrarQR&&<div style={{background:'#fff8fb',padding:14,border:'1px solid #eadfe5',borderRadius:12,marginBottom:16}}><strong>Formulário público AVANTE RH</strong><p style={{fontSize:13,overflowWrap:'anywhere'}}>{publicLink}</p><img src={qrLink} alt="QR Code do link público de inscrições" width={200} height={200} style={{display:'block'}}/><small>O QR Code é gerado por um serviço externo a partir do endereço público, sem dados de candidatos.</small></div>}
    <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(185px,1fr))',gap:10,marginBottom:18}}>
     <Field label="Buscar por nome ou habilidade"><input placeholder="Ex.: recepção, vendas..." value={q} onChange={e=>setQ(e.target.value)}/></Field>
     <Field label="Cidade"><input placeholder="Todas" value={cidade} onChange={e=>setCidade(e.target.value)}/></Field>
@@ -108,11 +143,13 @@ export default function RhPage(){
       <div style={{flex:1,minWidth:190}}><strong>{c.nome}</strong><p style={{margin:'5px 0',fontSize:13}}>{[c.profissao,c.cidade,c.uf].filter(Boolean).join(' · ')}</p><small>{c.habilidades||'Habilidades não informadas'} · {c.status.replaceAll('_',' ')}</small><small style={{display:'block',marginTop:4,color:'#777'}}>Atualizado: {date(c.atualizado_em)}</small></div>
       <div style={{display:'flex',gap:7,flexWrap:'wrap'}}>
        {c.telefone&&<a style={btn} href={'https://wa.me/'+(c.telefone.replace(/\D/g,'').startsWith('55')?'':'55')+c.telefone.replace(/\D/g,'')} target="_blank" rel="noreferrer"><MessageCircle size={15}/> WhatsApp</a>}
+       <button style={btn} onClick={()=>baixarPDF(c)}>Baixar PDF</button><button style={btn} onClick={()=>setUploadId(c.id)}>Anexar PDF</button>
        <button style={btn} onClick={()=>editar(c)}>Editar</button><button style={{...btn,color:'#b42318'}} disabled={busy} onClick={()=>excluir(c)}>Excluir</button>
       </div>
      </article>)}
     {!encontrados.length&&<p>Nenhum candidato encontrado para esses filtros.</p>}
    </div>
+   {uploadId&&<div style={{marginTop:12,padding:14,background:'#fff4f7',borderRadius:10}}><strong>Enviar currículo do candidato selecionado</strong><div style={{display:'flex',gap:10,marginTop:8,flexWrap:'wrap'}}><input type="file" accept="application/pdf,.pdf" disabled={busy} onChange={e=>enviarPDF(e.target.files?.[0])}/><button onClick={()=>setUploadId(null)} style={btn}>Cancelar</button></div></div>}
   </section>}
   {aba==='vagas'&&<section style={card}><div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap'}}><h2>Vagas</h2><button style={rosa} onClick={()=>{setVagaForm({titulo:'',empresa:'',cidade:'',descricao:'',requisitos:''});setModal('vaga')}}>+ Nova vaga</button></div>
    <div style={{display:'grid',gap:12}}>{vagas.map(v=><article key={v.id} style={card}>
@@ -124,7 +161,7 @@ export default function RhPage(){
    <div style={{display:'flex',gap:9,flexWrap:'wrap',alignItems:'end',marginBottom:20}}>
     <Field label="Adicionar candidato"><select value={selecionado} onChange={e=>setSelecionado(e.target.value)}><option value="">Selecione no banco</option>{candidatos.map(c=><option value={c.id} key={c.id}>{c.nome} — {c.profissao}</option>)}</select></Field><button style={rosa} disabled={!selecionado||busy} onClick={incluir}>Adicionar à vaga</button>
    </div>
-   <div style={{display:'grid',gap:10}}>{candidaturas.map(c=><article key={c.id} style={card}><strong>{c.nome}</strong><p>{c.profissao} · {c.cidade}</p><Field label="Etapa atual"><select disabled={busy} value={c.etapa} onChange={e=>etapa(c,e.target.value)}>{etapas.map(x=><option key={x}>{x}</option>)}</select></Field><small>Atualizado: {date(c.atualizado_em)}</small></article>)}</div>
+   <div style={{display:'grid',gap:10}}>{candidaturas.map(c=><article key={c.id} style={card}><strong>{c.nome}</strong><p>{c.profissao} · {c.cidade}</p><Field label="Etapa atual"><select disabled={busy} value={c.etapa} onChange={e=>etapa(c,e.target.value)}>{etapas.map(x=><option key={x}>{x}</option>)}</select></Field><small>Atualizado: {date(c.atualizado_em)}</small><div style={{display:'grid',gap:10,marginTop:12}}><Field label="Anotações da seleção"><textarea rows={2} value={notas[c.id]??c.observacoes??''} onChange={e=>setNotas(v=>({...v,[c.id]:e.target.value}))}/></Field><Field label="Data e horário da entrevista"><input type="datetime-local" value={datas[c.id]??(c.entrevista_em?new Date(new Date(c.entrevista_em).getTime()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16):'')} onChange={e=>setDatas(v=>({...v,[c.id]:e.target.value}))}/></Field><button style={btn} disabled={busy} onClick={()=>salvarNota(c)}>Salvar notas e entrevista</button></div></article>)}</div>
    {!candidaturas.length&&<p>Nenhum candidato incluído nesta vaga.</p>}
   </section>}
   {modal==='candidato'&&<Modal title={form.id?'Editar candidato':'Novo candidato'} close={()=>setModal('')}>
