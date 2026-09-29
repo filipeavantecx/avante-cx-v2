@@ -30,6 +30,7 @@ import WhatsAppPage from './pages/WhatsAppPage'
 import Platform2027Page from './pages/Platform2027Page'
 import AuditoriaPage from './pages/AuditoriaPage'
 import EquipePage from './pages/EquipePage'
+import RhPage from './pages/RhPage'
 
 const guard = (permission, component) => (
   <ProtectedRoute permission={permission}>{component}</ProtectedRoute>
@@ -58,6 +59,7 @@ export default function App(){
       <Route path="financeiro" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><FinanceiroPage/></ProtectedRoute>}/>
       <Route path="comissoes" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><ComissoesPage/></ProtectedRoute>}/>
       <Route path="catalogo" element={guard('PODE_PRODUTOS', <CatalogoPage/>)}/>
+      <Route path="rh" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><RhPage/></ProtectedRoute>}/>
       <Route path="funcionarios" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><FuncionariosPage/></ProtectedRoute>}/>
       <Route path="ponto" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><PontoPage/></ProtectedRoute>}/>
       <Route path="ponto-avante" element={<ProtectedRoute permission="PODE_PONTO" allowedProfiles={['ADMINISTRADOR','GESTOR']}><PontoAvanteLegadoPage/></ProtectedRoute>}/>
