@@ -196,8 +196,8 @@ export default function AppLayout() {
                 style={{
                   width:'100%', display:'flex', alignItems:'center', gap:10,
                   padding:'12px 11px', border:0, borderRadius:9,
-                  background:ativo?'rgba(220,38,108,.12)':'transparent',
-                  color:ativo?'#fa85ac':'inherit', cursor:'pointer',
+                  background:ativo?'rgba(220,38,108,.20)':'transparent',
+                  color:ativo?'#ffffff':'#e9e1e7', cursor:'pointer',
                   font:'inherit', fontSize:12, fontWeight:750, textAlign:'left'
                 }}
               >
@@ -207,7 +207,7 @@ export default function AppLayout() {
               </button>
               {aberto && <div id={`menu-grupo-${grupo.id}`} style={{
                 display:'grid', gap:2, paddingLeft:9, marginLeft:17,
-                borderLeft:'1px solid rgba(160,160,160,.25)'
+                borderLeft:'1px solid rgba(255,255,255,.22)'
               }}>
                 {itens.map(renderizarLink)}
               </div>}
