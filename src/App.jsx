@@ -46,26 +46,26 @@ export default function App(){
       <Route path="portal-clientes" element={guard('PODE_PORTAL_CLIENTES', <PortalClientesPage/>)}/>
       <Route path="cliente-360" element={guard('PODE_CLIENTE_360', <Cliente360Page/>)}/>
       <Route path="funil" element={guard('PODE_FUNIL', <FunilPage/>)}/>
-      <Route path="metas" element={guard('PODE_METAS', <MetasPage/>)}/>
-      <Route path="avante-ia" element={guard('PODE_AVANTE_IA', <AvanteIAPage/>)}/>
+      <Route path="metas" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><MetasPage/></ProtectedRoute>}/>
+      <Route path="avante-ia" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><AvanteIAPage/></ProtectedRoute>}/>
       <Route path="chat" element={guard('PODE_CHAT', <ChatPage/>)}/>
       <Route path="equipe" element={<ProtectedRoute><EquipePage/></ProtectedRoute>}/>
       <Route path="whatsapp" element={guard('PODE_WHATSAPP', <WhatsAppPage/>)}/>
-      <Route path="seguranca" element={guard('PODE_SEGURANCA', <SegurancaPage/>)}/>
+      <Route path="seguranca" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><SegurancaPage/></ProtectedRoute>}/>
       <Route path="jornada" element={guard('PODE_JORNADA', <JornadaPage/>)}/>
       <Route path="agenda" element={guard('PODE_AGENDA', <AgendaPage/>)}/>
       <Route path="aniversariantes" element={guard('PODE_ANIVERSARIANTES', <AniversariantesPage/>)}/>
-      <Route path="financeiro" element={guard('PODE_FINANCEIRO', <FinanceiroPage/>)}/>
-      <Route path="comissoes" element={guard('PODE_FINANCEIRO', <ComissoesPage/>)}/>
+      <Route path="financeiro" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><FinanceiroPage/></ProtectedRoute>}/>
+      <Route path="comissoes" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><ComissoesPage/></ProtectedRoute>}/>
       <Route path="catalogo" element={guard('PODE_PRODUTOS', <CatalogoPage/>)}/>
-      <Route path="funcionarios" element={guard('PODE_FUNCIONARIOS', <FuncionariosPage/>)}/>
+      <Route path="funcionarios" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><FuncionariosPage/></ProtectedRoute>}/>
       <Route path="ponto" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><PontoPage/></ProtectedRoute>}/>
       <Route path="ponto-avante" element={<ProtectedRoute permission="PODE_PONTO" allowedProfiles={['ADMINISTRADOR','GESTOR']}><PontoAvanteLegadoPage/></ProtectedRoute>}/>
-      <Route path="relatorios" element={guard('PODE_RELATORIOS', <RelatoriosPage/>)}/>
-      <Route path="usuarios" element={guard('PODE_USUARIOS', <UsuariosPage/>)}/>
-      <Route path="platform-2027" element={guard('PODE_USUARIOS', <Platform2027Page/>)}/>
-      <Route path="auditoria" element={<ProtectedRoute adminOnly><AuditoriaPage/></ProtectedRoute>}/>
-      <Route path="configuracoes" element={guard('PODE_CONFIGURACOES', <ConfiguracoesPage/>)}/>
+      <Route path="relatorios" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><RelatoriosPage/></ProtectedRoute>}/>
+      <Route path="usuarios" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><UsuariosPage/></ProtectedRoute>}/>
+      <Route path="platform-2027" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><Platform2027Page/></ProtectedRoute>}/>
+      <Route path="auditoria" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><AuditoriaPage/></ProtectedRoute>}/>
+      <Route path="configuracoes" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><ConfiguracoesPage/></ProtectedRoute>}/>
     </Route>
   </Routes></AuthProvider></BrowserRouter>
 }
