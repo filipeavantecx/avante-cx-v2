@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   listarClientes,
+  apiFetch,
   resumoJornadaCliente,
   criarMetaJornada,
   atualizarMetaJornada,
@@ -205,6 +206,8 @@ export default function JornadaPage() {
   const [atividadeForm, setAtividadeForm] = useState(atividadeVazia)
   const [sessaoForm, setSessaoForm] = useState(sessaoVazia)
   const [materiais, setMateriais] = useState([])
+  const [observacoes,setObservacoes]=useState([])
+  const [observacaoForm,setObservacaoForm]=useState({id:null,conteudo:''})
   const [materialTitulo, setMaterialTitulo] = useState('')
   const [materialCategoria, setMaterialCategoria] = useState('Material')
   const [materialArquivo, setMaterialArquivo] = useState(null)
@@ -232,14 +235,16 @@ export default function JornadaPage() {
     if (!id) return
     setLoading(true); setErro('')
     try {
-      const [jornada,mats]=await Promise.all([
+      const [jornada,mats,obs]=await Promise.all([
         resumoJornadaCliente(id),
-        listarMateriaisPortalCliente(id).catch(()=>({materiais:[]}))
+        listarMateriaisPortalCliente(id).catch(()=>({materiais:[]})),
+        apiFetch(`/jornada-observacoes/${encodeURIComponent(id)}`)
       ])
       setDados(jornada)
       setMateriais(Array.isArray(mats?.materiais)?mats.materiais:[])
+      setObservacoes(Array.isArray(obs?.observacoes)?obs.observacoes:[])
     }
-    catch (e) { setDados(null); setMateriais([]); setErro(e?.message || 'Não foi possível carregar a jornada.') }
+    catch (e) { setDados(null); setMateriais([]); setObservacoes([]); setErro(e?.message || 'Não foi possível carregar a jornada.') }
     finally { setLoading(false) }
   }
 
@@ -259,6 +264,29 @@ export default function JornadaPage() {
   function abrirNovaAtividade() { setAtividadeForm({ ...atividadeVazia }); setModal('atividade-nova') }
   function abrirEditarAtividade(a) { setAtividadeForm({ ...atividadeVazia, ...a, PRAZO: dataInput(a.PRAZO) }); setModal('atividade-editar') }
   function abrirNovaSessao() { setSessaoForm({ ...sessaoVazia, DATA: dataInput(c.PROXIMA_SESSAO), MENTOR_CONSULTOR: c.MENTOR_CONSULTOR || '' }); setModal('sessao-nova') }
+  function abrirNovaObservacao() {setObservacaoForm({id:null,conteudo:''});setModal('observacao')}
+  function abrirEditarObservacao(o) {setObservacaoForm({id:o.id,conteudo:o.conteudo});setModal('observacao')}
+  function formatarAtualizacao(data) {
+    if (!data) return '—'
+    return new Date(data).toLocaleString('pt-BR',{timeZone:'America/Bahia',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})
+  }
+  function salvarObservacao() {
+    const conteudo=observacaoForm.conteudo.trim()
+    if (!conteudo) {setErro('Preencha a observação.');return}
+    const url=`/jornada-observacoes/${encodeURIComponent(clienteId)}`
+    executarSalvamento(()=>apiFetch(observacaoForm.id?`${url}/${observacaoForm.id}`:url,{
+      method:observacaoForm.id?'PUT':'POST',body:JSON.stringify({conteudo})
+    }),observacaoForm.id?'Observação atualizada.':'Observação adicionada.')
+  }
+  async function excluirObservacao(o) {
+    if (!window.confirm('Excluir esta observação?')) return
+    setSalvando(true);setErro('');setSucesso('')
+    try {
+      await apiFetch(`/jornada-observacoes/${encodeURIComponent(clienteId)}/${o.id}`,{method:'DELETE'})
+      setSucesso('Observação excluída.');await carregarJornada()
+    } catch(e) {setErro(e?.data?.erro||e?.message||'Não foi possível excluir a observação.')}
+    finally {setSalvando(false)}
+  }
   function abrirNovoMaterial() {
     setMaterialTitulo('')
     setMaterialCategoria('Material')
@@ -367,7 +395,7 @@ export default function JornadaPage() {
   return (
     <div className="journey-page">
       <div className="page-heading-row">
-        <div><p className="eyebrow">GESTÃO DA JORNADA</p><h1>Jornada</h1><p className="page-description">Metas, atividades, sessões e materiais sincronizados com o Portal do Cliente.</p></div>
+        <div><p className="eyebrow">GESTÃO DA JORNADA</p><h1>Jornada</h1><p className="page-description">Metas, atividades, sessões, materiais e observações da jornada do cliente.</p></div>
         {dados && <button className="secondary-button" onClick={() => carregarJornada()}>Atualizar</button>}
       </div>
 
@@ -411,17 +439,20 @@ export default function JornadaPage() {
               <button className={aba === 'atividades' ? 'active' : ''} onClick={() => setAba('atividades')}>Atividades ({atividades.length})</button>
               <button className={aba === 'sessoes' ? 'active' : ''} onClick={() => setAba('sessoes')}>Sessões ({sessoes.length})</button>
               <button className={aba === 'materiais' ? 'active' : ''} onClick={() => setAba('materiais')}>Materiais ({materiais.length})</button>
+              <button className={aba === 'observacoes' ? 'active' : ''} onClick={() => setAba('observacoes')}>Observações ({observacoes.length})</button>
               <div className="journey-tab-spacer" />
               {aba === 'metas' && <button className="journey-add" onClick={abrirNovaMeta}>+ Nova meta</button>}
               {aba === 'atividades' && <button className="journey-add" onClick={abrirNovaAtividade}>+ Nova atividade</button>}
               {aba === 'sessoes' && <button className="journey-add" onClick={abrirNovaSessao}>+ Registrar sessão</button>}
               {aba === 'materiais' && <button className="journey-add" onClick={abrirNovoMaterial}>+ Novo material</button>}
+              {aba === 'observacoes' && <button className="journey-add" onClick={abrirNovaObservacao}>+ Nova observação</button>}}
             </div>
 
             <div className="journey-table-wrap">
               {aba === 'metas' && (metas.length ? <table className="journey-table"><thead><tr><th>Meta</th><th>Prazo</th><th>Progresso</th><th>Status</th><th></th></tr></thead><tbody>{metas.map((m, i) => <tr key={m.ID_META || i}><td><strong>{texto(m.TITULO)}</strong><small>{texto(m.CATEGORIA, '')}</small></td><td>{dataBR(m.DATA_PREVISTA || m.DATA_LIMITE)}</td><td><ProgressScore value={m.PERCENTUAL_CONCLUSAO || 0} /></td><td><span className={badge(m.STATUS)}>{texto(m.STATUS)}</span></td><td><div style={{display:'flex',gap:8,justifyContent:'flex-end'}}><button className="journey-action" onClick={() => abrirEditarMeta(m)}>Editar</button><button className="journey-action" style={{color:'#b42318',borderColor:'#f0b8b8'}} onClick={() => excluirMeta(m)}>Excluir</button></div></td></tr>)}</tbody></table> : <div className="journey-empty-large">Nenhuma meta cadastrada para este cliente.</div>)}
               {aba === 'atividades' && (atividades.length ? <table className="journey-table"><thead><tr><th>Atividade</th><th>Prazo</th><th>Prioridade</th><th>Status</th><th></th></tr></thead><tbody>{atividades.map((a, i) => <tr key={a.ID_ATIVIDADE || i}><td><strong>{texto(a.TITULO)}</strong><small>{texto(a.CATEGORIA, '')}</small></td><td>{dataBR(a.PRAZO)}</td><td>{texto(a.PRIORIDADE)}</td><td><span className={badge(a.STATUS)}>{texto(a.STATUS)}</span></td><td><button className="journey-action" onClick={() => abrirEditarAtividade(a)}>Editar</button></td></tr>)}</tbody></table> : <div className="journey-empty-large">Nenhuma atividade cadastrada para este cliente.</div>)}
               {aba === 'sessoes' && (sessoes.length ? <table className="journey-table"><thead><tr><th>Data</th><th>Tipo</th><th>Pauta</th><th>Status</th></tr></thead><tbody>{sessoes.map((s, i) => <tr key={s.ID_SESSAO || i}><td><strong>{dataBR(s.DATA)}</strong><small>{texto(s.HORA_INICIO, '')}</small></td><td>{texto(s.TIPO_SESSAO)}</td><td>{texto(s.PAUTA)}</td><td><span className={badge(s.STATUS)}>{texto(s.STATUS)}</span></td></tr>)}</tbody></table> : <div className="journey-empty-large">Nenhuma sessão cadastrada para este cliente.</div>)}
+              {aba === 'observacoes' && (observacoes.length ? <div style={{display:'grid',gap:12,padding:12}}>{observacoes.map(o=><article key={o.id} style={{background:'#fff',border:'1px solid #e9e3e7',borderRadius:12,padding:16}}><p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',margin:'0 0 12px',lineHeight:1.6}}>{o.conteudo}</p><div style={{display:'flex',gap:12,flexWrap:'wrap',alignItems:'center',justifyContent:'space-between'}}><small style={{color:'#6b6470'}}>Última atualização: {formatarAtualizacao(o.atualizado_em)} · {o.atualizado_por}</small><div style={{display:'flex',gap:8}}><button className="journey-action" disabled={salvando} onClick={()=>abrirEditarObservacao(o)}>Editar</button><button className="journey-action" disabled={salvando} style={{color:'#b42318',borderColor:'#f0b8b8'}} onClick={()=>excluirObservacao(o)}>Excluir</button></div></div></article>)}</div> : <div className="journey-empty-large">Nenhuma observação cadastrada para este cliente.</div>)}
               {aba === 'materiais' && (materiais.length ? <table className="journey-table"><thead><tr><th>Material</th><th>Categoria</th><th>Arquivo</th><th>Tamanho</th><th>Portal</th><th></th></tr></thead><tbody>{materiais.map((m)=><tr key={m.id}><td><strong>{texto(m.titulo)}</strong><small>{dataBR(m.criado_em)}</small></td><td>{texto(m.categoria,'Material')}</td><td>{texto(m.nome_original)}</td><td>{formatarTamanho(m.tamanho_bytes)}</td><td><span className={m.visivel?'journey-badge journey-ok':'journey-badge journey-neutral'}>{m.visivel?'Disponível':'Oculto'}</span></td><td><button className="journey-action" style={{color:'#b42318',borderColor:'#f0b8b8'}} onClick={()=>excluirMaterial(m)}>Remover</button></td></tr>)}</tbody></table> : <div className="journey-empty-large">Nenhum material disponibilizado para este cliente.</div>)}
             </div>
           </>}
@@ -452,6 +483,10 @@ export default function JornadaPage() {
           <Campo label="Responsável" wide><input value={atividadeForm.RESPONSAVEL} onChange={(e) => setAtividadeForm({ ...atividadeForm, RESPONSAVEL: e.target.value })} /></Campo>
           <Campo label="Descrição / Observações" full><textarea value={atividadeForm.DESCRICAO} onChange={(e) => setAtividadeForm({ ...atividadeForm, DESCRICAO: e.target.value })} /></Campo>
         </div>
+      </Modal>}
+
+      {modal === 'observacao' && <Modal titulo={observacaoForm.id?'Editar observação':'Nova observação'} onClose={()=>setModal('')} onSave={salvarObservacao} salvando={salvando}>
+        <div className="client-form-grid"><Campo label="Observação" full><textarea rows={7} maxLength={10000} value={observacaoForm.conteudo} onChange={e=>setObservacaoForm({...observacaoForm,conteudo:e.target.value})} placeholder="Registre informações importantes sobre a jornada deste cliente..." /></Campo><small>A data e o horário da última atualização serão registrados automaticamente ao salvar.</small></div>
       </Modal>}
 
       {modal === 'material-novo' && <Modal titulo="Novo material para o Portal" onClose={() => setModal('')} onSave={salvarMaterial} salvando={salvando} saveLabel="Disponibilizar">
