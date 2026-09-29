@@ -30,7 +30,8 @@ import {
   ChevronDown,
   BriefcaseBusiness,
   UserRoundCog,
-  SlidersHorizontal
+  SlidersHorizontal,
+  ContactRound as TalentIcon
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
@@ -64,6 +65,7 @@ const menu = [
   ['/comissoes', 'Comissões', BadgeDollarSign, 'PODE_FINANCEIRO'],
   ['/catalogo', 'Produtos / Serviços', PackageOpen, 'PODE_PRODUTOS'],
   ['/funcionarios', 'Funcionários', UsersRound, 'PODE_FUNCIONARIOS'],
+  ['/rh', 'AVANTE RH · Talentos', TalentIcon, null],
   ['/ponto', 'Ponto Tangerino', Clock3, null],
   ['/ponto-avante', 'Ponto AVANTE • Histórico', Clock3, 'PODE_PONTO'],
   ['/relatorios', 'Relatórios', FileChartColumn, 'PODE_RELATORIOS'],
@@ -80,7 +82,7 @@ const gruposMenu = [
   { id:'comercial', titulo:'Clientes e Comercial', Icon:BriefcaseBusiness, rotas:['/clientes','/clientes-fotos','/portal-clientes','/cliente-360','/funil','/jornada','/catalogo'] },
   { id:'rotina', titulo:'Rotina e Comunicação', Icon:CalendarDays, rotas:['/agenda','/aniversariantes','/chat','/whatsapp','/equipe'] },
   { id:'financeiro', titulo:'Financeiro e Resultados', Icon:CircleDollarSign, rotas:['/financeiro','/comissoes','/relatorios','/metas'] },
-  { id:'pessoas', titulo:'Equipe e Ponto', Icon:UserRoundCog, rotas:['/funcionarios','/ponto','/ponto-avante'] },
+  { id:'pessoas', titulo:'Equipe e Ponto', Icon:UserRoundCog, rotas:['/funcionarios','/rh','/ponto','/ponto-avante'] },
   { id:'sistema', titulo:'Gestão e Sistema', Icon:SlidersHorizontal, rotas:['/avante-ia','/usuarios','/platform-2027','/auditoria','/seguranca','/configuracoes'] }
 ]
 
@@ -101,7 +103,8 @@ export default function AppLayout() {
   const rotasRestritasGestao = new Set([
     ...gruposMenu.find(grupo => grupo.id === 'financeiro').rotas,
     ...gruposMenu.find(grupo => grupo.id === 'sistema').rotas,
-    '/funcionarios'
+    '/funcionarios',
+    '/rh'
   ])
   const menuVisivel = menu.filter(([to, , , permissao]) =>
     to === '/ponto' ? gestorPonto :
