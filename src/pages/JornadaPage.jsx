@@ -445,7 +445,7 @@ export default function JornadaPage() {
               {aba === 'atividades' && <button className="journey-add" onClick={abrirNovaAtividade}>+ Nova atividade</button>}
               {aba === 'sessoes' && <button className="journey-add" onClick={abrirNovaSessao}>+ Registrar sessão</button>}
               {aba === 'materiais' && <button className="journey-add" onClick={abrirNovoMaterial}>+ Novo material</button>}
-              {aba === 'observacoes' && <button className="journey-add" onClick={abrirNovaObservacao}>+ Nova observação</button>}}
+              {aba === 'observacoes' && <button className="journey-add" onClick={abrirNovaObservacao}>+ Nova observação</button>}
             </div>
 
             <div className="journey-table-wrap">
