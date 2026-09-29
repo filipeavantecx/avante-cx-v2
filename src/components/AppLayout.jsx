@@ -98,11 +98,16 @@ export default function AppLayout() {
   const gestorPonto = perfil === 'ADMINISTRADOR' || perfil === 'GESTOR'
   const nomeSemAcentos = String(user?.nome || user?.NOME || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase()
   const alinePonto = /^ALINE(?:\s|$)/.test(nomeSemAcentos) && permissoes.PODE_PONTO === true
-  const menuVisivel = menu.filter(([to, , , permissao, adminOnly]) =>
+  const rotasRestritasGestao = new Set([
+    ...gruposMenu.find(grupo => grupo.id === 'financeiro').rotas,
+    ...gruposMenu.find(grupo => grupo.id === 'sistema').rotas,
+    '/funcionarios'
+  ])
+  const menuVisivel = menu.filter(([to, , , permissao]) =>
     to === '/ponto' ? gestorPonto :
     to === '/ponto-avante' ? (gestorPonto || alinePonto) :
-    adminOnly ? perfil === 'ADMINISTRADOR' :
-    permissao === null || permissoes[permissao] === true
+    rotasRestritasGestao.has(to) ? gestorPonto :
+    gestorPonto || permissao === null || permissoes[permissao] === true
   )
 
   useEffect(() => {
