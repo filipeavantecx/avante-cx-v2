@@ -26,10 +26,14 @@ import {
   Bell,
   Network,
   ScrollText,
-  ListTodo
+  ListTodo,
+  ChevronDown,
+  BriefcaseBusiness,
+  UserRoundCog,
+  SlidersHorizontal
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import BrandLogo from './BrandLogo'
 import Avatar, { getPhotoSource } from './Avatar'
@@ -72,8 +76,18 @@ const menu = [
   ['/configuracoes', 'Configurações', Settings, 'PODE_CONFIGURACOES']
 ]
 
+const gruposMenu = [
+  { id:'comercial', titulo:'Clientes e Comercial', Icon:BriefcaseBusiness, rotas:['/clientes','/clientes-fotos','/portal-clientes','/cliente-360','/funil','/jornada','/catalogo'] },
+  { id:'rotina', titulo:'Rotina e Comunicação', Icon:CalendarDays, rotas:['/agenda','/aniversariantes','/chat','/whatsapp','/equipe'] },
+  { id:'financeiro', titulo:'Financeiro e Resultados', Icon:CircleDollarSign, rotas:['/financeiro','/comissoes','/relatorios','/metas'] },
+  { id:'pessoas', titulo:'Equipe e Ponto', Icon:UserRoundCog, rotas:['/funcionarios','/ponto','/ponto-avante'] },
+  { id:'sistema', titulo:'Gestão e Sistema', Icon:SlidersHorizontal, rotas:['/avante-ia','/usuarios','/platform-2027','/auditoria','/seguranca','/configuracoes'] }
+]
+
 export default function AppLayout() {
   const { user, logout } = useAuth()
+  const { pathname } = useLocation()
+  const [gruposAbertos, setGruposAbertos] = useState({})
   const [menuMobileAberto, setMenuMobileAberto] = useState(false)
   const [chatNaoLidas, setChatNaoLidas] = useState(0)
   const [notificacoesAbertas, setNotificacoesAbertas] = useState(false)
@@ -84,6 +98,34 @@ export default function AppLayout() {
   const gestorPonto = perfil === 'ADMINISTRADOR' || perfil === 'GESTOR'
   const nomeSemAcentos = String(user?.nome || user?.NOME || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase()
   const alinePonto = /^ALINE(?:\s|$)/.test(nomeSemAcentos) && permissoes.PODE_PONTO === true
+  const menuVisivel = menu.filter(([to, , , permissao, adminOnly]) =>
+    to === '/ponto' ? gestorPonto :
+    to === '/ponto-avante' ? (gestorPonto || alinePonto) :
+    adminOnly ? perfil === 'ADMINISTRADOR' :
+    permissao === null || permissoes[permissao] === true
+  )
+
+  useEffect(() => {
+    const grupoAtual = gruposMenu.find(grupo => grupo.rotas.includes(pathname))
+    if (grupoAtual) setGruposAbertos(anterior => ({ ...anterior, [grupoAtual.id]: true }))
+  }, [pathname])
+
+  function renderizarLink([to, label, Icon]) {
+    return <NavLink
+      key={to}
+      to={to}
+      end={to === '/'}
+      onClick={() => setMenuMobileAberto(false)}
+      className={({ isActive }) => isActive ? 'menu-link active' : 'menu-link'}
+    >
+      <Icon size={17} />
+      <span>{label}</span>
+      {to === '/chat' && chatNaoLidas > 0 && (
+        <span className="chat-menu-badge">{chatNaoLidas > 99 ? '99+' : chatNaoLidas}</span>
+      )}
+    </NavLink>
+  }
+
   const agora = new Date()
   const nome = user?.nome || user?.NOME || user?.login || user?.LOGIN || 'Usuário'
   const foto = getPhotoSource(user || {})
@@ -135,35 +177,42 @@ export default function AppLayout() {
 
         <div className="sidebar-section-label">NAVEGAÇÃO</div>
 
-        <nav>
-          {menu
-            .filter(([to, , , permissao, adminOnly]) =>
-              to === '/ponto' ? ['ADMINISTRADOR','GESTOR'].includes(String(user?.perfil || '').toUpperCase()) :
-              to === '/ponto-avante' ? (['ADMINISTRADOR','GESTOR'].includes(String(user?.perfil || '').toUpperCase()) || (String(user?.nome || '').toUpperCase().startsWith('ALINE') && permissoes.PODE_PONTO === true)) :
-              adminOnly
-                ? perfil === 'ADMINISTRADOR'
-                : (permissao === 'PODE_PONTO' ? (gestorPonto || (to === '/ponto-avante' && alinePonto)) : (permissao === null || permissoes[permissao] === true))
-
-            )
-            .map(([to, label, Icon]) => (
-              <NavLink
-                key={to}
-                to={to}
-                end={to === '/'}
-                onClick={() => setMenuMobileAberto(false)}
-                className={({ isActive }) =>
-                  isActive ? 'menu-link active' : 'menu-link'
-                }
+        <nav aria-label="Menu principal">
+          {menuVisivel.filter(([to]) => to === '/').map(renderizarLink)}
+          {gruposMenu.map(grupo => {
+            const itens = menuVisivel.filter(([to]) => grupo.rotas.includes(to))
+            if (!itens.length) return null
+            const aberto = gruposAbertos[grupo.id] === true
+            const ativo = itens.some(([to]) => pathname === to)
+            return <div key={grupo.id} style={{marginTop:7}}>
+              <button
+                type="button"
+                aria-expanded={aberto}
+                aria-controls={`menu-grupo-${grupo.id}`}
+                onClick={() => setGruposAbertos(anterior => ({
+                  ...anterior,
+                  [grupo.id]: !anterior[grupo.id]
+                }))}
+                style={{
+                  width:'100%', display:'flex', alignItems:'center', gap:10,
+                  padding:'12px 11px', border:0, borderRadius:9,
+                  background:ativo?'rgba(220,38,108,.12)':'transparent',
+                  color:ativo?'#fa85ac':'inherit', cursor:'pointer',
+                  font:'inherit', fontSize:12, fontWeight:750, textAlign:'left'
+                }}
               >
-                <Icon size={17} />
-                <span>{label}</span>
-                {to === '/chat' && chatNaoLidas > 0 && (
-                  <span className="chat-menu-badge">
-                    {chatNaoLidas > 99 ? '99+' : chatNaoLidas}
-                  </span>
-                )}
-              </NavLink>
-            ))}
+                <grupo.Icon size={17} />
+                <span style={{flex:1}}>{grupo.titulo}</span>
+                <ChevronDown size={15} style={{transition:'transform .2s',transform:aberto?'rotate(180deg)':'none'}} />
+              </button>
+              {aberto && <div id={`menu-grupo-${grupo.id}`} style={{
+                display:'grid', gap:2, paddingLeft:9, marginLeft:17,
+                borderLeft:'1px solid rgba(160,160,160,.25)'
+              }}>
+                {itens.map(renderizarLink)}
+              </div>}
+            </div>
+          })}
         </nav>
 
         <div className="sidebar-footer">
