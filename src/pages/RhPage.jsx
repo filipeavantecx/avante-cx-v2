@@ -52,7 +52,7 @@ function PdfPreview({documento,onClose}){
  return <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)onClose()}}>
   <div className="modal-card wide" style={{width:'min(1100px,94vw)',maxWidth:1100,height:'88vh',padding:0,overflow:'hidden',display:'flex',flexDirection:'column'}}>
    <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,padding:'14px 16px',borderBottom:'1px solid #eadfe5'}}>
-    <div><strong>Currículo de {documento.nome}</strong><small style={{display:'block',color:'#76636d',marginTop:3}}>{estado} · visualização segura dentro do AVANTE CX</small></div>
+    <div><strong>Currículo de {documento.nome}</strong><small style={{display:'block',color:'#76636d',marginTop:3}}>{documento.arquivo||'Documento PDF'} · {estado} · visualização segura dentro do AVANTE CX</small></div>
     <button type="button" style={btn} onClick={onClose}>Fechar</button>
    </div>
    <div ref={host} style={{flex:1,overflowY:'auto',background:'#d9d9d9',padding:'0 12px'}}><div style={{padding:24,textAlign:'center'}}>Carregando documento...</div></div>
@@ -79,6 +79,7 @@ export default function RhPage(){
  const [aviso,setAviso]=useState('')
  const [loading,setLoading]=useState(false)
  const [documento,setDocumento]=useState(null)
+ const [documentosEscolha,setDocumentosEscolha]=useState(null)
  const [mostrarQR,setMostrarQR]=useState(false)
  const [filtroSalvo,setFiltroSalvo]=useState(false)
  const [notas,setNotas]=useState({})
@@ -147,13 +148,24 @@ export default function RhPage(){
  function recuperarBusca(){
   try{const f=JSON.parse(localStorage.getItem('avanteRhBusca')||'{}');setQ(f.q||'');setCidade(f.cidade||'');setProfissao(f.profissao||'');setStatus(f.status||'')}catch(e){setErro('Não foi possível recuperar a busca.')}
  }
+ async function abrirDocumento(c,doc){
+  setErro('');setBusy(true)
+  try{
+   const r=await fetch(apiBase+'/rh/candidatos/'+c.id+'/curriculos/'+doc.id,{headers:{Authorization:'Bearer '+getToken()}})
+   if(!r.ok){const body=await r.json().catch(()=>({}));throw Error(body.erro||'Currículo não encontrado.')}
+   const data=await (await r.blob()).arrayBuffer()
+   setDocumentosEscolha(null)
+   setDocumento({data,nome:c.nome,arquivo:doc.nome})
+  }catch(e){setErro(e.message)}finally{setBusy(false)}
+ }
  async function visualizarPDF(c){
   setErro('');setBusy(true)
   try{
-   const r=await fetch(apiBase+'/rh/candidatos/'+c.id+'/curriculo',{headers:{Authorization:'Bearer '+getToken()}})
-   if(!r.ok){const body=await r.json().catch(()=>({}));throw Error(body.erro||'Currículo ainda não anexado.')}
-   const data=await (await r.blob()).arrayBuffer()
-   setDocumento({data,nome:c.nome})
+   const lista=await apiFetch('/rh/candidatos/'+c.id+'/documentos')
+   const docs=lista.documentos||[]
+   if(!docs.length)throw Error('Currículo ainda não vinculado.')
+   if(docs.length===1)return await abrirDocumento(c,docs[0])
+   setDocumentosEscolha({candidato:c,documentos:docs})
   }catch(e){setErro(e.message)}finally{setBusy(false)}
  }
  function fecharDocumento(){setDocumento(null)}
@@ -212,7 +224,16 @@ export default function RhPage(){
      </article>)}
     {!encontrados.length&&<p>Nenhum candidato encontrado para esses filtros.</p>}
    </div>
+   {documentosEscolha&&<Modal title={'Currículos de '+documentosEscolha.candidato.nome} close={()=>setDocumentosEscolha(null)}>
+    <div style={{display:'grid',gap:10}}>
+     {documentosEscolha.documentos.map(doc=><button key={doc.id} type="button" style={{...btn,textAlign:'left',padding:14}} disabled={busy} onClick={()=>abrirDocumento(documentosEscolha.candidato,doc)}>
+      <strong style={{display:'block'}}>{doc.nome}</strong>
+      <small>{Math.max(1,Math.round((Number(doc.tamanho)||0)/1024))} KB · enviado em {date(doc.atualizado_em)}</small>
+     </button>)}
+    </div>
+   </Modal>}
    {documento&&<PdfPreview documento={documento} onClose={fecharDocumento}/>}
+
   </section>}
   {aba==='vagas'&&<section style={card}><div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap'}}><h2>Vagas</h2><button style={rosa} onClick={()=>{setVagaForm({titulo:'',empresa:'',cidade:'',descricao:'',requisitos:''});setModal('vaga')}}>+ Nova vaga</button></div>
    <div style={{display:'grid',gap:12}}>{vagas.map(v=><article key={v.id} style={card}>
