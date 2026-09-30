@@ -66,6 +66,16 @@ const perfilPadrao={
   })
 }
 
+const permissoesFinanceirasOcultas=new Set(['PODE_FINANCEIRO','PODE_RELATORIOS','PODE_METAS'])
+
+function permissoesSegurasPorPerfil(perfil,permissoes={}){
+  const normalizadas={...permissoes}
+  if(String(perfil||'').toUpperCase()==='COLABORADOR'){
+    permissoesFinanceirasOcultas.forEach(p=>{normalizadas[p]=false})
+  }
+  return normalizadas
+}
+
 const criarNovo=()=>({
   nome:'',
   email:'',
@@ -174,7 +184,7 @@ export default function UsuariosPage(){
     setEd({
       ...ed,
       perfil,
-      permissoes:{...base}
+      permissoes:permissoesSegurasPorPerfil(perfil,{...base})
     })
   }
 
@@ -230,6 +240,8 @@ export default function UsuariosPage(){
 
       const id=ed.usuarioId
 
+      const permissoesFinais=permissoesSegurasPorPerfil(ed.perfil,ed.permissoes||{})
+
       const payload={
         nome:ed.nome,
         email:ed.email,
@@ -239,7 +251,7 @@ export default function UsuariosPage(){
         idFuncionario:ed.idFuncionario,
         senhaTemporaria:
           ed.senhaTemporaria||'',
-        ...ed.permissoes
+        ...permissoesFinais
       }
 
       if(ed.fotoPendente || ed.removerFoto){
@@ -752,7 +764,9 @@ export default function UsuariosPage(){
           <h3>Permissões</h3>
 
           <div className="permission-grid">
-            {perms.map(p=>
+            {perms
+              .filter(p=>String(ed.perfil||'').toUpperCase()!=='COLABORADOR'||!permissoesFinanceirasOcultas.has(p))
+              .map(p=>
               <label key={p}>
                 <input
                   type="checkbox"
