@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Search, UserPlus, BriefcaseBusiness, RefreshCw, MessageCircle } from 'lucide-react'
 import { apiFetch, getToken } from '../services/api'
 
@@ -9,6 +9,56 @@ const btn={border:'1px solid #e8dbe3',borderRadius:9,padding:'9px 13px',backgrou
 const rosa={...btn,background:'#bf185b',color:'#fff',borderColor:'#bf185b'}
 const date=v=>v?new Date(v).toLocaleDateString('pt-BR',{timeZone:'America/Bahia'}):'—'
 function Field({label,children}){return <label style={{display:'grid',gap:6,fontSize:13,fontWeight:700}}>{label}{children}</label>}
+function PdfPreview({documento,onClose}){
+ const host=useRef(null)
+ const [estado,setEstado]=useState('Carregando documento...')
+ useEffect(()=>{
+  let cancelado=false,pdf=null
+  async function renderizar(){
+   try{
+    const pdfjs=await import('pdfjs-dist/legacy/build/pdf.mjs')
+    const worker=(await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url')).default
+    pdfjs.GlobalWorkerOptions.workerSrc=worker
+    pdf=await pdfjs.getDocument({data:new Uint8Array(documento.data)}).promise
+    if(cancelado)return
+    const raiz=host.current
+    if(!raiz)return
+    raiz.innerHTML=''
+    setEstado(pdf.numPages+' página(s)')
+    for(let n=1;n<=pdf.numPages;n++){
+     if(cancelado)break
+     const page=await pdf.getPage(n)
+     const natural=page.getViewport({scale:1})
+     const largura=Math.max(280,Math.min(980,(raiz.clientWidth||900)-28))
+     const scale=Math.min(1.7,largura/natural.width)
+     const viewport=page.getViewport({scale})
+     const wrap=document.createElement('div')
+     wrap.style.cssText='display:grid;place-items:center;padding:12px 0;border-bottom:1px solid #e7e0e4;background:#d9d9d9'
+     const canvas=document.createElement('canvas')
+     canvas.width=Math.floor(viewport.width)
+     canvas.height=Math.floor(viewport.height)
+     canvas.style.cssText='max-width:100%;height:auto;background:white;box-shadow:0 2px 8px rgba(0,0,0,.12)'
+     canvas.setAttribute('aria-label','Página '+n+' do currículo')
+     wrap.appendChild(canvas);raiz.appendChild(wrap)
+     await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise
+    }
+   }catch(e){
+    if(!cancelado)setEstado('Não foi possível renderizar este PDF.')
+   }
+  }
+  renderizar()
+  return()=>{cancelado=true;try{pdf?.destroy?.()}catch{}}
+ },[documento])
+ return <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)onClose()}}>
+  <div className="modal-card wide" style={{width:'min(1100px,94vw)',maxWidth:1100,height:'88vh',padding:0,overflow:'hidden',display:'flex',flexDirection:'column'}}>
+   <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,padding:'14px 16px',borderBottom:'1px solid #eadfe5'}}>
+    <div><strong>Currículo de {documento.nome}</strong><small style={{display:'block',color:'#76636d',marginTop:3}}>{estado} · visualização segura dentro do AVANTE CX</small></div>
+    <button type="button" style={btn} onClick={onClose}>Fechar</button>
+   </div>
+   <div ref={host} style={{flex:1,overflowY:'auto',background:'#d9d9d9',padding:'0 12px'}}><div style={{padding:24,textAlign:'center'}}>Carregando documento...</div></div>
+  </div>
+ </div>
+}
 function Modal({title,close,children}){return <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)close()}}><div className="modal-card wide" style={{maxWidth:800,maxHeight:'92vh',overflowY:'auto',padding:24}}><div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:16}}><h2>{title}</h2><button type="button" onClick={close} style={btn}>Fechar</button></div>{children}</div></div>}
 export default function RhPage(){
  const [aba,setAba]=useState('candidatos')
@@ -102,15 +152,11 @@ export default function RhPage(){
   try{
    const r=await fetch(apiBase+'/rh/candidatos/'+c.id+'/curriculo',{headers:{Authorization:'Bearer '+getToken()}})
    if(!r.ok){const body=await r.json().catch(()=>({}));throw Error(body.erro||'Currículo ainda não anexado.')}
-   const blob=await r.blob()
-   const url=URL.createObjectURL(blob)
-   setDocumento({url,nome:c.nome})
+   const data=await (await r.blob()).arrayBuffer()
+   setDocumento({data,nome:c.nome})
   }catch(e){setErro(e.message)}finally{setBusy(false)}
  }
- function fecharDocumento(){
-  if(documento?.url)URL.revokeObjectURL(documento.url)
-  setDocumento(null)
- }
+ function fecharDocumento(){setDocumento(null)}
  async function salvarNota(c){
   setBusy(true);setErro('')
   try{
@@ -166,8 +212,7 @@ export default function RhPage(){
      </article>)}
     {!encontrados.length&&<p>Nenhum candidato encontrado para esses filtros.</p>}
    </div>
-   {documento&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)fecharDocumento()}}><div className="modal-card wide" style={{width:'min(1100px,94vw)',maxWidth:1100,height:'88vh',padding:0,overflow:'hidden',display:'flex',flexDirection:'column'}}><div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,padding:'14px 16px',borderBottom:'1px solid #eadfe5'}}><div><strong>Currículo de {documento.nome}</strong><small style={{display:'block',color:'#76636d',marginTop:3}}>Visualização segura dentro do AVANTE CX</small></div><button type="button" style={btn} onClick={fecharDocumento}>Fechar</button></div><iframe title={"Currículo de "+documento.nome} src={documento.url+"#toolbar=1&navpanes=0"} style={{width:'100%',flex:1,border:0,background:'#f6f3f5'}} /></div></div>}
-  </section>}
+   {documento&&<PdfPreview documento={documento} onClose={fecharDocumento}/>}\n  </section>}
   {aba==='vagas'&&<section style={card}><div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap'}}><h2>Vagas</h2><button style={rosa} onClick={()=>{setVagaForm({titulo:'',empresa:'',cidade:'',descricao:'',requisitos:''});setModal('vaga')}}>+ Nova vaga</button></div>
    <div style={{display:'grid',gap:12}}>{vagas.map(v=><article key={v.id} style={card}>
     <strong style={{fontSize:17}}>{v.titulo}</strong><p>{v.empresa}{v.cidade?' · '+v.cidade:''}</p><small>{v.requisitos||'Sem requisitos cadastrados'} · {v.candidaturas} candidatura(s)</small>
