@@ -212,7 +212,8 @@ export default function RhPage(){
      </article>)}
     {!encontrados.length&&<p>Nenhum candidato encontrado para esses filtros.</p>}
    </div>
-   {documento&&<PdfPreview documento={documento} onClose={fecharDocumento}/>}\n  </section>}
+   {documento&&<PdfPreview documento={documento} onClose={fecharDocumento}/>}
+  </section>}
   {aba==='vagas'&&<section style={card}><div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap'}}><h2>Vagas</h2><button style={rosa} onClick={()=>{setVagaForm({titulo:'',empresa:'',cidade:'',descricao:'',requisitos:''});setModal('vaga')}}>+ Nova vaga</button></div>
    <div style={{display:'grid',gap:12}}>{vagas.map(v=><article key={v.id} style={card}>
     <strong style={{fontSize:17}}>{v.titulo}</strong><p>{v.empresa}{v.cidade?' · '+v.cidade:''}</p><small>{v.requisitos||'Sem requisitos cadastrados'} · {v.candidaturas} candidatura(s)</small>
