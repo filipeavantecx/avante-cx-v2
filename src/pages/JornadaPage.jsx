@@ -542,7 +542,7 @@ export default function JornadaPage() {
 
       {modal === 'resumo' && <Modal titulo="Editar dados da jornada" onClose={() => setModal('')} onSave={salvarResumo} salvando={salvando}>
         <div className="client-form-grid">
-          <Campo label="Etapa da jornada"><input value={resumoForm.etapa_jornada} onChange={(e) => setResumoForm({ ...resumoForm, etapa_jornada: e.target.value })} /></Campo>
+          <Campo label="Etapa da jornada"><select value={resumoForm.etapa_jornada} onChange={(e) => setResumoForm({ ...resumoForm, etapa_jornada: e.target.value })}><option value="">Selecione uma etapa</option><option value="ONBOARDING">Onboarding</option><option value="DIAGNOSTICO">Diagnóstico</option><option value="PLANEJAMENTO">Planejamento</option><option value="EXECUCAO">Execução</option><option value="ACOMPANHAMENTO">Acompanhamento</option><option value="CONCLUSAO">Conclusão</option></select></Campo>
           <Campo label="Mentor / Consultor"><input value={resumoForm.mentor_consultor} onChange={(e) => setResumoForm({ ...resumoForm, mentor_consultor: e.target.value })} /></Campo>
           <Campo label="Próxima sessão"><input type="date" value={resumoForm.proxima_sessao} onChange={(e) => setResumoForm({ ...resumoForm, proxima_sessao: e.target.value })} /></Campo>
           <Campo label="Objetivo principal" full><textarea value={resumoForm.objetivo_principal} onChange={(e) => setResumoForm({ ...resumoForm, objetivo_principal: e.target.value })} /></Campo>
