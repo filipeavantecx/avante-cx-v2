@@ -341,6 +341,27 @@ export default function JornadaPage() {
     finally{setSalvando(false)}
   }
 
+  async function editarMensagemEquipe(m) {
+    const novo=window.prompt('Editar mensagem:',m?.mensagem||'')
+    if(novo===null)return
+    const mensagem=String(novo).trim()
+    if(!mensagem){setErro('A mensagem não pode ficar vazia.');return}
+    try{
+      const r=await apiFetch(`/portal-admin/clientes/${encodeURIComponent(clienteId)}/chat/${encodeURIComponent(m.id)}`,{method:'PATCH',body:JSON.stringify({mensagem})})
+      if(r?.mensagem)setChatMensagens(prev=>prev.map(x=>String(x.id)===String(m.id)?r.mensagem:x))
+      setSucesso('Mensagem editada.')
+    }catch(e){setErro(e?.data?.erro||e?.message||'Não foi possível editar a mensagem.')}
+  }
+
+  async function excluirMensagemEquipe(m) {
+    if(!window.confirm('Excluir esta mensagem? Essa ação removerá a mensagem também do Portal do Cliente.'))return
+    try{
+      await apiFetch(`/portal-admin/clientes/${encodeURIComponent(clienteId)}/chat/${encodeURIComponent(m.id)}`,{method:'DELETE'})
+      setChatMensagens(prev=>prev.filter(x=>String(x.id)!==String(m.id)))
+      setSucesso('Mensagem excluída.')
+    }catch(e){setErro(e?.data?.erro||e?.message||'Não foi possível excluir a mensagem.')}
+  }
+
   function abrirResumo() {
     setResumoForm({
       etapa_jornada: c.ETAPA_JORNADA || j.ETAPA_JORNADA || '',
@@ -474,7 +495,7 @@ export default function JornadaPage() {
               {aba === 'materiais' && (materiais.length ? <table className="journey-table"><thead><tr><th>Material</th><th>Categoria</th><th>Arquivo</th><th>Tamanho</th><th>Portal</th><th></th></tr></thead><tbody>{materiais.map((m)=><tr key={m.id}><td><strong>{texto(m.titulo)}</strong><small>{dataBR(m.criado_em)}</small></td><td>{texto(m.categoria,'Material')}</td><td>{texto(m.nome_original)}</td><td>{formatarTamanho(m.tamanho_bytes)}</td><td><span className={m.visivel?'journey-badge journey-ok':'journey-badge journey-neutral'}>{m.visivel?'Disponível':'Oculto'}</span></td><td><button className="journey-action" style={{color:'#b42318',borderColor:'#f0b8b8'}} onClick={()=>excluirMaterial(m)}>Remover</button></td></tr>)}</tbody></table> : <div className="journey-empty-large">Nenhum material disponibilizado para este cliente.</div>)}
               {aba === 'chat' && <div style={{display:'grid',gridTemplateRows:'minmax(300px,52vh) auto',background:'#fff'}}>
                 <div style={{overflowY:'auto',padding:16,display:'flex',flexDirection:'column',gap:10,background:'#faf7f8'}}>
-                  {chatMensagens.length?chatMensagens.map(m=>{const equipe=String(m.autor_tipo||'').toUpperCase()==='EQUIPE';return <div key={m.id} style={{display:'flex',justifyContent:equipe?'flex-end':'flex-start'}}><div style={{maxWidth:'72%',padding:'11px 13px',borderRadius:14,background:equipe?'#2b1d22':'#fff',color:equipe?'#fff':'#2a2225',border:equipe?'0':'1px solid #eadfe3'}}><small style={{display:'block',opacity:.7,marginBottom:5,fontWeight:700}}>{equipe?'Equipe AVANTE':'Cliente'}</small><div style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',lineHeight:1.5}}>{m.mensagem}</div><small style={{display:'block',opacity:.55,textAlign:'right',marginTop:6}}>{formatarAtualizacao(m.criado_em)}</small></div></div>}) : <div className="journey-empty-large">Nenhuma mensagem ainda.</div>}
+                  {chatMensagens.length?chatMensagens.map(m=>{const equipe=String(m.autor_tipo||'').toUpperCase()==='EQUIPE';return <div key={m.id} style={{display:'flex',justifyContent:equipe?'flex-end':'flex-start'}}><div style={{maxWidth:'72%',padding:'11px 13px',borderRadius:14,background:equipe?'#2b1d22':'#fff',color:equipe?'#fff':'#2a2225',border:equipe?'0':'1px solid #eadfe3'}}><small style={{display:'block',opacity:.7,marginBottom:5,fontWeight:700}}>{equipe?'Equipe AVANTE':'Cliente'}</small><div style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',lineHeight:1.5}}>{m.mensagem}</div><small style={{display:'block',opacity:.55,textAlign:'right',marginTop:6}}>{formatarAtualizacao(m.criado_em)}{m.editado_em?' · editada':''}</small>{equipe&&<div style={{display:'flex',justifyContent:'flex-end',gap:10,marginTop:7}}><button type="button" onClick={()=>editarMensagemEquipe(m)} style={{border:0,background:'transparent',color:'inherit',opacity:.8,fontSize:10,fontWeight:800,cursor:'pointer',padding:0}}>Editar</button><button type="button" onClick={()=>excluirMensagemEquipe(m)} style={{border:0,background:'transparent',color:'#ffb3c7',opacity:.9,fontSize:10,fontWeight:800,cursor:'pointer',padding:0}}>Excluir</button></div>}</div></div>}) : <div className="journey-empty-large">Nenhuma mensagem ainda.</div>}
                 </div>
                 <div style={{display:'grid',gridTemplateColumns:'1fr auto',gap:10,padding:12,borderTop:'1px solid #eee'}}>
                   <textarea rows={2} maxLength={4000} value={chatTexto} onChange={e=>setChatTexto(e.target.value)} placeholder="Responder ao cliente..." style={{width:'100%',resize:'vertical',border:'1px solid #ddd',borderRadius:10,padding:10}} />
