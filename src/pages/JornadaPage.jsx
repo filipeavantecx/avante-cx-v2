@@ -207,6 +207,8 @@ export default function JornadaPage() {
   const [sessaoForm, setSessaoForm] = useState(sessaoVazia)
   const [materiais, setMateriais] = useState([])
   const [observacoes,setObservacoes]=useState([])
+  const [chatMensagens,setChatMensagens]=useState([])
+  const [chatTexto,setChatTexto]=useState('')
   const [observacaoForm,setObservacaoForm]=useState({id:null,conteudo:''})
   const [materialTitulo, setMaterialTitulo] = useState('')
   const [materialCategoria, setMaterialCategoria] = useState('Material')
@@ -235,16 +237,18 @@ export default function JornadaPage() {
     if (!id) return
     setLoading(true); setErro('')
     try {
-      const [jornada,mats,obs]=await Promise.all([
+      const [jornada,mats,obs,chat]=await Promise.all([
         resumoJornadaCliente(id),
         listarMateriaisPortalCliente(id).catch(()=>({materiais:[]})),
-        apiFetch(`/jornada-observacoes/${encodeURIComponent(id)}`)
+        apiFetch(`/jornada-observacoes/${encodeURIComponent(id)}`),
+        apiFetch(`/portal-admin/clientes/${encodeURIComponent(id)}/chat`).catch(()=>({mensagens:[]}))
       ])
       setDados(jornada)
       setMateriais(Array.isArray(mats?.materiais)?mats.materiais:[])
       setObservacoes(Array.isArray(obs?.observacoes)?obs.observacoes:[])
+      setChatMensagens(Array.isArray(chat?.mensagens)?chat.mensagens:[])
     }
-    catch (e) { setDados(null); setMateriais([]); setObservacoes([]); setErro(e?.message || 'Não foi possível carregar a jornada.') }
+    catch (e) { setDados(null); setMateriais([]); setObservacoes([]); setChatMensagens([]); setErro(e?.message || 'Não foi possível carregar a jornada.') }
     finally { setLoading(false) }
   }
 
@@ -324,6 +328,19 @@ export default function JornadaPage() {
     }catch(e){setErro(e?.data?.erro||e?.message||'Não foi possível remover o material.')}
     finally{setSalvando(false)}
   }
+  async function enviarChatEquipe() {
+    const mensagem=chatTexto.trim()
+    if(!mensagem){setErro('Digite uma mensagem.');return}
+    setSalvando(true);setErro('');setSucesso('')
+    try{
+      const r=await apiFetch(`/portal-admin/clientes/${encodeURIComponent(clienteId)}/chat`,{method:'POST',body:JSON.stringify({mensagem})})
+      if(r?.mensagem)setChatMensagens(prev=>[...prev,r.mensagem])
+      setChatTexto('')
+      setSucesso('Mensagem enviada ao Portal do Cliente.')
+    }catch(e){setErro(e?.data?.erro||e?.message||'Não foi possível enviar a mensagem.')}
+    finally{setSalvando(false)}
+  }
+
   function abrirResumo() {
     setResumoForm({
       etapa_jornada: c.ETAPA_JORNADA || j.ETAPA_JORNADA || '',
@@ -440,6 +457,7 @@ export default function JornadaPage() {
               <button className={aba === 'sessoes' ? 'active' : ''} onClick={() => setAba('sessoes')}>Sessões ({sessoes.length})</button>
               <button className={aba === 'materiais' ? 'active' : ''} onClick={() => setAba('materiais')}>Materiais ({materiais.length})</button>
               <button className={aba === 'observacoes' ? 'active' : ''} onClick={() => setAba('observacoes')}>Observações ({observacoes.length})</button>
+              <button className={aba === 'chat' ? 'active' : ''} onClick={() => setAba('chat')}>Chat ({chatMensagens.length})</button>
               <div className="journey-tab-spacer" />
               {aba === 'metas' && <button className="journey-add" onClick={abrirNovaMeta}>+ Nova meta</button>}
               {aba === 'atividades' && <button className="journey-add" onClick={abrirNovaAtividade}>+ Nova atividade</button>}
@@ -454,6 +472,16 @@ export default function JornadaPage() {
               {aba === 'sessoes' && (sessoes.length ? <table className="journey-table"><thead><tr><th>Data</th><th>Tipo</th><th>Pauta</th><th>Status</th></tr></thead><tbody>{sessoes.map((s, i) => <tr key={s.ID_SESSAO || i}><td><strong>{dataBR(s.DATA)}</strong><small>{texto(s.HORA_INICIO, '')}</small></td><td>{texto(s.TIPO_SESSAO)}</td><td>{texto(s.PAUTA)}</td><td><span className={badge(s.STATUS)}>{texto(s.STATUS)}</span></td></tr>)}</tbody></table> : <div className="journey-empty-large">Nenhuma sessão cadastrada para este cliente.</div>)}
               {aba === 'observacoes' && (observacoes.length ? <div style={{display:'grid',gap:12,padding:12}}>{observacoes.map(o=><article key={o.id} style={{background:'#fff',border:'1px solid #e9e3e7',borderRadius:12,padding:16}}><p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',margin:'0 0 12px',lineHeight:1.6}}>{o.conteudo}</p><div style={{display:'flex',gap:12,flexWrap:'wrap',alignItems:'center',justifyContent:'space-between'}}><small style={{color:'#6b6470'}}>Última atualização: {formatarAtualizacao(o.atualizado_em)} · {o.atualizado_por}</small><div style={{display:'flex',gap:8}}><button className="journey-action" disabled={salvando} onClick={()=>abrirEditarObservacao(o)}>Editar</button><button className="journey-action" disabled={salvando} style={{color:'#b42318',borderColor:'#f0b8b8'}} onClick={()=>excluirObservacao(o)}>Excluir</button></div></div></article>)}</div> : <div className="journey-empty-large">Nenhuma observação cadastrada para este cliente.</div>)}
               {aba === 'materiais' && (materiais.length ? <table className="journey-table"><thead><tr><th>Material</th><th>Categoria</th><th>Arquivo</th><th>Tamanho</th><th>Portal</th><th></th></tr></thead><tbody>{materiais.map((m)=><tr key={m.id}><td><strong>{texto(m.titulo)}</strong><small>{dataBR(m.criado_em)}</small></td><td>{texto(m.categoria,'Material')}</td><td>{texto(m.nome_original)}</td><td>{formatarTamanho(m.tamanho_bytes)}</td><td><span className={m.visivel?'journey-badge journey-ok':'journey-badge journey-neutral'}>{m.visivel?'Disponível':'Oculto'}</span></td><td><button className="journey-action" style={{color:'#b42318',borderColor:'#f0b8b8'}} onClick={()=>excluirMaterial(m)}>Remover</button></td></tr>)}</tbody></table> : <div className="journey-empty-large">Nenhum material disponibilizado para este cliente.</div>)}
+              {aba === 'chat' && <div style={{display:'grid',gridTemplateRows:'minmax(300px,52vh) auto',background:'#fff'}}>
+                <div style={{overflowY:'auto',padding:16,display:'flex',flexDirection:'column',gap:10,background:'#faf7f8'}}>
+                  {chatMensagens.length?chatMensagens.map(m=>{const equipe=String(m.autor_tipo||'').toUpperCase()==='EQUIPE';return <div key={m.id} style={{display:'flex',justifyContent:equipe?'flex-end':'flex-start'}}><div style={{maxWidth:'72%',padding:'11px 13px',borderRadius:14,background:equipe?'#2b1d22':'#fff',color:equipe?'#fff':'#2a2225',border:equipe?'0':'1px solid #eadfe3'}}><small style={{display:'block',opacity:.7,marginBottom:5,fontWeight:700}}>{equipe?'Equipe AVANTE':'Cliente'}</small><div style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',lineHeight:1.5}}>{m.mensagem}</div><small style={{display:'block',opacity:.55,textAlign:'right',marginTop:6}}>{formatarAtualizacao(m.criado_em)}</small></div></div>}) : <div className="journey-empty-large">Nenhuma mensagem ainda.</div>}
+                </div>
+                <div style={{display:'grid',gridTemplateColumns:'1fr auto',gap:10,padding:12,borderTop:'1px solid #eee'}}>
+                  <textarea rows={2} maxLength={4000} value={chatTexto} onChange={e=>setChatTexto(e.target.value)} placeholder="Responder ao cliente..." style={{width:'100%',resize:'vertical',border:'1px solid #ddd',borderRadius:10,padding:10}} />
+                  <button className="journey-add" disabled={salvando||!chatTexto.trim()} onClick={enviarChatEquipe}>Enviar</button>
+                </div>
+              </div>}
+
             </div>
           </>}
         </section>
