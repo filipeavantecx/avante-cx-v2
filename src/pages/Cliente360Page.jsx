@@ -4,6 +4,11 @@ import { listarClientes, obterCliente, listarAnexosCliente, listarClicksignClien
 
 const pickList = (r, keys) => { for (const k of keys) if (Array.isArray(r?.[k])) return r[k]; return [] }
 const money = v => Number(v || 0).toLocaleString('pt-BR', { style:'currency', currency:'BRL' })
+const dataBR = v => {
+  if (!v) return ''
+  const d = new Date(String(v).length <= 10 ? String(v)+'T12:00:00' : v)
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('pt-BR')
+}
 
 function nomeCliente(c = {}) {
   return String(
@@ -143,6 +148,7 @@ export default function Cliente360Page(){
             <span className="eyebrow pink">CLIENTE</span>
             <h2>{nome}</h2>
             <p>{dados?.email||dados?.EMAIL||dados?.empresa||'Sem e-mail cadastrado'}</p>
+            {(dados?.data_inicio_contrato||dados?.DATA_INICIO_CONTRATO) && <small style={{display:'block',marginTop:5,color:'#6f7480',fontWeight:700}}>Cliente desde {dataBR(dados?.data_inicio_contrato||dados?.DATA_INICIO_CONTRATO)}</small>}
           </div>
           <span className="status-pill">{status}</span>
         </article>
