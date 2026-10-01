@@ -227,7 +227,7 @@ export function ChatNotificationCenter({ onUnreadChange }) {
 
     const interval = setInterval(
       atualizarNaoLidas,
-      45000
+      8000
     )
 
     return () => {
@@ -265,7 +265,7 @@ export function ChatNotificationCenter({ onUnreadChange }) {
         await PushNotifications.createChannel({
           id: 'avante_chat',
           name: 'Chat AVANTE',
-          description: 'Mensagens do Chat AVANTE CX',
+          description: 'Mensagens do Chat AVANTE CX e Portal do Cliente',
           importance: 5,
           visibility: 1,
           vibration: true
@@ -434,7 +434,7 @@ export function ChatNotificationSettings({
           <div>
             <h2>Notificações do Chat</h2>
             <p>
-              Configure avisos, som e notificações
+              Configure avisos, som e notificações do Chat AVANTE e do Portal do Cliente
               no navegador e Android.
             </p>
           </div>
