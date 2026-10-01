@@ -68,6 +68,7 @@ export function ChatNotificationCenter({ onUnreadChange }) {
     ''
 
   const [toast, setToast] = useState(null)
+  const portalSeenRef = useRef(new Set())
   const settingsRef = useRef({
     enabled: lerBool(KEYS.enabled, true),
     sound: lerBool(KEYS.sound, true),
@@ -76,12 +77,25 @@ export function ChatNotificationCenter({ onUnreadChange }) {
 
   async function atualizarNaoLidas() {
     try {
-      const r = await apiFetch('/chat/conversas')
-      const total = (r.conversas || []).reduce(
+      const [r, portal] = await Promise.all([
+        apiFetch('/chat/conversas').catch(() => ({ conversas: [] })),
+        apiFetch('/portal-admin/chat/notificacoes').catch(() => ({ mensagens: [], total: 0 }))
+      ])
+      const totalChat = (r.conversas || []).reduce(
         (soma, c) => soma + Number(c.naoLidas || 0),
         0
       )
-      onUnreadChange?.(total)
+      const portalMensagens = portal.mensagens || []
+      const totalPortal = Number(portal.total || portalMensagens.length || 0)
+
+      for (const msg of [...portalMensagens].reverse()) {
+        const id = String(msg.id)
+        if (portalSeenRef.current.has(id)) continue
+        portalSeenRef.current.add(id)
+        notificarPortalCliente(msg)
+      }
+
+      onUnreadChange?.(totalChat + totalPortal)
     } catch (_) {}
   }
 
@@ -90,6 +104,39 @@ export function ChatNotificationCenter({ onUnreadChange }) {
       enabled: lerBool(KEYS.enabled, true),
       sound: lerBool(KEYS.sound, true),
       preview: lerBool(KEYS.preview, true)
+    }
+  }
+
+  function notificarPortalCliente(msg) {
+    const settings = settingsRef.current
+    if (!settings.enabled) return
+
+    const cliente = String(msg?.cliente_nome || 'Cliente AVANTE')
+    const corpo = settings.preview
+      ? String(msg?.mensagem || 'Nova mensagem no Portal do Cliente.')
+      : 'Você recebeu uma nova mensagem de cliente.'
+
+    setToast({
+      id: 'portal-' + String(msg?.id || Date.now()),
+      titulo: cliente,
+      corpo
+    })
+
+    if (settings.sound) tocarSom()
+
+    if ('Notification' in window && Notification.permission === 'granted') {
+      try {
+        const n = new Notification('Portal do Cliente · ' + cliente, {
+          body: corpo,
+          tag: 'avante-portal-cliente-' + String(msg?.id || ''),
+          renotify: true
+        })
+        n.onclick = () => {
+          window.focus()
+          window.location.assign('/jornada')
+          n.close()
+        }
+      } catch (_) {}
     }
   }
 
@@ -281,7 +328,7 @@ export function ChatNotificationCenter({ onUnreadChange }) {
                 `/chat?conversa=${encodeURIComponent(conversaId)}`
               )
             } else {
-              window.location.assign('/chat')
+              window.location.assign(String(toast?.id || '').startsWith('portal-') ? '/jornada' : '/chat')
             }
           }
         )
