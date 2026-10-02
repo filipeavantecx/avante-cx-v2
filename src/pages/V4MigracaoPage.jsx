@@ -34,6 +34,11 @@ export default function V4MigracaoPage(){
       </article>})}
     </section>
 
+    <section className="v4-migration-rehearsal">
+      <div><span>ENSAIO TÉCNICO 01</span><h2>Ambiente descartável criado e migrations validadas</h2><p>Foi criado um projeto Railway separado com PostgreSQL e API próprios. O bootstrap da V4 executou em banco vazio e as 13 migrations governadas foram aplicadas com sucesso, sem copiar dados ou credenciais da V3.</p></div>
+      <div className="v4-migration-rehearsal-status"><CheckCircle2 size={20}/><strong>VALIDADO</strong><small>Schema limpo + API isolada</small></div>
+    </section>
+
     <section className="v4-migration-rules">
       <ShieldCheck size={22}/>
       <div><strong>Regra da V4</strong><p>Sem apagar ou sobrescrever a V3 durante a homologação. A promoção futura deverá preservar backup, janela de retorno e validação pós-migração.</p></div>
