@@ -50,42 +50,42 @@ const temasAvante = [
 ]
 
 const menu = [
-  ['/', 'Dashboard', Gauge, 'PODE_DASHBOARD'],
+  ['/', 'Centro de Decisão', Gauge, 'PODE_DASHBOARD'],
   ['/clientes', 'Clientes', ContactRound, 'PODE_CLIENTES'],
-  ['/clientes-fotos', 'Fotos dos Clientes', Camera, 'PODE_CLIENTES_FOTOS'],
-  ['/portal-clientes', 'Portal do Cliente', MonitorSmartphone, 'PODE_PORTAL_CLIENTES'],
   ['/cliente-360', 'Cliente 360°', ScanSearch, 'PODE_CLIENTE_360'],
-  ['/funil', 'Funil Comercial', GitBranch, 'PODE_FUNIL'],
   ['/jornada', 'Jornada', Waypoints, 'PODE_JORNADA'],
-  ['/equipe', 'Espaço da Equipe', ListTodo, null],
+  ['/portal-clientes', 'Portal do Cliente', MonitorSmartphone, 'PODE_PORTAL_CLIENTES'],
+  ['/clientes-fotos', 'Fotos dos Clientes', Camera, 'PODE_CLIENTES_FOTOS'],
+  ['/funil', 'Funil Comercial', GitBranch, 'PODE_FUNIL'],
   ['/agenda', 'Agenda', CalendarDays, 'PODE_AGENDA'],
-  ['/aniversariantes', 'Aniversariantes', CakeSlice, 'PODE_ANIVERSARIANTES'],
   ['/chat', 'Chat', MessageCircle, 'PODE_CHAT'],
   ['/whatsapp', 'WhatsApp', MessageCircle, 'PODE_WHATSAPP'],
+  ['/aniversariantes', 'Aniversariantes', CakeSlice, 'PODE_ANIVERSARIANTES'],
+  ['/equipe', 'Espaço da Equipe', ListTodo, null],
+  ['/rh', 'AVANTE RH', TalentIcon, null],
+  ['/funcionarios', 'Funcionários', UsersRound, 'PODE_FUNCIONARIOS'],
+  ['/ponto', 'Ponto Sólides', Clock3, null],
+  ['/ponto-avante', 'Ponto AVANTE', Clock3, 'PODE_PONTO'],
   ['/financeiro', 'Financeiro', CircleDollarSign, 'PODE_FINANCEIRO'],
   ['/comissoes', 'Comissões', BadgeDollarSign, 'PODE_FINANCEIRO'],
   ['/catalogo', 'Produtos / Serviços', PackageOpen, 'PODE_PRODUTOS'],
-  ['/funcionarios', 'Funcionários', UsersRound, 'PODE_FUNCIONARIOS'],
-  ['/rh', 'AVANTE RH · Talentos', TalentIcon, null],
-  ['/ponto', 'Ponto Tangerino', Clock3, null],
-  ['/ponto-avante', 'Ponto AVANTE • Histórico', Clock3, 'PODE_PONTO'],
   ['/relatorios', 'Relatórios', FileChartColumn, 'PODE_RELATORIOS'],
   ['/metas', 'Metas', Target, 'PODE_METAS'],
-  ['/avante-ia', 'AVANTE IA', Bot, 'PODE_AVANTE_IA'],
-  ['/usuarios', 'Usuários e Acessos', ShieldCheck, 'PODE_USUARIOS'],
+  ['/avante-ia', 'AVANTE Intelligence', Bot, 'PODE_AVANTE_IA'],
   ['/v4-lab', 'Central V4.0', FlaskConical, 'PODE_USUARIOS'],
-  ['/platform-2027', 'Platform 2027', Network, 'PODE_USUARIOS'],
-  ['/auditoria', 'Usuários Conectados / Logs', ScrollText, null, true],
+  ['/usuarios', 'Usuários e Acessos', ShieldCheck, 'PODE_USUARIOS'],
+  ['/auditoria', 'Auditoria e Logs', ScrollText, null, true],
   ['/seguranca', 'Segurança', LockKeyhole, 'PODE_SEGURANCA'],
-  ['/configuracoes', 'Configurações', Settings, 'PODE_CONFIGURACOES']
+  ['/configuracoes', 'Configurações', Settings, 'PODE_CONFIGURACOES'],
+  ['/platform-2027', 'Platform 2027', Network, 'PODE_USUARIOS']
 ]
 
 const gruposMenu = [
-  { id:'comercial', titulo:'Clientes e Comercial', Icon:BriefcaseBusiness, rotas:['/clientes','/clientes-fotos','/portal-clientes','/cliente-360','/funil','/jornada','/catalogo'] },
-  { id:'rotina', titulo:'Rotina e Comunicação', Icon:CalendarDays, rotas:['/agenda','/aniversariantes','/chat','/whatsapp','/equipe'] },
-  { id:'financeiro', titulo:'Financeiro e Resultados', Icon:CircleDollarSign, rotas:['/financeiro','/comissoes','/relatorios','/metas'] },
-  { id:'pessoas', titulo:'Equipe e Ponto', Icon:UserRoundCog, rotas:['/funcionarios','/rh','/ponto','/ponto-avante'] },
-  { id:'sistema', titulo:'Gestão e Sistema', Icon:SlidersHorizontal, rotas:['/v4-lab','/avante-ia','/usuarios','/platform-2027','/auditoria','/seguranca','/configuracoes'] }
+  { id:'clientes', titulo:'Clientes & Jornada', Icon:ContactRound, rotas:['/clientes','/cliente-360','/jornada','/portal-clientes','/clientes-fotos','/funil'] },
+  { id:'operacao', titulo:'Operação & Comunicação', Icon:CalendarDays, rotas:['/agenda','/chat','/whatsapp','/aniversariantes','/equipe'] },
+  { id:'pessoas', titulo:'Pessoas & Talentos', Icon:UserRoundCog, rotas:['/rh','/funcionarios','/ponto','/ponto-avante'] },
+  { id:'gestao', titulo:'Gestão & Resultados', Icon:CircleDollarSign, rotas:['/financeiro','/comissoes','/catalogo','/relatorios','/metas'] },
+  { id:'plataforma', titulo:'Inteligência & Plataforma', Icon:SlidersHorizontal, rotas:['/avante-ia','/v4-lab','/usuarios','/auditoria','/seguranca','/configuracoes','/platform-2027'] }
 ]
 
 export default function AppLayout() {
@@ -104,10 +104,9 @@ export default function AppLayout() {
   const nomeSemAcentos = String(user?.nome || user?.NOME || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase()
   const alinePonto = /^ALINE(?:\s|$)/.test(nomeSemAcentos) && permissoes.PODE_PONTO === true
   const rotasRestritasGestao = new Set([
-    ...gruposMenu.find(grupo => grupo.id === 'financeiro').rotas,
-    ...gruposMenu.find(grupo => grupo.id === 'sistema').rotas,
-    '/funcionarios',
-    '/rh'
+    '/financeiro','/comissoes','/relatorios','/metas',
+    '/rh','/funcionarios','/ponto',
+    '/avante-ia','/v4-lab','/usuarios','/auditoria','/seguranca','/configuracoes','/platform-2027'
   ])
   const menuVisivel = menu.filter(([to, , , permissao]) =>
     to === '/ponto' ? gestorPonto :
@@ -186,7 +185,10 @@ export default function AppLayout() {
 
         <BrandLogo className="sidebar-brand-logo" />
 
-        <div className="sidebar-section-label">NAVEGAÇÃO</div>
+        <div className="sidebar-section-label">{labMode ? 'NAVEGAÇÃO V4.0' : 'NAVEGAÇÃO'}</div>
+        {labMode && <div style={{padding:'0 12px 10px',fontSize:9,lineHeight:1.45,color:'#b7aab3'}}>
+          Estrutura organizada por contexto para reduzir cliques e concentrar decisões.
+        </div>}
 
         <nav aria-label="Menu principal">
           {menuVisivel.filter(([to]) => to === '/').map(renderizarLink)}
