@@ -3,6 +3,7 @@ import {
   CakeSlice,
   CircleDollarSign,
   BadgeDollarSign,
+  WalletCards,
   ContactRound,
   FileChartColumn,
   Gauge,
@@ -67,10 +68,12 @@ const menu = [
   ['/whatsapp', 'WhatsApp', MessageCircle, 'PODE_WHATSAPP'],
   ['/aniversariantes', 'Aniversariantes', CakeSlice, 'PODE_ANIVERSARIANTES'],
   ['/equipe', 'Espaço da Equipe', ListTodo, null],
+  ['/pessoas-v4', 'People Hub', UsersRound, null],
   ['/rh', 'AVANTE RH', TalentIcon, null],
   ['/funcionarios', 'Funcionários', UsersRound, 'PODE_FUNCIONARIOS'],
   ['/ponto', 'Ponto Sólides', Clock3, null],
   ['/ponto-avante', 'Ponto AVANTE', Clock3, 'PODE_PONTO'],
+  ['/financeiro-v4', 'Financeiro Executivo', WalletCards, 'PODE_FINANCEIRO'],
   ['/financeiro', 'Financeiro', CircleDollarSign, 'PODE_FINANCEIRO'],
   ['/comissoes', 'Comissões', BadgeDollarSign, 'PODE_FINANCEIRO'],
   ['/catalogo', 'Produtos / Serviços', PackageOpen, 'PODE_PRODUTOS'],
@@ -92,8 +95,8 @@ const menu = [
 const gruposMenu = [
   { id:'clientes', titulo:'Clientes & Jornada', Icon:ContactRound, rotas:['/clientes','/workspace-cliente','/cliente-360','/jornada','/portal-clientes','/clientes-fotos','/funil'] },
   { id:'operacao', titulo:'Operação & Comunicação', Icon:CalendarDays, rotas:['/agenda','/chat','/whatsapp','/aniversariantes','/equipe'] },
-  { id:'pessoas', titulo:'Pessoas & Talentos', Icon:UserRoundCog, rotas:['/rh','/funcionarios','/ponto','/ponto-avante'] },
-  { id:'gestao', titulo:'Gestão & Resultados', Icon:CircleDollarSign, rotas:['/financeiro','/comissoes','/catalogo','/relatorios','/metas'] },
+  { id:'pessoas', titulo:'Pessoas & Talentos', Icon:UserRoundCog, rotas:['/pessoas-v4','/pessoas-v4','/rh','/funcionarios','/ponto','/ponto-avante'] },
+  { id:'gestao', titulo:'Gestão & Resultados', Icon:CircleDollarSign, rotas:['/financeiro-v4','/financeiro','/comissoes','/catalogo','/relatorios','/metas'] },
   { id:'plataforma', titulo:'Inteligência & Plataforma', Icon:SlidersHorizontal, rotas:['/notificacoes','/avante-ia','/v4-lab','/dados-teste-v4','/homologacao-v4','/migracao-v4','/usuarios','/auditoria','/seguranca','/configuracoes','/platform-2027'] }
 ]
 
@@ -113,7 +116,7 @@ export default function AppLayout() {
   const nomeSemAcentos = String(user?.nome || user?.NOME || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase()
   const alinePonto = /^ALINE(?:\s|$)/.test(nomeSemAcentos) && permissoes.PODE_PONTO === true
   const rotasRestritasGestao = new Set([
-    '/financeiro','/comissoes','/relatorios','/metas',
+    '/financeiro-v4','/financeiro','/comissoes','/relatorios','/metas',
     '/rh','/funcionarios','/ponto',
     '/avante-ia','/v4-lab','/dados-teste-v4','/homologacao-v4','/migracao-v4','/usuarios','/auditoria','/seguranca','/configuracoes','/platform-2027'
   ])
