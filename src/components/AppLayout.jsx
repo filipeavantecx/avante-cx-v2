@@ -32,6 +32,8 @@ import {
   UserRoundCog,
   SlidersHorizontal,
   FlaskConical,
+  Database,
+  ClipboardCheck,
   ContactRound as TalentIcon
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -76,6 +78,8 @@ const menu = [
   ['/avante-ia', 'AVANTE Intelligence', Bot, 'PODE_AVANTE_IA'],
   ['/notificacoes', 'Central de Notificações', Bell, null],
   ['/v4-lab', 'Central V4.0', FlaskConical, 'PODE_USUARIOS'],
+  ['/dados-teste-v4', 'Dados de Teste V4', Database, 'PODE_USUARIOS'],
+  ['/homologacao-v4', 'Homologação V4', ClipboardCheck, 'PODE_USUARIOS'],
   ['/usuarios', 'Usuários e Acessos', ShieldCheck, 'PODE_USUARIOS'],
   ['/auditoria', 'Auditoria e Logs', ScrollText, null, true],
   ['/seguranca', 'Segurança', LockKeyhole, 'PODE_SEGURANCA'],
@@ -88,7 +92,7 @@ const gruposMenu = [
   { id:'operacao', titulo:'Operação & Comunicação', Icon:CalendarDays, rotas:['/agenda','/chat','/whatsapp','/aniversariantes','/equipe'] },
   { id:'pessoas', titulo:'Pessoas & Talentos', Icon:UserRoundCog, rotas:['/rh','/funcionarios','/ponto','/ponto-avante'] },
   { id:'gestao', titulo:'Gestão & Resultados', Icon:CircleDollarSign, rotas:['/financeiro','/comissoes','/catalogo','/relatorios','/metas'] },
-  { id:'plataforma', titulo:'Inteligência & Plataforma', Icon:SlidersHorizontal, rotas:['/notificacoes','/avante-ia','/v4-lab','/usuarios','/auditoria','/seguranca','/configuracoes','/platform-2027'] }
+  { id:'plataforma', titulo:'Inteligência & Plataforma', Icon:SlidersHorizontal, rotas:['/notificacoes','/avante-ia','/v4-lab','/dados-teste-v4','/homologacao-v4','/usuarios','/auditoria','/seguranca','/configuracoes','/platform-2027'] }
 ]
 
 export default function AppLayout() {
@@ -109,7 +113,7 @@ export default function AppLayout() {
   const rotasRestritasGestao = new Set([
     '/financeiro','/comissoes','/relatorios','/metas',
     '/rh','/funcionarios','/ponto',
-    '/avante-ia','/v4-lab','/usuarios','/auditoria','/seguranca','/configuracoes','/platform-2027'
+    '/avante-ia','/v4-lab','/dados-teste-v4','/homologacao-v4','/usuarios','/auditoria','/seguranca','/configuracoes','/platform-2027'
   ])
   const menuVisivel = menu.filter(([to, , , permissao]) =>
     to === '/ponto' ? gestorPonto :
