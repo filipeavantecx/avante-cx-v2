@@ -33,6 +33,8 @@ import EquipePage from './pages/EquipePage'
 import RhPage from './pages/RhPage'
 import TrabalheConoscoPage from './pages/TrabalheConoscoPage'
 import V4LabPage from './pages/V4LabPage'
+import ClienteWorkspacePage from './pages/ClienteWorkspacePage'
+import CentralNotificacoesPage from './pages/CentralNotificacoesPage'
 
 const guard = (permission, component) => (
   <ProtectedRoute permission={permission}>{component}</ProtectedRoute>
@@ -49,6 +51,7 @@ export default function App(){
       <Route path="clientes-fotos" element={guard('PODE_CLIENTES_FOTOS', <ClienteFotosPage/>)}/>
       <Route path="portal-clientes" element={guard('PODE_PORTAL_CLIENTES', <PortalClientesPage/>)}/>
       <Route path="cliente-360" element={guard('PODE_CLIENTE_360', <Cliente360Page/>)}/>
+      <Route path="workspace-cliente" element={guard('PODE_CLIENTE_360', <ClienteWorkspacePage/>)}/>
       <Route path="funil" element={guard('PODE_FUNIL', <FunilPage/>)}/>
       <Route path="metas" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><MetasPage/></ProtectedRoute>}/>
       <Route path="avante-ia" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><AvanteIAPage/></ProtectedRoute>}/>
@@ -70,6 +73,7 @@ export default function App(){
       <Route path="usuarios" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><UsuariosPage/></ProtectedRoute>}/>
       <Route path="platform-2027" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><Platform2027Page/></ProtectedRoute>}/>
       <Route path="v4-lab" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><V4LabPage/></ProtectedRoute>}/>
+      <Route path="notificacoes" element={<ProtectedRoute><CentralNotificacoesPage/></ProtectedRoute>}/>
       <Route path="auditoria" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><AuditoriaPage/></ProtectedRoute>}/>
       <Route path="configuracoes" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><ConfiguracoesPage/></ProtectedRoute>}/>
     </Route>
