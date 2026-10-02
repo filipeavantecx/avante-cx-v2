@@ -32,6 +32,7 @@ import AuditoriaPage from './pages/AuditoriaPage'
 import EquipePage from './pages/EquipePage'
 import RhPage from './pages/RhPage'
 import TrabalheConoscoPage from './pages/TrabalheConoscoPage'
+import V4LabPage from './pages/V4LabPage'
 
 const guard = (permission, component) => (
   <ProtectedRoute permission={permission}>{component}</ProtectedRoute>
@@ -68,6 +69,7 @@ export default function App(){
       <Route path="relatorios" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><RelatoriosPage/></ProtectedRoute>}/>
       <Route path="usuarios" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><UsuariosPage/></ProtectedRoute>}/>
       <Route path="platform-2027" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><Platform2027Page/></ProtectedRoute>}/>
+      <Route path="v4-lab" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><V4LabPage/></ProtectedRoute>}/>
       <Route path="auditoria" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><AuditoriaPage/></ProtectedRoute>}/>
       <Route path="configuracoes" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><ConfiguracoesPage/></ProtectedRoute>}/>
     </Route>
