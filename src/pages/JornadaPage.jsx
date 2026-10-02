@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   listarClientes,
   apiFetch,
@@ -191,6 +192,8 @@ function Campo({ label, children, wide = false, full = false }) {
 }
 
 export default function JornadaPage() {
+  const [searchParams]=useSearchParams()
+  const clienteQuery=searchParams.get('cliente')||''
   const [clientes, setClientes] = useState([])
   const [clienteId, setClienteId] = useState('')
   const [busca, setBusca] = useState('')
@@ -220,7 +223,16 @@ export default function JornadaPage() {
       setLoadingClientes(true); setErro('')
       try {
         const r = await listarClientes()
-        setClientes(Array.isArray(r?.clientes) ? r.clientes : [])
+        const lista=Array.isArray(r?.clientes) ? r.clientes : []
+        setClientes(lista)
+        if(clienteQuery){
+          const alvo=lista.find(c=>String(c.id??c.cliente_id??c.id_cliente??'')===String(clienteQuery))
+          if(alvo){
+            const id=alvo.id??alvo.cliente_id??alvo.id_cliente
+            setClienteId(id)
+            carregarJornada(id)
+          }
+        }
       } catch (e) { setErro(e?.message || 'Não foi possível carregar os clientes.') }
       finally { setLoadingClientes(false) }
     }
