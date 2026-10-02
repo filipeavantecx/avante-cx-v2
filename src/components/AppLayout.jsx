@@ -85,6 +85,7 @@ const menu = [
   ['/v4-lab', 'Central V4.0', FlaskConical, 'PODE_USUARIOS'],
   ['/dados-teste-v4', 'Dados de Teste V4', Database, 'PODE_USUARIOS'],
   ['/homologacao-v4', 'Homologação V4', ClipboardCheck, 'PODE_USUARIOS'],
+  ['/smoke-v4', 'Smoke Test V4', FlaskConical, 'PODE_USUARIOS'],
   ['/migracao-v4', 'Migração & Rollback', RotateCcw, 'PODE_USUARIOS'],
   ['/infra-v4', 'Segurança & Infra V4', ShieldCheck, 'PODE_USUARIOS'],
   ['/usuarios', 'Usuários e Acessos', ShieldCheck, 'PODE_USUARIOS'],
@@ -99,7 +100,7 @@ const gruposMenu = [
   { id:'operacao', titulo:'Operação & Comunicação', Icon:CalendarDays, rotas:['/agenda','/chat','/whatsapp','/aniversariantes','/equipe'] },
   { id:'pessoas', titulo:'Pessoas & Talentos', Icon:UserRoundCog, rotas:['/pessoas-v4','/pessoas-v4','/rh','/funcionarios','/ponto','/ponto-avante'] },
   { id:'gestao', titulo:'Gestão & Resultados', Icon:CircleDollarSign, rotas:['/financeiro-v4','/financeiro','/comissoes','/catalogo','/relatorios','/metas'] },
-  { id:'plataforma', titulo:'Inteligência & Plataforma', Icon:SlidersHorizontal, rotas:['/notificacoes','/avante-ia','/v4-lab','/dados-teste-v4','/homologacao-v4','/migracao-v4','/infra-v4','/usuarios','/auditoria','/seguranca','/configuracoes','/platform-2027'] }
+  { id:'plataforma', titulo:'Inteligência & Plataforma', Icon:SlidersHorizontal, rotas:['/notificacoes','/avante-ia','/v4-lab','/dados-teste-v4','/homologacao-v4','/smoke-v4','/migracao-v4','/infra-v4','/usuarios','/auditoria','/seguranca','/configuracoes','/platform-2027'] }
 ]
 
 export default function AppLayout() {
@@ -120,7 +121,7 @@ export default function AppLayout() {
   const rotasRestritasGestao = new Set([
     '/financeiro-v4','/financeiro','/comissoes','/relatorios','/metas',
     '/rh','/funcionarios','/ponto',
-    '/avante-ia','/v4-lab','/dados-teste-v4','/homologacao-v4','/migracao-v4','/infra-v4','/usuarios','/auditoria','/seguranca','/configuracoes','/platform-2027'
+    '/avante-ia','/v4-lab','/dados-teste-v4','/homologacao-v4','/smoke-v4','/migracao-v4','/infra-v4','/usuarios','/auditoria','/seguranca','/configuracoes','/platform-2027'
   ])
   const menuVisivel = menu.filter(([to, , , permissao]) =>
     to === '/ponto' ? gestorPonto :
