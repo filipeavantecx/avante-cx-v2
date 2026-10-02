@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { BriefcaseBusiness, FileText, PenTool, RefreshCw, Search, UserRoundCheck, WalletCards } from 'lucide-react'
 import { listarClientes, obterCliente, listarAnexosCliente, listarClicksignCliente, resumoJornadaCliente, listarContasReceber } from '../services/api'
 
@@ -41,6 +42,8 @@ function idCliente(c = {}) {
 }
 
 export default function Cliente360Page(){
+  const [searchParams]=useSearchParams()
+  const clienteQuery=searchParams.get('cliente')||''
   const [clientes,setClientes]=useState([])
   const [busca,setBusca]=useState('')
   const [selecionado,setSelecionado]=useState('')
@@ -58,7 +61,10 @@ export default function Cliente360Page(){
       const r=await listarClientes()
       const lista=pickList(r,['clientes','itens'])
       setClientes(lista)
-      if(!selecionado && lista[0]) setSelecionado(idCliente(lista[0]))
+      if(!selecionado){
+        const alvo=clienteQuery && lista.find(c=>String(idCliente(c))===String(clienteQuery))
+        setSelecionado(alvo?idCliente(alvo):(lista[0]?idCliente(lista[0]):''))
+      }
     }catch(e){setErro(e.message)}
   }
 
