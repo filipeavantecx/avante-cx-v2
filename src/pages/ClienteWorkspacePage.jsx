@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { ArrowUpRight, BriefcaseBusiness, CalendarDays, ContactRound, FileText, MessageCircle, MonitorSmartphone, RefreshCw, Search, Target, WalletCards, Waypoints } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { listarClientes, obterCliente, resumoJornadaCliente, listarContasReceber, listarAnexosCliente } from '../services/api'
+import '../styles-v4-workspace.css'
 
 const pick=(r,ks)=>{for(const k of ks)if(Array.isArray(r?.[k]))return r[k];return[]}
 const money=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})
