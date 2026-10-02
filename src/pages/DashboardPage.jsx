@@ -24,9 +24,19 @@ const FRASES=[
 ]
 
 function fraseAleatoria(){
-  let ultima='';try{ultima=sessionStorage.getItem('avante_ultima_frase')||''}catch{}
+  let ultima='';try{ultima=localStorage.getItem('avante_ultima_frase')||''}catch{}
   const opcoes=FRASES.filter(x=>x!==ultima),frase=(opcoes.length?opcoes:FRASES)[Math.floor(Math.random()*(opcoes.length||FRASES.length))]||FRASES[0]
-  try{sessionStorage.setItem('avante_ultima_frase',frase)}catch{}
+  try{localStorage.setItem('avante_ultima_frase',frase)}catch{}
+  return frase
+}
+function fraseDoDia(){
+  const hoje=new Date().toISOString().slice(0,10)
+  try{
+    const salvo=JSON.parse(localStorage.getItem('avante_frase_diaria')||'null')
+    if(salvo?.data===hoje&&salvo?.frase)return salvo.frase
+  }catch{}
+  const frase=fraseAleatoria()
+  try{localStorage.setItem('avante_frase_diaria',JSON.stringify({data:hoje,frase}))}catch{}
   return frase
 }
 function saudacao(){const h=new Date().getHours();return h<12?'Bom dia':h<18?'Boa tarde':'Boa noite'}
@@ -74,7 +84,7 @@ export default function DashboardPage(){
   const [extra,setExtra]=useState({agenda:[],receber:[],pagar:[],fluxo:[],produtos:[],funcionarios:[],clientes:[]})
   const [erro,setErro]=useState('')
   const [carregando,setCarregando]=useState(false)
-  const [frase,setFrase]=useState(()=>fraseAleatoria())
+  const [frase,setFrase]=useState(()=>fraseDoDia())
 
   async function load(){
     try{
@@ -105,7 +115,7 @@ export default function DashboardPage(){
         funcionarios:listaDe(func,['funcionarios','itens']),
         clientes:listaDe(clientes,['clientes','itens'])
       })
-      setFrase(fraseAleatoria())
+      setFrase(fraseDoDia())
     }catch(e){setErro(e.message)}finally{setCarregando(false)}
   }
   useEffect(()=>{load()},[podeFinanceiro])
@@ -170,9 +180,19 @@ export default function DashboardPage(){
       </div>
     </section>
 
+    <section className="v4-daily-quote">
+      <div className="v4-daily-quote-icon"><Sparkles size={19}/></div>
+      <div>
+        <span>FRASE DO DIA</span>
+        <strong>{frase}</strong>
+        <small>Uma mensagem para inspirar o seu dia e lembrar que sempre é tempo de avançar.</small>
+      </div>
+      <button type="button" onClick={()=>setFrase(fraseAleatoria())}><RefreshCw size={14}/> Nova frase</button>
+    </section>
+
     <section className="v4-smart-strip">
       <div className="v4-smart-icon"><BrainCircuit size={19}/></div>
-      <div><span>AVANTE INTELLIGENCE</span><strong>{frase}</strong><small>Leitura automática baseada nos dados disponíveis no sistema.</small></div>
+      <div><span>AVANTE INTELLIGENCE</span><strong>Decisões melhores começam com uma leitura clara da operação.</strong><small>Insights automáticos baseados nos dados disponíveis no sistema.</small></div>
       <button onClick={()=>nav('/avante-ia')}>Abrir AVANTE IA <ArrowUpRight size={14}/></button>
     </section>
 
