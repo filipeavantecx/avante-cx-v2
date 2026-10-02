@@ -52,6 +52,7 @@ const temasAvante = [
 const menu = [
   ['/', 'Centro de Decisão', Gauge, 'PODE_DASHBOARD'],
   ['/clientes', 'Clientes', ContactRound, 'PODE_CLIENTES'],
+  ['/workspace-cliente', 'Workspace do Cliente', BriefcaseBusiness, 'PODE_CLIENTE_360'],
   ['/cliente-360', 'Cliente 360°', ScanSearch, 'PODE_CLIENTE_360'],
   ['/jornada', 'Jornada', Waypoints, 'PODE_JORNADA'],
   ['/portal-clientes', 'Portal do Cliente', MonitorSmartphone, 'PODE_PORTAL_CLIENTES'],
@@ -72,6 +73,7 @@ const menu = [
   ['/relatorios', 'Relatórios', FileChartColumn, 'PODE_RELATORIOS'],
   ['/metas', 'Metas', Target, 'PODE_METAS'],
   ['/avante-ia', 'AVANTE Intelligence', Bot, 'PODE_AVANTE_IA'],
+  ['/notificacoes', 'Central de Notificações', Bell, null],
   ['/v4-lab', 'Central V4.0', FlaskConical, 'PODE_USUARIOS'],
   ['/usuarios', 'Usuários e Acessos', ShieldCheck, 'PODE_USUARIOS'],
   ['/auditoria', 'Auditoria e Logs', ScrollText, null, true],
@@ -81,11 +83,11 @@ const menu = [
 ]
 
 const gruposMenu = [
-  { id:'clientes', titulo:'Clientes & Jornada', Icon:ContactRound, rotas:['/clientes','/cliente-360','/jornada','/portal-clientes','/clientes-fotos','/funil'] },
+  { id:'clientes', titulo:'Clientes & Jornada', Icon:ContactRound, rotas:['/clientes','/workspace-cliente','/cliente-360','/jornada','/portal-clientes','/clientes-fotos','/funil'] },
   { id:'operacao', titulo:'Operação & Comunicação', Icon:CalendarDays, rotas:['/agenda','/chat','/whatsapp','/aniversariantes','/equipe'] },
   { id:'pessoas', titulo:'Pessoas & Talentos', Icon:UserRoundCog, rotas:['/rh','/funcionarios','/ponto','/ponto-avante'] },
   { id:'gestao', titulo:'Gestão & Resultados', Icon:CircleDollarSign, rotas:['/financeiro','/comissoes','/catalogo','/relatorios','/metas'] },
-  { id:'plataforma', titulo:'Inteligência & Plataforma', Icon:SlidersHorizontal, rotas:['/avante-ia','/v4-lab','/usuarios','/auditoria','/seguranca','/configuracoes','/platform-2027'] }
+  { id:'plataforma', titulo:'Inteligência & Plataforma', Icon:SlidersHorizontal, rotas:['/notificacoes','/avante-ia','/v4-lab','/usuarios','/auditoria','/seguranca','/configuracoes','/platform-2027'] }
 ]
 
 export default function AppLayout() {
