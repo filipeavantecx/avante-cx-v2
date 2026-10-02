@@ -20,6 +20,7 @@ export default function CentralNotificacoesPage(){
   const [items,setItems]=useState([])
   const [unread,setUnread]=useState(0)
   const [filter,setFilter]=useState('todas')
+  const [categoria,setCategoria]=useState('todas')
   const [loading,setLoading]=useState(false)
   const [erro,setErro]=useState('')
 
@@ -42,11 +43,26 @@ export default function CentralNotificacoesPage(){
     }catch{}
   }
 
+  const categorias=useMemo(()=>[...new Set(items.map(x=>String(x.category||'sistema')).filter(Boolean))].sort(),[items])
   const filtered=useMemo(()=>{
-    if(filter==='nao-lidas')return items.filter(x=>!x.read_at)
-    if(filter==='alertas')return items.filter(x=>['critical','danger','high','warning','warn','medium'].includes(String(x.severity||'').toLowerCase()))
-    return items
-  },[items,filter])
+    let out=items
+    if(filter==='nao-lidas')out=out.filter(x=>!x.read_at)
+    if(filter==='alertas')out=out.filter(x=>['critical','danger','high','warning','warn','medium'].includes(String(x.severity||'').toLowerCase()))
+    if(categoria!=='todas')out=out.filter(x=>String(x.category||'sistema')===categoria)
+    return out
+  },[items,filter,categoria])
+
+  async function marcarTodas(){
+    const pendentes=items.filter(x=>!x.read_at)
+    if(!pendentes.length)return
+    setLoading(true)
+    try{
+      for(const n of pendentes) await marcarNotificacaoPlatformLida(n.id).catch(()=>null)
+      const agora=new Date().toISOString()
+      setItems(prev=>prev.map(x=>x.read_at?x:{...x,read_at:agora}))
+      setUnread(0)
+    } finally { setLoading(false) }
+  }
 
   return <div className="v4-notifications-page">
     <section className="v3-heading">
@@ -66,6 +82,11 @@ export default function CentralNotificacoesPage(){
       {[
         ['todas','Todas'],['nao-lidas','Não lidas'],['alertas','Alertas']
       ].map(([id,label])=><button key={id} className={filter===id?'active':''} onClick={()=>setFilter(id)}>{label}</button>)}
+      <select value={categoria} onChange={e=>setCategoria(e.target.value)}>
+        <option value="todas">Todas as categorias</option>
+        {categorias.map(c=><option key={c} value={c}>{c}</option>)}
+      </select>
+      <button onClick={marcarTodas} disabled={!unread||loading}><CheckCircle2 size={14}/> Marcar todas como lidas</button>
     </section>
 
     <section className="v4-notification-list">
