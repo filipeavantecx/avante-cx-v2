@@ -31,6 +31,7 @@ import {
   BriefcaseBusiness,
   UserRoundCog,
   SlidersHorizontal,
+  FlaskConical,
   ContactRound as TalentIcon
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
