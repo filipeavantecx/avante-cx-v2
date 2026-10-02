@@ -2,6 +2,14 @@ const API_BASE =
   import.meta.env.VITE_AVANTE_API_BASE ||
   'https://api-v3.avantecx.com.br'
 
+const AVANTE_LAB_MODE = String(import.meta.env.VITE_AVANTE_LAB_MODE || '').toLowerCase() === 'true'
+function bloquearIntegracaoRealNoLab(nome) {
+  if (!AVANTE_LAB_MODE) return
+  const error = new Error(`${nome} está desativado no AVANTE CX 4.0 LAB para proteger a produção.`)
+  error.code = 'AVANTE_V4_LAB_EXTERNAL_BLOCK'
+  throw error
+}
+
 export function getToken() {
   return (
     sessionStorage.getItem('avanteCxSession') ||
@@ -230,6 +238,7 @@ export async function listarClicksignCliente(clienteId) {
 }
 
 export async function enviarContratoClicksign(clienteId, dados) {
+  bloquearIntegracaoRealNoLab('Envio de contrato pela Clicksign')
   return apiFetch(`/clicksign/clientes/${encodeURIComponent(clienteId)}/enviar`, {
     method: 'POST',
     body: JSON.stringify(dados)
@@ -337,8 +346,8 @@ export async function atualizarBancoFinanceiro(id,dados) { return apiFetch(`/ban
 export async function inativarBancoFinanceiro(id) { return apiFetch(`/bancos-financeiro/${encodeURIComponent(id)}/inativar`, { method:'PATCH' }) }
 export async function ativarBancoFinanceiro(id) { return apiFetch(`/bancos-financeiro/${encodeURIComponent(id)}/ativar`, { method:'PATCH' }) }
 export async function transferirEntreContas(dados) { return apiFetch('/transferencias-bancarias', { method:'POST', body:JSON.stringify(dados) }) }
-export async function gerarCobrancaInter(id,dados={}) { return apiFetch(`/financeiro/inter/contas-receber/${encodeURIComponent(id)}/gerar`, { method:'POST', body:JSON.stringify(dados) }) }
-export async function sincronizarCobrancaInter(id) { return apiFetch(`/financeiro/inter/contas-receber/${encodeURIComponent(id)}/sincronizar`, { method:'POST', body:'{}' }) }
+export async function gerarCobrancaInter(id,dados={}) { bloquearIntegracaoRealNoLab('Geração de cobrança no Banco Inter'); return apiFetch(`/financeiro/inter/contas-receber/${encodeURIComponent(id)}/gerar`, { method:'POST', body:JSON.stringify(dados) }) }
+export async function sincronizarCobrancaInter(id) { bloquearIntegracaoRealNoLab('Sincronização de cobrança no Banco Inter'); return apiFetch(`/financeiro/inter/contas-receber/${encodeURIComponent(id)}/sincronizar`, { method:'POST', body:'{}' }) }
 
 
 // Comissões - Representantes Comerciais
@@ -412,6 +421,7 @@ export async function listarWhatsAppMensagens(waId) {
 }
 
 export async function enviarWhatsAppMensagem(dados) {
+  bloquearIntegracaoRealNoLab('Envio real pelo WhatsApp')
   return apiFetch('/whatsapp/send', {
     method: 'POST',
     body: JSON.stringify(dados)

@@ -32,6 +32,18 @@ import AuditoriaPage from './pages/AuditoriaPage'
 import EquipePage from './pages/EquipePage'
 import RhPage from './pages/RhPage'
 import TrabalheConoscoPage from './pages/TrabalheConoscoPage'
+import V4LabPage from './pages/V4LabPage'
+import ClienteWorkspacePage from './pages/ClienteWorkspacePage'
+import CentralNotificacoesPage from './pages/CentralNotificacoesPage'
+import V4DadosTestePage from './pages/V4DadosTestePage'
+import V4HomologacaoPage from './pages/V4HomologacaoPage'
+import V4MigracaoPage from './pages/V4MigracaoPage'
+import FinanceiroV4Page from './pages/FinanceiroV4Page'
+import PessoasV4Page from './pages/PessoasV4Page'
+import PortalV4Page from './pages/PortalV4Page'
+import InfraV4Page from './pages/InfraV4Page'
+import V4SmokeTestPage from './pages/V4SmokeTestPage'
+import V4CenarioCompletoPage from './pages/V4CenarioCompletoPage'
 
 const guard = (permission, component) => (
   <ProtectedRoute permission={permission}>{component}</ProtectedRoute>
@@ -47,7 +59,9 @@ export default function App(){
       <Route path="clientes" element={guard('PODE_CLIENTES', <ClientesPage/>)}/>
       <Route path="clientes-fotos" element={guard('PODE_CLIENTES_FOTOS', <ClienteFotosPage/>)}/>
       <Route path="portal-clientes" element={guard('PODE_PORTAL_CLIENTES', <PortalClientesPage/>)}/>
+      <Route path="portal-v4" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><PortalV4Page/></ProtectedRoute>}/>
       <Route path="cliente-360" element={guard('PODE_CLIENTE_360', <Cliente360Page/>)}/>
+      <Route path="workspace-cliente" element={guard('PODE_CLIENTE_360', <ClienteWorkspacePage/>)}/>
       <Route path="funil" element={guard('PODE_FUNIL', <FunilPage/>)}/>
       <Route path="metas" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><MetasPage/></ProtectedRoute>}/>
       <Route path="avante-ia" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><AvanteIAPage/></ProtectedRoute>}/>
@@ -59,15 +73,25 @@ export default function App(){
       <Route path="agenda" element={guard('PODE_AGENDA', <AgendaPage/>)}/>
       <Route path="aniversariantes" element={guard('PODE_ANIVERSARIANTES', <AniversariantesPage/>)}/>
       <Route path="financeiro" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><FinanceiroPage/></ProtectedRoute>}/>
+      <Route path="financeiro-v4" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><FinanceiroV4Page/></ProtectedRoute>}/>
       <Route path="comissoes" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><ComissoesPage/></ProtectedRoute>}/>
       <Route path="catalogo" element={guard('PODE_PRODUTOS', <CatalogoPage/>)}/>
       <Route path="rh" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><RhPage/></ProtectedRoute>}/>
+      <Route path="pessoas-v4" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><PessoasV4Page/></ProtectedRoute>}/>
       <Route path="funcionarios" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><FuncionariosPage/></ProtectedRoute>}/>
       <Route path="ponto" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><PontoPage/></ProtectedRoute>}/>
       <Route path="ponto-avante" element={<ProtectedRoute permission="PODE_PONTO" allowedProfiles={['ADMINISTRADOR','GESTOR']}><PontoAvanteLegadoPage/></ProtectedRoute>}/>
       <Route path="relatorios" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><RelatoriosPage/></ProtectedRoute>}/>
       <Route path="usuarios" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><UsuariosPage/></ProtectedRoute>}/>
       <Route path="platform-2027" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><Platform2027Page/></ProtectedRoute>}/>
+      <Route path="v4-lab" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><V4LabPage/></ProtectedRoute>}/>
+      <Route path="notificacoes" element={<ProtectedRoute><CentralNotificacoesPage/></ProtectedRoute>}/>
+      <Route path="dados-teste-v4" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><V4DadosTestePage/></ProtectedRoute>}/>
+      <Route path="homologacao-v4" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><V4HomologacaoPage/></ProtectedRoute>}/>
+      <Route path="smoke-v4" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><V4SmokeTestPage/></ProtectedRoute>}/>
+      <Route path="cenario-v4" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><V4CenarioCompletoPage/></ProtectedRoute>}/>
+      <Route path="migracao-v4" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><V4MigracaoPage/></ProtectedRoute>}/>
+      <Route path="infra-v4" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><InfraV4Page/></ProtectedRoute>}/>
       <Route path="auditoria" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><AuditoriaPage/></ProtectedRoute>}/>
       <Route path="configuracoes" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><ConfiguracoesPage/></ProtectedRoute>}/>
     </Route>

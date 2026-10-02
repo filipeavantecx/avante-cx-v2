@@ -226,6 +226,46 @@ export default function DashboardPage(){
         : <button className="v4-pulse-card" onClick={()=>nav('/equipe')}><span>Equipe</span><strong>{extra.funcionarios.length}</strong><em>Pessoas cadastradas na operação</em><UsersRound size={18}/></button>}
     </section>
 
+    <section className="v4-radar-section">
+      <div className="v4-section-head">
+        <div><span className="eyebrow pink">RADAR EXECUTIVO</span><h2>O que está mudando na operação</h2></div>
+        <small>Leitura rápida para decidir antes de abrir os módulos</small>
+      </div>
+      <div className="v4-radar-grid">
+        <button onClick={()=>nav('/clientes')} className={`v4-radar-card ${inativos>0?'warning':'ok'}`}>
+          <span><UsersRound size={18}/></span>
+          <div><strong>{inativos}</strong><small>clientes inativos</small><p>{inativos>0?'Revisar renovação, reativação ou encerramento.':'Carteira sem inativos no momento.'}</p></div>
+          <ArrowUpRight size={14}/>
+        </button>
+        {podeFinanceiro
+          ? <button onClick={()=>nav('/financeiro')} className={`v4-radar-card ${notificacoes.atrasados.length?'danger':'ok'}`}>
+              <span><CircleAlert size={18}/></span>
+              <div><strong>{notificacoes.atrasados.length}</strong><small>contas vencidas</small><p>{notificacoes.atrasados.length?money(atrasadoValor)+' aguardando recebimento.':'Nenhuma conta vencida localizada.'}</p></div>
+              <ArrowUpRight size={14}/>
+            </button>
+          : <button onClick={()=>nav('/agenda')} className="v4-radar-card">
+              <span><CalendarDays size={18}/></span>
+              <div><strong>{extra.agenda.length}</strong><small>compromissos próximos</small><p>Atendimentos e ações já mapeados na agenda.</p></div>
+              <ArrowUpRight size={14}/>
+            </button>}
+        <button onClick={()=>nav('/aniversariantes')} className={`v4-radar-card ${notificacoes.aniversarios.length?'info':'ok'}`}>
+          <span><CakeSlice size={18}/></span>
+          <div><strong>{notificacoes.aniversarios.length}</strong><small>aniversários em 7 dias</small><p>{notificacoes.aniversarios.length?'Oportunidades de relacionamento com clientes.':'Nenhum aniversário próximo localizado.'}</p></div>
+          <ArrowUpRight size={14}/>
+        </button>
+      </div>
+    </section>
+
+    {totalClientes===0 && <section className="v4-lab-empty-state">
+      <div><Sparkles size={20}/></div>
+      <section>
+        <span>V4 LAB · BASE LIMPA</span>
+        <h2>O ambiente está pronto para testes sem dados de produção</h2>
+        <p>Cadastre clientes, crie jornadas, agenda e registros fictícios para validar a experiência da V4. Nada daqui será enviado para o ambiente atual.</p>
+      </section>
+      <button onClick={()=>nav('/clientes')}>Cadastrar cliente de teste <ArrowUpRight size={14}/></button>
+    </section>}
+
     <div className="v4-main-grid">
       <section className="panel v4-priority-panel">
         <div className="panel-title-row">

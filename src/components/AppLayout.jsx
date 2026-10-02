@@ -3,6 +3,7 @@ import {
   CakeSlice,
   CircleDollarSign,
   BadgeDollarSign,
+  WalletCards,
   ContactRound,
   FileChartColumn,
   Gauge,
@@ -31,6 +32,10 @@ import {
   BriefcaseBusiness,
   UserRoundCog,
   SlidersHorizontal,
+  FlaskConical,
+  Database,
+  ClipboardCheck,
+  RotateCcw,
   ContactRound as TalentIcon
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -40,6 +45,7 @@ import BrandLogo from './BrandLogo'
 import Avatar, { getPhotoSource } from './Avatar'
 import { ChatNotificationCenter, ChatNotificationSettings } from './ChatNotifications'
 import PlatformNotifications from './PlatformNotifications'
+import V4QuickNav from './V4QuickNav'
 import { carregarTemaUsuario, salvarTemaUsuario } from '../services/api'
 
 const temasAvante = [
@@ -49,44 +55,57 @@ const temasAvante = [
 ]
 
 const menu = [
-  ['/', 'Dashboard', Gauge, 'PODE_DASHBOARD'],
+  ['/', 'Centro de Decisão', Gauge, 'PODE_DASHBOARD'],
   ['/clientes', 'Clientes', ContactRound, 'PODE_CLIENTES'],
-  ['/clientes-fotos', 'Fotos dos Clientes', Camera, 'PODE_CLIENTES_FOTOS'],
-  ['/portal-clientes', 'Portal do Cliente', MonitorSmartphone, 'PODE_PORTAL_CLIENTES'],
+  ['/workspace-cliente', 'Workspace do Cliente', BriefcaseBusiness, 'PODE_CLIENTE_360'],
   ['/cliente-360', 'Cliente 360°', ScanSearch, 'PODE_CLIENTE_360'],
-  ['/funil', 'Funil Comercial', GitBranch, 'PODE_FUNIL'],
   ['/jornada', 'Jornada', Waypoints, 'PODE_JORNADA'],
-  ['/equipe', 'Espaço da Equipe', ListTodo, null],
+  ['/portal-v4', 'Portal do Cliente V4', MonitorSmartphone, 'PODE_PORTAL_CLIENTES'],
+  ['/portal-clientes', 'Portal do Cliente', MonitorSmartphone, 'PODE_PORTAL_CLIENTES'],
+  ['/clientes-fotos', 'Fotos dos Clientes', Camera, 'PODE_CLIENTES_FOTOS'],
+  ['/funil', 'Funil Comercial', GitBranch, 'PODE_FUNIL'],
   ['/agenda', 'Agenda', CalendarDays, 'PODE_AGENDA'],
-  ['/aniversariantes', 'Aniversariantes', CakeSlice, 'PODE_ANIVERSARIANTES'],
   ['/chat', 'Chat', MessageCircle, 'PODE_CHAT'],
   ['/whatsapp', 'WhatsApp', MessageCircle, 'PODE_WHATSAPP'],
+  ['/aniversariantes', 'Aniversariantes', CakeSlice, 'PODE_ANIVERSARIANTES'],
+  ['/equipe', 'Espaço da Equipe', ListTodo, null],
+  ['/pessoas-v4', 'People Hub', UsersRound, null],
+  ['/rh', 'AVANTE RH', TalentIcon, null],
+  ['/funcionarios', 'Funcionários', UsersRound, 'PODE_FUNCIONARIOS'],
+  ['/ponto', 'Ponto Sólides', Clock3, null],
+  ['/ponto-avante', 'Ponto AVANTE', Clock3, 'PODE_PONTO'],
+  ['/financeiro-v4', 'Financeiro Executivo', WalletCards, 'PODE_FINANCEIRO'],
   ['/financeiro', 'Financeiro', CircleDollarSign, 'PODE_FINANCEIRO'],
   ['/comissoes', 'Comissões', BadgeDollarSign, 'PODE_FINANCEIRO'],
   ['/catalogo', 'Produtos / Serviços', PackageOpen, 'PODE_PRODUTOS'],
-  ['/funcionarios', 'Funcionários', UsersRound, 'PODE_FUNCIONARIOS'],
-  ['/rh', 'AVANTE RH · Talentos', TalentIcon, null],
-  ['/ponto', 'Ponto Tangerino', Clock3, null],
-  ['/ponto-avante', 'Ponto AVANTE • Histórico', Clock3, 'PODE_PONTO'],
   ['/relatorios', 'Relatórios', FileChartColumn, 'PODE_RELATORIOS'],
   ['/metas', 'Metas', Target, 'PODE_METAS'],
-  ['/avante-ia', 'AVANTE IA', Bot, 'PODE_AVANTE_IA'],
+  ['/avante-ia', 'AVANTE Intelligence', Bot, 'PODE_AVANTE_IA'],
+  ['/notificacoes', 'Central de Notificações', Bell, null],
+  ['/v4-lab', 'Central V4.0', FlaskConical, 'PODE_USUARIOS'],
+  ['/dados-teste-v4', 'Dados de Teste V4', Database, 'PODE_USUARIOS'],
+  ['/homologacao-v4', 'Homologação V4', ClipboardCheck, 'PODE_USUARIOS'],
+  ['/smoke-v4', 'Smoke Test V4', FlaskConical, 'PODE_USUARIOS'],
+  ['/cenario-v4', 'Cenário Completo V4', BriefcaseBusiness, 'PODE_USUARIOS'],
+  ['/migracao-v4', 'Migração & Rollback', RotateCcw, 'PODE_USUARIOS'],
+  ['/infra-v4', 'Segurança & Infra V4', ShieldCheck, 'PODE_USUARIOS'],
   ['/usuarios', 'Usuários e Acessos', ShieldCheck, 'PODE_USUARIOS'],
-  ['/platform-2027', 'Platform 2027', Network, 'PODE_USUARIOS'],
-  ['/auditoria', 'Usuários Conectados / Logs', ScrollText, null, true],
+  ['/auditoria', 'Auditoria e Logs', ScrollText, null, true],
   ['/seguranca', 'Segurança', LockKeyhole, 'PODE_SEGURANCA'],
-  ['/configuracoes', 'Configurações', Settings, 'PODE_CONFIGURACOES']
+  ['/configuracoes', 'Configurações', Settings, 'PODE_CONFIGURACOES'],
+  ['/platform-2027', 'Platform 2027', Network, 'PODE_USUARIOS']
 ]
 
 const gruposMenu = [
-  { id:'comercial', titulo:'Clientes e Comercial', Icon:BriefcaseBusiness, rotas:['/clientes','/clientes-fotos','/portal-clientes','/cliente-360','/funil','/jornada','/catalogo'] },
-  { id:'rotina', titulo:'Rotina e Comunicação', Icon:CalendarDays, rotas:['/agenda','/aniversariantes','/chat','/whatsapp','/equipe'] },
-  { id:'financeiro', titulo:'Financeiro e Resultados', Icon:CircleDollarSign, rotas:['/financeiro','/comissoes','/relatorios','/metas'] },
-  { id:'pessoas', titulo:'Equipe e Ponto', Icon:UserRoundCog, rotas:['/funcionarios','/rh','/ponto','/ponto-avante'] },
-  { id:'sistema', titulo:'Gestão e Sistema', Icon:SlidersHorizontal, rotas:['/avante-ia','/usuarios','/platform-2027','/auditoria','/seguranca','/configuracoes'] }
+  { id:'clientes', titulo:'Clientes & Jornada', Icon:ContactRound, rotas:['/clientes','/workspace-cliente','/cliente-360','/jornada','/portal-v4','/portal-clientes','/clientes-fotos','/funil'] },
+  { id:'operacao', titulo:'Operação & Comunicação', Icon:CalendarDays, rotas:['/agenda','/chat','/whatsapp','/aniversariantes','/equipe'] },
+  { id:'pessoas', titulo:'Pessoas & Talentos', Icon:UserRoundCog, rotas:['/pessoas-v4','/pessoas-v4','/rh','/funcionarios','/ponto','/ponto-avante'] },
+  { id:'gestao', titulo:'Gestão & Resultados', Icon:CircleDollarSign, rotas:['/financeiro-v4','/financeiro','/comissoes','/catalogo','/relatorios','/metas'] },
+  { id:'plataforma', titulo:'Inteligência & Plataforma', Icon:SlidersHorizontal, rotas:['/notificacoes','/avante-ia','/v4-lab','/dados-teste-v4','/homologacao-v4','/smoke-v4','/cenario-v4','/migracao-v4','/infra-v4','/usuarios','/auditoria','/seguranca','/configuracoes','/platform-2027'] }
 ]
 
 export default function AppLayout() {
+  const labMode = String(import.meta.env.VITE_AVANTE_LAB_MODE || '').toLowerCase() === 'true'
   const { user, logout } = useAuth()
   const { pathname } = useLocation()
   const [gruposAbertos, setGruposAbertos] = useState({})
@@ -101,10 +120,9 @@ export default function AppLayout() {
   const nomeSemAcentos = String(user?.nome || user?.NOME || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase()
   const alinePonto = /^ALINE(?:\s|$)/.test(nomeSemAcentos) && permissoes.PODE_PONTO === true
   const rotasRestritasGestao = new Set([
-    ...gruposMenu.find(grupo => grupo.id === 'financeiro').rotas,
-    ...gruposMenu.find(grupo => grupo.id === 'sistema').rotas,
-    '/funcionarios',
-    '/rh'
+    '/financeiro-v4','/financeiro','/comissoes','/relatorios','/metas',
+    '/rh','/funcionarios','/ponto',
+    '/avante-ia','/v4-lab','/dados-teste-v4','/homologacao-v4','/smoke-v4','/cenario-v4','/migracao-v4','/infra-v4','/usuarios','/auditoria','/seguranca','/configuracoes','/platform-2027'
   ])
   const menuVisivel = menu.filter(([to, , , permissao]) =>
     to === '/ponto' ? gestorPonto :
@@ -183,7 +201,10 @@ export default function AppLayout() {
 
         <BrandLogo className="sidebar-brand-logo" />
 
-        <div className="sidebar-section-label">NAVEGAÇÃO</div>
+        <div className="sidebar-section-label">{labMode ? 'NAVEGAÇÃO V4.0' : 'NAVEGAÇÃO'}</div>
+        {labMode && <div style={{padding:'0 12px 10px',fontSize:9,lineHeight:1.45,color:'#b7aab3'}}>
+          Estrutura organizada por contexto para reduzir cliques e concentrar decisões.
+        </div>}
 
         <nav aria-label="Menu principal">
           {menuVisivel.filter(([to]) => to === '/').map(renderizarLink)}
@@ -225,7 +246,7 @@ export default function AppLayout() {
 
         <div className="sidebar-footer">
           <div className="sidebar-version">
-            <span className="sidebar-version-title">AVANTE CX 2026</span>
+            <span className="sidebar-version-title">{labMode ? 'AVANTE CX 4.0 · LAB' : 'AVANTE CX 2026'}</span>
             <span className="sidebar-version-developer">Developed by Filipe Costa</span>
           </div>
         </div>
@@ -246,7 +267,7 @@ export default function AppLayout() {
           <div className="topbar-user-block">
             <Avatar name={nome} src={foto} size="md" />
             <div className="topbar-user">
-              <span className="eyebrow">AVANTE CX 3.0</span>
+              <span className="eyebrow">{labMode ? 'AVANTE CX 4.0 · AMBIENTE ISOLADO' : 'AVANTE CX 3.0'}</span>
               <strong>{nome}</strong>
             </div>
           </div>
@@ -307,6 +328,16 @@ export default function AppLayout() {
         </header>
 
         <section className="content">
+          {labMode && <V4QuickNav />}
+          {labMode && <div style={{
+            marginBottom:12,padding:'10px 14px',borderRadius:10,
+            background:'#fff4cc',border:'1px solid #f1d77a',
+            color:'#6e5500',fontSize:11,fontWeight:800,
+            display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,flexWrap:'wrap'
+          }}>
+            <span>AVANTE CX 4.0 · LABORATÓRIO ISOLADO</span>
+            <small style={{fontWeight:600}}>Dados e integrações separados da produção.</small>
+          </div>}
           <Outlet />
         </section>
       </main>
