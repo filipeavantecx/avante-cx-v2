@@ -87,6 +87,7 @@ const gruposMenu = [
 ]
 
 export default function AppLayout() {
+  const labMode = String(import.meta.env.VITE_AVANTE_LAB_MODE || '').toLowerCase() === 'true'
   const { user, logout } = useAuth()
   const { pathname } = useLocation()
   const [gruposAbertos, setGruposAbertos] = useState({})
@@ -225,7 +226,7 @@ export default function AppLayout() {
 
         <div className="sidebar-footer">
           <div className="sidebar-version">
-            <span className="sidebar-version-title">AVANTE CX 2026</span>
+            <span className="sidebar-version-title">{labMode ? 'AVANTE CX 4.0 · LAB' : 'AVANTE CX 2026'}</span>
             <span className="sidebar-version-developer">Developed by Filipe Costa</span>
           </div>
         </div>
@@ -246,7 +247,7 @@ export default function AppLayout() {
           <div className="topbar-user-block">
             <Avatar name={nome} src={foto} size="md" />
             <div className="topbar-user">
-              <span className="eyebrow">AVANTE CX 3.0</span>
+              <span className="eyebrow">{labMode ? 'AVANTE CX 4.0 · AMBIENTE ISOLADO' : 'AVANTE CX 3.0'}</span>
               <strong>{nome}</strong>
             </div>
           </div>
@@ -307,6 +308,15 @@ export default function AppLayout() {
         </header>
 
         <section className="content">
+          {labMode && <div style={{
+            marginBottom:12,padding:'10px 14px',borderRadius:10,
+            background:'#fff4cc',border:'1px solid #f1d77a',
+            color:'#6e5500',fontSize:11,fontWeight:800,
+            display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,flexWrap:'wrap'
+          }}>
+            <span>AVANTE CX 4.0 · LABORATÓRIO ISOLADO</span>
+            <small style={{fontWeight:600}}>Dados e integrações separados da produção.</small>
+          </div>}
           <Outlet />
         </section>
       </main>
