@@ -1,0 +1,10 @@
+.v4-workspace-intelligence{display:grid;grid-template-columns:1.05fr 1fr 1fr .85fr;gap:9px}
+.v4-workspace-intelligence article{border:1px solid #e5e9ef;background:#fff;border-radius:12px;padding:13px;display:grid;gap:5px}
+.v4-workspace-intelligence article>span{font-size:7px;font-weight:900;letter-spacing:.09em;color:#d91c64}
+.v4-workspace-intelligence article>strong{font-size:10px;line-height:1.4;color:#1f2937}
+.v4-workspace-intelligence article>small{font-size:7px;line-height:1.4;color:#8a94a3}
+.v4-workspace-health>strong{font-size:22px!important}
+.v4-workspace-health>div{height:6px;background:#eef1f4;border-radius:999px;overflow:hidden}
+.v4-workspace-health>div i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#ef6ba5,#d91c64)}
+@media(max-width:1100px){.v4-workspace-intelligence{grid-template-columns:1fr 1fr}}
+@media(max-width:650px){.v4-workspace-intelligence{grid-template-columns:1fr}}
