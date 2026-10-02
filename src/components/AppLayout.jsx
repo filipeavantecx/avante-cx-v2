@@ -72,6 +72,7 @@ const menu = [
   ['/metas', 'Metas', Target, 'PODE_METAS'],
   ['/avante-ia', 'AVANTE IA', Bot, 'PODE_AVANTE_IA'],
   ['/usuarios', 'Usuários e Acessos', ShieldCheck, 'PODE_USUARIOS'],
+  ['/v4-lab', 'Central V4.0', FlaskConical, 'PODE_USUARIOS'],
   ['/platform-2027', 'Platform 2027', Network, 'PODE_USUARIOS'],
   ['/auditoria', 'Usuários Conectados / Logs', ScrollText, null, true],
   ['/seguranca', 'Segurança', LockKeyhole, 'PODE_SEGURANCA'],
@@ -83,7 +84,7 @@ const gruposMenu = [
   { id:'rotina', titulo:'Rotina e Comunicação', Icon:CalendarDays, rotas:['/agenda','/aniversariantes','/chat','/whatsapp','/equipe'] },
   { id:'financeiro', titulo:'Financeiro e Resultados', Icon:CircleDollarSign, rotas:['/financeiro','/comissoes','/relatorios','/metas'] },
   { id:'pessoas', titulo:'Equipe e Ponto', Icon:UserRoundCog, rotas:['/funcionarios','/rh','/ponto','/ponto-avante'] },
-  { id:'sistema', titulo:'Gestão e Sistema', Icon:SlidersHorizontal, rotas:['/avante-ia','/usuarios','/platform-2027','/auditoria','/seguranca','/configuracoes'] }
+  { id:'sistema', titulo:'Gestão e Sistema', Icon:SlidersHorizontal, rotas:['/v4-lab','/avante-ia','/usuarios','/platform-2027','/auditoria','/seguranca','/configuracoes'] }
 ]
 
 export default function AppLayout() {
