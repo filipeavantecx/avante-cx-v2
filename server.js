@@ -17,7 +17,7 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: https:",
   "font-src 'self'",
-  "connect-src 'self' https://api-v3.avantecx.com.br https://app.avantecx.com.br https://v3.avantecx.com.br https://viacep.com.br https://static.cloudflareinsights.com",
+  "connect-src 'self' https://api-v4.avantecx.com.br https://avante-cx-api-v4-production.up.railway.app https://viacep.com.br https://static.cloudflareinsights.com",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -33,6 +33,7 @@ app.use((req, res, next) => {
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin')
   res.setHeader('Cross-Origin-Resource-Policy', 'same-site')
+  res.setHeader('X-AVANTE-Environment', 'v4-lab-isolated')
   next()
 })
 
@@ -48,7 +49,12 @@ app.use('/assets', express.static(path.join(dist, 'assets'), {
 app.use(express.static(dist, { index: false, maxAge: '1h' }))
 
 app.get('/health', (req, res) => {
-  res.status(200).json({ status: 'ok', sistema: 'AVANTE CX V3', platform: '2027' })
+  res.status(200).json({
+    status: 'ok',
+    sistema: 'AVANTE CX V4 LAB',
+    versao: '4.0.0-lab',
+    ambiente: 'isolado'
+  })
 })
 
 app.get(['/', '/index.html'], (req, res) => {
@@ -62,5 +68,5 @@ app.use((req, res) => {
 })
 
 app.listen(port, '0.0.0.0', () => {
-  console.log(`AVANTE CX 3.0 frontend ativo na porta ${port}`)
+  console.log(`AVANTE CX 4.0 LAB frontend ativo na porta ${port}`)
 })
