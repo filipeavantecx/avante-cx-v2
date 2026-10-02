@@ -42,6 +42,7 @@ import FinanceiroV4Page from './pages/FinanceiroV4Page'
 import PessoasV4Page from './pages/PessoasV4Page'
 import PortalV4Page from './pages/PortalV4Page'
 import InfraV4Page from './pages/InfraV4Page'
+import V4SmokeTestPage from './pages/V4SmokeTestPage'
 
 const guard = (permission, component) => (
   <ProtectedRoute permission={permission}>{component}</ProtectedRoute>
@@ -86,6 +87,7 @@ export default function App(){
       <Route path="notificacoes" element={<ProtectedRoute><CentralNotificacoesPage/></ProtectedRoute>}/>
       <Route path="dados-teste-v4" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><V4DadosTestePage/></ProtectedRoute>}/>
       <Route path="homologacao-v4" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><V4HomologacaoPage/></ProtectedRoute>}/>
+      <Route path="smoke-v4" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><V4SmokeTestPage/></ProtectedRoute>}/>
       <Route path="migracao-v4" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><V4MigracaoPage/></ProtectedRoute>}/>
       <Route path="infra-v4" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><InfraV4Page/></ProtectedRoute>}/>
       <Route path="auditoria" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><AuditoriaPage/></ProtectedRoute>}/>
