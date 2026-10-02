@@ -68,10 +68,17 @@ function aberto(arr){
     return s+Number(x.saldo_aberto??x.saldo??Math.max(Number(x.valor_final??x.valor??0)-Number(x.valor_pago??0),0))
   },0)
 }
-function MiniGauge({value,label}){
+function MiniGauge({value,label,status,detalhes=[]}){
   const v=pct(value)
-  return <div className="v4-gauge" style={{'--gauge':`${v*3.6}deg`}}>
-    <div><strong>{v}%</strong><span>{label}</span></div>
+  const tone=v>=85?'excellent':v>=70?'good':v>=50?'attention':'critical'
+  return <div className="v4-index-box">
+    <div className={`v4-gauge ${tone}`} style={{'--gauge':`${v*3.6}deg`}}>
+      <div><strong>{v}%</strong><span>{label}</span></div>
+    </div>
+    <div className="v4-index-summary">
+      <b className={tone}>{status}</b>
+      <div>{detalhes.map(x=><span key={x.label}><small>{x.label}</small><strong>{x.valor}%</strong></span>)}</div>
+    </div>
   </div>
 }
 
@@ -142,11 +149,23 @@ export default function DashboardPage(){
   },[extra])
 
   const atrasadoValor=notificacoes.atrasados.reduce((s,x)=>s+Number(x.saldo_aberto??x.valor_final??x.valor??0),0)
+
+  // Índice Operacional v4: leitura ponderada e explicável da operação.
+  const scoreCarteira=taxaAtivos
+  const taxaInadimplencia=totalReceber>0?pct((atrasadoValor/totalReceber)*100):(notificacoes.atrasados.length?45:0)
+  const scoreFinanceiro=pct(100-Math.min(100,taxaInadimplencia*1.15))
+  const scoreAgenda=extra.agenda.length>=5?100:extra.agenda.length>=3?88:extra.agenda.length===2?76:extra.agenda.length===1?62:35
   const indiceOperacional=pct(
-    (taxaAtivos*.55)+
-    ((notificacoes.atrasados.length===0?100:Math.max(0,100-notificacoes.atrasados.length*8))*.25)+
-    ((extra.agenda.length?100:55)*.20)
+    podeFinanceiro
+      ? (scoreCarteira*.45)+(scoreFinanceiro*.35)+(scoreAgenda*.20)
+      : (scoreCarteira*.65)+(scoreAgenda*.35)
   )
+  const statusIndice=indiceOperacional>=85?'Excelente':indiceOperacional>=70?'Bom':indiceOperacional>=50?'Atenção':'Crítico'
+  const detalhesIndice=[
+    {label:'Carteira',valor:scoreCarteira},
+    ...(podeFinanceiro?[{label:'Financeiro',valor:scoreFinanceiro}]:[]),
+    {label:'Agenda',valor:scoreAgenda}
+  ]
 
   const prioridades=useMemo(()=>{
     const itens=[]
@@ -175,7 +194,7 @@ export default function DashboardPage(){
         <div className="v4-hero-meta"><Clock3 size={14}/><span>{hoje}</span><i/> <span>Dados consolidados da operação</span></div>
       </div>
       <div className="v4-hero-side">
-        <MiniGauge value={indiceOperacional} label="índice operacional"/>
+        <MiniGauge value={indiceOperacional} label="índice operacional" status={statusIndice} detalhes={detalhesIndice}/>
         <button className="btn-ghost-light" onClick={load} disabled={carregando}><RefreshCw size={15}/>{carregando?'Atualizando...':'Atualizar painel'}</button>
       </div>
     </section>
