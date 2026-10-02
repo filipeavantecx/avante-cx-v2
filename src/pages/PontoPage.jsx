@@ -159,7 +159,8 @@ export default function PontoPage() {
           <td>${escaparHtml(p.observacao||'—')}</td>
         </tr>`).join('')
 
-    const janela = window.open('','_blank','noopener,noreferrer,width=960,height=760')
+    const janela = window.open('','_blank','width=960,height=760')
+    if (janela) janela.opener = null
     if (!janela) {
       alert('O navegador bloqueou a janela de impressão. Permita pop-ups para o AVANTE CX e tente novamente.')
       return
