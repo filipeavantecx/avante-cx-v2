@@ -38,6 +38,8 @@ import CentralNotificacoesPage from './pages/CentralNotificacoesPage'
 import V4DadosTestePage from './pages/V4DadosTestePage'
 import V4HomologacaoPage from './pages/V4HomologacaoPage'
 import V4MigracaoPage from './pages/V4MigracaoPage'
+import FinanceiroV4Page from './pages/FinanceiroV4Page'
+import PessoasV4Page from './pages/PessoasV4Page'
 
 const guard = (permission, component) => (
   <ProtectedRoute permission={permission}>{component}</ProtectedRoute>
@@ -66,9 +68,11 @@ export default function App(){
       <Route path="agenda" element={guard('PODE_AGENDA', <AgendaPage/>)}/>
       <Route path="aniversariantes" element={guard('PODE_ANIVERSARIANTES', <AniversariantesPage/>)}/>
       <Route path="financeiro" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><FinanceiroPage/></ProtectedRoute>}/>
+      <Route path="financeiro-v4" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><FinanceiroV4Page/></ProtectedRoute>}/>
       <Route path="comissoes" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><ComissoesPage/></ProtectedRoute>}/>
       <Route path="catalogo" element={guard('PODE_PRODUTOS', <CatalogoPage/>)}/>
       <Route path="rh" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><RhPage/></ProtectedRoute>}/>
+      <Route path="pessoas-v4" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><PessoasV4Page/></ProtectedRoute>}/>
       <Route path="funcionarios" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><FuncionariosPage/></ProtectedRoute>}/>
       <Route path="ponto" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><PontoPage/></ProtectedRoute>}/>
       <Route path="ponto-avante" element={<ProtectedRoute permission="PODE_PONTO" allowedProfiles={['ADMINISTRADOR','GESTOR']}><PontoAvanteLegadoPage/></ProtectedRoute>}/>
