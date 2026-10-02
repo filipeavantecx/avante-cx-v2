@@ -41,6 +41,7 @@ import BrandLogo from './BrandLogo'
 import Avatar, { getPhotoSource } from './Avatar'
 import { ChatNotificationCenter, ChatNotificationSettings } from './ChatNotifications'
 import PlatformNotifications from './PlatformNotifications'
+import V4QuickNav from './V4QuickNav'
 import { carregarTemaUsuario, salvarTemaUsuario } from '../services/api'
 
 const temasAvante = [
@@ -314,6 +315,7 @@ export default function AppLayout() {
         </header>
 
         <section className="content">
+          {labMode && <V4QuickNav />}
           {labMode && <div style={{
             marginBottom:12,padding:'10px 14px',borderRadius:10,
             background:'#fff4cc',border:'1px solid #f1d77a',
