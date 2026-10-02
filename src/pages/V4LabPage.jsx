@@ -70,6 +70,7 @@ export default function V4LabPage(){
       <a href="/dados-teste-v4"><Database size={18}/><div><strong>Dados de Teste</strong><small>Criar cenário fictício para validar a V4</small></div><ExternalLink size={14}/></a>
       <a href="/homologacao-v4"><ShieldCheck size={18}/><div><strong>Homologação V4</strong><small>Checklist antes de qualquer migração</small></div><ExternalLink size={14}/></a>
       <a href="/notificacoes"><Sparkles size={18}/><div><strong>Central de Notificações</strong><small>Validar alertas e feed unificado</small></div><ExternalLink size={14}/></a>
+      <a href="/migracao-v4"><ShieldCheck size={18}/><div><strong>Migração & Rollback</strong><small>Planejar promoção futura sem tocar na V3</small></div><ExternalLink size={14}/></a>
     </section>
 
     <section className="v4-lab-links">
