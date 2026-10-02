@@ -66,6 +66,12 @@ export default function V4LabPage(){
       </section>
     </div>
 
+    <section className="v4-lab-quick-actions">
+      <a href="/dados-teste-v4"><Database size={18}/><div><strong>Dados de Teste</strong><small>Criar cenário fictício para validar a V4</small></div><ExternalLink size={14}/></a>
+      <a href="/homologacao-v4"><ShieldCheck size={18}/><div><strong>Homologação V4</strong><small>Checklist antes de qualquer migração</small></div><ExternalLink size={14}/></a>
+      <a href="/notificacoes"><Sparkles size={18}/><div><strong>Central de Notificações</strong><small>Validar alertas e feed unificado</small></div><ExternalLink size={14}/></a>
+    </section>
+
     <section className="v4-lab-links">
       <div><span>ENDEREÇOS DO LAB</span><strong>Ambiente técnico temporário</strong><small>Os domínios oficiais v4.avantecx.com.br e api-v4.avantecx.com.br já foram reservados no Railway e aguardam validação DNS.</small></div>
       <a href="https://avante-cx-api-v4-production.up.railway.app/health" target="_blank" rel="noreferrer">Ver saúde da API <ExternalLink size={14}/></a>
