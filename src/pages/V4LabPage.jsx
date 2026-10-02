@@ -2,6 +2,7 @@ import {
   BrainCircuit, CheckCircle2, Database, ExternalLink, FlaskConical, 
   LockKeyhole, Network, Server, ShieldCheck, Sparkles, UsersRound, Waypoints
 } from 'lucide-react'
+import V4ReadinessPanel from '../components/V4ReadinessPanel'
 
 const modules=[
   {icon:UsersRound,title:'Clientes & Comercial',text:'Clientes, Cliente 360°, Funil, Portal e relacionamento.',status:'Base ativa'},
@@ -38,6 +39,8 @@ export default function V4LabPage(){
         </article>)}
       </div>
     </section>
+
+    <V4ReadinessPanel />
 
     <div className="v4-lab-columns">
       <section className="v4-lab-block">
