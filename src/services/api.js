@@ -1,4 +1,6 @@
 const API_BASE =
+  import.meta.env.VITE_AVANTE_API_BASE ||
+  'https://api-v3.avantecx.com.br'
 
 const AVANTE_LAB_MODE = String(import.meta.env.VITE_AVANTE_LAB_MODE || '').toLowerCase() === 'true'
 function bloquearIntegracaoRealNoLab(nome) {
@@ -7,8 +9,6 @@ function bloquearIntegracaoRealNoLab(nome) {
   error.code = 'AVANTE_V4_LAB_EXTERNAL_BLOCK'
   throw error
 }
-  import.meta.env.VITE_AVANTE_API_BASE ||
-  'https://api-v3.avantecx.com.br'
 
 export function getToken() {
   return (
