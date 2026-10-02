@@ -3,6 +3,7 @@ import {
   LockKeyhole, Network, Server, ShieldCheck, Sparkles, UsersRound, Waypoints
 } from 'lucide-react'
 import V4ReadinessPanel from '../components/V4ReadinessPanel'
+import '../styles-v4-readiness.css'
 
 const modules=[
   {icon:UsersRound,title:'Clientes & Comercial',text:'Clientes, Cliente 360°, Funil, Portal e relacionamento.',status:'Base ativa'},
