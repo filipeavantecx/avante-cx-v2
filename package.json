@@ -1,7 +1,7 @@
 {
-  "name": "avante-cx-v4-lab",
+  "name": "avante-cx-v4",
   "private": true,
-  "version": "4.0.0-lab",
+  "version": "4.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
