@@ -60,6 +60,10 @@ export default function ClienteWorkspacePage(){
   },0)
   const etapa=jornada?.jornada?.ETAPA_JORNADA||jornada?.jornada?.etapa||cliente?.etapa_jornada||'—'
   const status=String(cliente?.status_cliente||cliente?.status_comercial||'—').toUpperCase()
+  const health=Number(jornada?.healthScoreDetalhes?.media??jornada?.cliente?.HEALTH_SCORE??0)
+  const proximaSessao=jornada?.cliente?.PROXIMA_SESSAO||cliente?.proxima_sessao||''
+  const objetivo=jornada?.cliente?.OBJETIVO_PRINCIPAL||cliente?.objetivo_principal||'Não definido'
+  const metaPrincipal=jornada?.cliente?.META_PRINCIPAL||cliente?.meta_principal||'Não definida'
 
   return <div className="v4-workspace-page">
     <section className="v3-heading">
@@ -91,6 +95,18 @@ export default function ClienteWorkspacePage(){
             <article><CalendarDays size={18}/><span>Sessões</span><strong>{sessoes.length}</strong></article>
             <article><WalletCards size={18}/><span>A receber</span><strong>{money(aberto)}</strong></article>
             <article><FileText size={18}/><span>Anexos</span><strong>{anexos.length}</strong></article>
+          </section>
+
+          <section className="v4-workspace-intelligence">
+            <article className="v4-workspace-health">
+              <span>HEALTH SCORE</span>
+              <strong>{health?health+'%':'—'}</strong>
+              <div><i style={{width:(health||0)+'%'}}/></div>
+              <small>{health>=75?'Jornada saudável':health>=40?'Atenção ao progresso':health>0?'Prioridade de acompanhamento':'Sem metas suficientes para calcular'}</small>
+            </article>
+            <article><span>OBJETIVO PRINCIPAL</span><strong>{objetivo}</strong><small>Direção estratégica do acompanhamento</small></article>
+            <article><span>META PRINCIPAL</span><strong>{metaPrincipal}</strong><small>Resultado que orienta a jornada</small></article>
+            <article><span>PRÓXIMA SESSÃO</span><strong>{proximaSessao?new Date(proximaSessao).toLocaleDateString('pt-BR'):'—'}</strong><small>{proximaSessao?'Próximo ponto de contato planejado':'Nenhuma sessão futura registrada'}</small></article>
           </section>
 
           <section className="v4-workspace-actions">
