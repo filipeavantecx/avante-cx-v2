@@ -18,6 +18,7 @@ export default function AvanteIAPage(){
   const [resumo,setResumo]=useState({})
   const [carregando,setCarregando]=useState(false)
   const [erro,setErro]=useState('')
+  const [clienteAnalise,setClienteAnalise]=useState('')
 
   async function load(){
     try{
@@ -75,6 +76,30 @@ export default function AvanteIAPage(){
     return {ativos,inativos,semContato,semEtapa,vencidas,valorVencido,totalAberto,alertasNaoLidos,taxaCarteira,taxaDados,taxaFinanceiro,taxaAgenda,indice,status,prioridades:prioridades.slice(0,6)}
   },[clientes,contas,agenda,notificacoes])
 
+  const clienteSelecionado=clientes.find(c=>String(c.id??c.cliente_id??c.id_cliente??'')===String(clienteAnalise))||null
+  const analiseCliente=useMemo(()=>{
+    if(!clienteSelecionado)return null
+    const id=clienteSelecionado.id??clienteSelecionado.cliente_id??clienteSelecionado.id_cliente
+    const contasCliente=contas.filter(x=>String(x.cliente_id??x.id_cliente??x.clienteId??'')===String(id))
+    const hoje=new Date();hoje.setHours(0,0,0,0)
+    const vencidas=contasCliente.filter(x=>{
+      const st=String(x.status||'').toUpperCase()
+      const raw=dataIso(x.data_vencimento||x.vencimento)
+      const d=raw?new Date(raw+'T00:00:00'):new Date(NaN)
+      return !['PAGO','RECEBIDO','CANCELADO'].includes(st)&&!Number.isNaN(d.getTime())&&d<hoje
+    })
+    const semContato=!clienteSelecionado.telefone&&!clienteSelecionado.whatsapp&&!clienteSelecionado.email
+    const semEtapa=!String(clienteSelecionado.etapa_jornada||clienteSelecionado.ETAPA_JORNADA||'').trim()
+    const status=String(clienteSelecionado.status_cliente||clienteSelecionado.status||'').toUpperCase()
+    const sinais=[]
+    if(status==='INATIVO')sinais.push('Cliente inativo: revisar encerramento, renovação ou reativação.')
+    if(vencidas.length)sinais.push(vencidas.length+' conta(s) vencida(s) vinculada(s) ao cliente.')
+    if(semContato)sinais.push('Cadastro sem telefone, WhatsApp ou e-mail.')
+    if(semEtapa)sinais.push('Jornada sem etapa definida.')
+    if(!sinais.length)sinais.push('Nenhum alerta básico identificado para este cliente.')
+    return{sinais,vencidas,status}
+  },[clienteSelecionado,contas])
+
   return <div className={labMode?'v4-intelligence-page':''}>
     <section className={labMode?'v4-intelligence-hero':'v3-ai-hero'}>
       <div className={labMode?'v4-intelligence-icon':'v3-ai-icon'}><Bot size={28}/></div>
@@ -112,6 +137,22 @@ export default function AvanteIAPage(){
           {analise.prioridades.map((p,i)=>{const Icon=p.icon;return <button key={i} className={`v4-intelligence-priority ${p.nivel}`} onClick={()=>nav(p.rota)}>
             <span><Icon size={18}/></span><div><strong>{p.titulo}</strong><p>{p.texto}</p><small>{p.acao}</small></div><ArrowUpRight size={15}/>
           </button>})}
+        </div>
+      </section>
+
+      <section className="v4-intelligence-client">
+        <div className="v4-section-head"><div><span className="eyebrow pink">ANÁLISE POR CLIENTE</span><h2>Leitura individual</h2></div><small>Selecione um cliente para revisar sinais básicos</small></div>
+        <div className="v4-intelligence-client-box">
+          <select value={clienteAnalise} onChange={e=>setClienteAnalise(e.target.value)}>
+            <option value="">Selecione um cliente</option>
+            {clientes.map(c=>{const id=c.id??c.cliente_id??c.id_cliente;return <option key={id} value={id}>{c.nome_completo||c.nome||c.empresa||'Cliente'}</option>})}
+          </select>
+          {analiseCliente?<div>
+            <strong>{clienteSelecionado?.nome_completo||clienteSelecionado?.nome||clienteSelecionado?.empresa||'Cliente'}</strong>
+            <small>Status: {analiseCliente.status||'—'}</small>
+            <ul>{analiseCliente.sinais.map((x,i)=><li key={i}>{x}</li>)}</ul>
+            <button onClick={()=>nav('/workspace-cliente')}>Abrir Workspace do Cliente <ArrowUpRight size={14}/></button>
+          </div>:<p>Escolha um cliente para visualizar sinais de cadastro, jornada e financeiro.</p>}
         </div>
       </section>
 
