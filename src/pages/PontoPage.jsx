@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowDownToLine, CalendarDays, Clock3, RefreshCw, Search, ShieldCheck, UsersRound } from 'lucide-react'
+import { ArrowDownToLine, CalendarDays, Clock3, Printer, RefreshCw, Search, ShieldCheck, UsersRound } from 'lucide-react'
 import { listarColaboradoresTangerino, consultarPontosTangerino } from '../services/tangerinoApi'
 
 const caixa = {
@@ -137,6 +137,94 @@ export default function PontoPage() {
     URL.revokeObjectURL(url)
   }
 
+  function escaparHtml(v) {
+    return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+  }
+
+  function gerarPdf() {
+    if (!pessoa || !pontos.length) return
+    const [ano,numeroMes] = mes.split('-')
+    const tituloMes = new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric',timeZone:'America/Bahia'})
+      .format(new Date(Number(ano),Number(numeroMes)-1,1))
+    const linhas = pontos
+      .slice()
+      .sort((x,y)=>String(diaPonto(x)||'').localeCompare(String(diaPonto(y)||'')) || String(x.entrada||'').localeCompare(String(y.entrada||'')))
+      .map(p=>`
+        <tr>
+          <td>${escaparHtml(dataBR(diaPonto(p)))}</td>
+          <td>${escaparHtml(formatarHora(p.entrada))}</td>
+          <td>${escaparHtml(formatarHora(p.saida))}</td>
+          <td>${escaparHtml(textoMinutos(duracao(p.entrada,p.saida)))}</td>
+          <td><span class="status">${escaparHtml(p.status||'—')}</span></td>
+          <td>${escaparHtml(p.observacao||'—')}</td>
+        </tr>`).join('')
+
+    const janela = window.open('','_blank','noopener,noreferrer,width=960,height=760')
+    if (!janela) {
+      alert('O navegador bloqueou a janela de impressão. Permita pop-ups para o AVANTE CX e tente novamente.')
+      return
+    }
+
+    janela.document.write(`<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Espelho de marcações - ${escaparHtml(pessoa.nome)} - ${escaparHtml(tituloMes)}</title>
+<style>
+  @page{size:A4;margin:14mm}
+  *{box-sizing:border-box}
+  body{font-family:Arial,Helvetica,sans-serif;color:#1d2433;margin:0;background:#fff;font-size:11px}
+  .brand{display:flex;align-items:center;justify-content:space-between;border-bottom:4px solid #ef4b87;padding-bottom:14px;margin-bottom:18px}
+  .brand-left{display:flex;align-items:center;gap:12px}
+  .brand-mark{width:46px;height:46px;border-radius:12px;background:linear-gradient(145deg,#242038,#ef4b87);display:grid;place-items:center;color:#fff;font-weight:900;font-size:18px}
+  .brand h1{margin:0;color:#242038;font-size:20px;line-height:1.05}.brand h1 span{color:#ef4b87}.brand p{margin:4px 0 0;color:#73798a;font-size:9px;text-transform:uppercase;letter-spacing:.12em;font-weight:700}
+  .report-label{font-size:9px;color:#9b5b75;text-transform:uppercase;letter-spacing:.14em;font-weight:800;text-align:right}
+  .hero{display:grid;grid-template-columns:1.3fr .7fr;gap:12px;margin-bottom:14px}
+  .card{border:1px solid #e8e3e8;border-radius:12px;padding:12px;background:#fbf9fb}
+  .card small{display:block;color:#7f7580;font-size:9px;text-transform:uppercase;letter-spacing:.06em;margin-bottom:5px}.card strong{font-size:14px}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0 16px}.stat{border:1px solid #eee7eb;border-radius:10px;padding:10px}.stat span{display:block;color:#817782;font-size:9px}.stat b{display:block;font-size:18px;margin-top:4px;color:#242038}
+  table{width:100%;border-collapse:collapse;margin-top:8px}thead th{background:#242038;color:#fff;font-size:9px;text-transform:uppercase;letter-spacing:.05em;padding:8px 7px;text-align:left}tbody td{border-bottom:1px solid #eee8ec;padding:8px 7px;vertical-align:top}tbody tr:nth-child(even){background:#fcfafb}
+  .status{display:inline-block;border-radius:999px;padding:3px 7px;background:#f4edf1;color:#713b55;font-size:8px;font-weight:800}
+  .note{margin:12px 0;padding:10px 12px;border-left:3px solid #ef4b87;background:#fff8fb;color:#6f6570;line-height:1.5}
+  footer{margin-top:18px;padding-top:10px;border-top:1px solid #e8e3e8;display:flex;justify-content:space-between;gap:12px;color:#88808a;font-size:8px}
+  .no-print{margin:0 0 14px;padding:10px;border:1px solid #e5dbe1;border-radius:10px;background:#fff8fb;display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .no-print button{border:0;border-radius:8px;background:#242038;color:#fff;padding:9px 13px;font-weight:800;cursor:pointer}
+  @media print{.no-print{display:none}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<div class="no-print"><span>Relatório pronto. Use a impressão do navegador para salvar em PDF ou imprimir.</span><button onclick="window.print()">Imprimir / Salvar PDF</button></div>
+<header class="brand">
+  <div class="brand-left">
+    <div class="brand-mark">S</div>
+    <div><h1>Sólides <span>Ponto</span></h1><p>Espelho de marcações</p></div>
+  </div>
+  <div class="report-label">Relatório de ponto<br>Dados via integração Tangerino</div>
+</header>
+<section class="hero">
+  <div class="card"><small>Colaborador</small><strong>${escaparHtml(pessoa.nome)}</strong><div style="margin-top:5px;color:#837984">ID Tangerino: ${escaparHtml(pessoa.id)}</div></div>
+  <div class="card"><small>Período consultado</small><strong style="text-transform:capitalize">${escaparHtml(tituloMes)}</strong></div>
+</section>
+<section class="stats">
+  <div class="stat"><span>Registros do período</span><b>${pontos.length}</b></div>
+  <div class="stat"><span>Registros aprovados</span><b>${aprovados.length}</b></div>
+  <div class="stat"><span>Horas aprovadas</span><b>${escaparHtml(textoMinutos(minutosConfirmados))}</b></div>
+</section>
+<div class="note">O total considera somente intervalos completos de entrada e saída com status aprovado. Este relatório reproduz os dados consultados na integração com o Sólides Ponto/Tangerino e não substitui folha fechada ou banco de horas oficial.</div>
+<table>
+<thead><tr><th>Data</th><th>Entrada</th><th>Saída</th><th>Duração</th><th>Status</th><th>Observação</th></tr></thead>
+<tbody>${linhas}</tbody>
+</table>
+<footer>
+  <span>Gerado pelo AVANTE CX • Integração Sólides Ponto</span>
+  <span>Gerado em ${new Date().toLocaleString('pt-BR',{timeZone:'America/Bahia'})}</span>
+</footer>
+<script>window.addEventListener('load',()=>setTimeout(()=>window.print(),250))</script>
+</body>
+</html>`)
+    janela.document.close()
+  }
+
   return <div style={{display:'grid',gap:20}}>
     <div className="page-heading row-between" style={{alignItems:'flex-start',flexWrap:'wrap',gap:16}}>
       <div>
@@ -225,9 +313,14 @@ export default function PontoPage() {
         </div>)}
         <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,flexWrap:'wrap'}}>
           <small style={{color:'#887982'}}>{consultaEm?'Consultado em '+new Date(consultaEm).toLocaleString('pt-BR',{timeZone:'America/Bahia'}):''}</small>
-          <button type="button" style={botao} disabled={!pontos.length||carregandoPontos} onClick={exportarCsv}>
-            <ArrowDownToLine size={16}/> Exportar CSV
-          </button>
+          <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+            <button type="button" style={botao} disabled={!pontos.length||carregandoPontos} onClick={gerarPdf}>
+              <Printer size={16}/> Gerar / Imprimir PDF
+            </button>
+            <button type="button" style={botao} disabled={!pontos.length||carregandoPontos} onClick={exportarCsv}>
+              <ArrowDownToLine size={16}/> Exportar CSV
+            </button>
+          </div>
         </div>
       </section>
     </div>
