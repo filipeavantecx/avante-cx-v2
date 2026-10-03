@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { Bell, BellRing, Volume2, Eye, Smartphone, X } from 'lucide-react'
 import { io } from 'socket.io-client'
 import { Capacitor } from '@capacitor/core'
-import { PushNotifications } from '@capacitor/push-notifications'
 import { apiFetch, getToken } from '../services/api'
 import { useAuth } from '../context/AuthContext'
 import './ChatNotifications.css'
@@ -256,98 +255,9 @@ export function ChatNotificationCenter({ onUnreadChange }) {
   }, [toast])
 
   useEffect(() => {
+    // Push nativo temporariamente desativado no Android 3.0.3.
+    // Mantemos as notificações internas via Socket.IO/web sem inicializar Firebase.
     if (!Capacitor.isNativePlatform()) return
-
-    let removidos = false
-
-    async function configurarPushNativo() {
-      try {
-        await PushNotifications.createChannel({
-          id: 'avante_chat',
-          name: 'Chat AVANTE',
-          description: 'Mensagens do Chat AVANTE CX e Portal do Cliente',
-          importance: 5,
-          visibility: 1,
-          vibration: true
-        }).catch(() => {})
-
-        let permissao =
-          await PushNotifications.checkPermissions()
-
-        if (permissao.receive === 'prompt') {
-          permissao =
-            await PushNotifications.requestPermissions()
-        }
-
-        if (permissao.receive !== 'granted') {
-          return
-        }
-
-        await PushNotifications.addListener(
-          'registration',
-          async (tokenInfo) => {
-            if (removidos) return
-
-            try {
-              await apiFetch('/chat/push-token', {
-                method: 'POST',
-                body: JSON.stringify({
-                  token: tokenInfo.value,
-                  plataforma: Capacitor.getPlatform()
-                })
-              })
-            } catch (_) {}
-          }
-        )
-
-        await PushNotifications.addListener(
-          'registrationError',
-          (erro) => {
-            console.warn(
-              'Push registration error:',
-              erro
-            )
-          }
-        )
-
-        // Em primeiro plano o Socket.IO já exibe o aviso.
-        // Evitamos notificação duplicada.
-        await PushNotifications.addListener(
-          'pushNotificationReceived',
-          () => {}
-        )
-
-        await PushNotifications.addListener(
-          'pushNotificationActionPerformed',
-          (acao) => {
-            const conversaId =
-              acao.notification?.data?.conversaId
-
-            if (conversaId) {
-              window.location.assign(
-                `/chat?conversa=${encodeURIComponent(conversaId)}`
-              )
-            } else {
-              window.location.assign(String(toast?.id || '').startsWith('portal-') ? '/jornada' : '/chat')
-            }
-          }
-        )
-
-        await PushNotifications.register()
-      } catch (erro) {
-        console.warn(
-          'Push nativo ainda não configurado:',
-          erro
-        )
-      }
-    }
-
-    configurarPushNativo()
-
-    return () => {
-      removidos = true
-      PushNotifications.removeAllListeners().catch(() => {})
-    }
   }, [])
 
   if (!toast) return null
