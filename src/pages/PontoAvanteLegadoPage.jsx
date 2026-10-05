@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Clock3, Coffee, LogIn, LogOut, Settings2, Wrench, CalendarDays, CalendarClock, Save } from 'lucide-react'
+import { Clock3, Coffee, LogIn, LogOut, Settings2, Wrench, CalendarDays, CalendarClock, Save, Printer, FileDown } from 'lucide-react'
 import Avatar, { getPhotoSource } from '../components/Avatar'
+import { imprimirRelatorioPonto, gerarPdfRelatorioPonto } from '../utils/pontoRelatorio'
 import { useAuth } from '../context/AuthContext'
 import { listarFuncionariosPonto, carregarPontoHoje, baterPonto, carregarEspelhoPonto, salvarConfigPonto, ajustarPonto, carregarEscalaPonto, salvarEscalaPonto } from '../services/pontoApi'
 
@@ -20,7 +21,7 @@ export default function PontoPage(){
  const { user } = useAuth()
  const isAdmin = ['ADMINISTRADOR','GESTOR'].includes(String(user?.perfil || '').trim().toUpperCase())
  const [funcionarios,setFuncionarios]=useState([]),[funcionarioId,setFuncionarioId]=useState(''),[hojeData,setHojeData]=useState(null),[espelho,setEspelho]=useState(null),[escala,setEscala]=useState([])
- const [mes,setMes]=useState(mesAtual()),[erro,setErro]=useState(''),[sucesso,setSucesso]=useState(''),[loading,setLoading]=useState(false)
+ const [mes,setMes]=useState(mesAtual()),[relatorioChave,setRelatorioChave]=useState(''),[exportando,setExportando]=useState(false),[erro,setErro]=useState(''),[sucesso,setSucesso]=useState(''),[loading,setLoading]=useState(false)
  const [config,setConfig]=useState({minutos_jornada_dia:480,minutos_intervalo:60,tolerancia_minutos:10,hora_entrada:'08:00',hora_saida:'18:00',ativo:true})
  const [ajuste,setAjuste]=useState({tipo:'ENTRADA',data:hoje(),hora:'08:00',observacao:''})
  const funcionario=useMemo(()=>funcionarios.find(f=>String(f.funcionario_id||f.id)===String(funcionarioId)),[funcionarios,funcionarioId])
@@ -29,10 +30,10 @@ export default function PontoPage(){
  useEffect(()=>{if(funcionarioId)carregarTudo()},[funcionarioId,mes])
 
  async function carregarTudo(){
-  setLoading(true);setErro('')
+  setLoading(true);setErro('');setRelatorioChave('')
   try{
    const [h,e,s]=await Promise.all([carregarPontoHoje(funcionarioId),carregarEspelhoPonto(funcionarioId,mes),carregarEscalaPonto(funcionarioId)])
-   setHojeData(h);setEspelho(e);setEscala((s.escala||[]).map(x=>({...x,tipo_jornada:x.tipo_jornada||((x.inicio_intervalo&&x.fim_intervalo)?'DOIS_TURNOS':'UM_TURNO'),hora_entrada:h5(x.hora_entrada),inicio_intervalo:h5(x.inicio_intervalo),fim_intervalo:h5(x.fim_intervalo),hora_saida:h5(x.hora_saida)})))
+   setHojeData(h);setEspelho(e);setRelatorioChave(String(funcionarioId)+'|'+mes);setEscala((s.escala||[]).map(x=>({...x,tipo_jornada:x.tipo_jornada||((x.inicio_intervalo&&x.fim_intervalo)?'DOIS_TURNOS':'UM_TURNO'),hora_entrada:h5(x.hora_entrada),inicio_intervalo:h5(x.inicio_intervalo),fim_intervalo:h5(x.fim_intervalo),hora_saida:h5(x.hora_saida)})))
    setConfig({minutos_jornada_dia:Number(h.config?.minutos_jornada_dia||480),minutos_intervalo:Number(h.config?.minutos_intervalo||60),tolerancia_minutos:Number(h.config?.tolerancia_minutos||10),hora_entrada:h5(h.config?.hora_entrada||'08:00'),hora_saida:h5(h.config?.hora_saida||'18:00'),ativo:h.config?.ativo!==false})
   }catch(e){setErro(e.message)}finally{setLoading(false)}
  }
@@ -41,6 +42,19 @@ export default function PontoPage(){
  async function salvarConfig(){setLoading(true);setErro('');setSucesso('');try{await salvarConfigPonto(funcionarioId,config);setSucesso('Configuração geral atualizada.');await carregarTudo()}catch(e){setErro(e.message)}finally{setLoading(false)}}
  async function salvarAjuste(){setLoading(true);setErro('');setSucesso('');try{await ajustarPonto({...ajuste,funcionario_id:funcionarioId});setSucesso('Ajuste registrado com justificativa.');setAjuste(v=>({...v,observacao:''}));await carregarTudo()}catch(e){setErro(e?.data?.erro||e.message)}finally{setLoading(false)}}
  async function salvarEscala(){setLoading(true);setErro('');setSucesso('');try{await salvarEscalaPonto(funcionarioId,escala);setSucesso('Escala semanal atualizada.');await carregarTudo()}catch(e){setErro(e?.data?.erro||e.message)}finally{setLoading(false)}}
+ async function exportarPonto(formato){
+  setErro('')
+  if(!funcionario || !espelho || relatorioChave !== String(funcionarioId)+'|'+mes || loading || exportando){
+   setErro('Aguarde o relatório do colaborador e mês selecionados carregar por completo.')
+   return
+  }
+  setExportando(true)
+  try{
+   if(formato==='pdf') await gerarPdfRelatorioPonto(funcionario,mes,espelho)
+   else imprimirRelatorioPonto(funcionario,mes,espelho)
+  }catch(e){setErro(e.message || 'Não foi possível gerar o relatório.')}
+  finally{setExportando(false)}
+ }
  function mudarEscala(i,campo,valor){setEscala(prev=>prev.map((d,idx)=>{if(idx!==i)return d;const novo={...d,[campo]:valor};if(campo==='tipo_jornada'&&valor==='UM_TURNO'){novo.inicio_intervalo='';novo.fim_intervalo=''}return novo}))}
  function copiarSegunda(){const base=escala.find(d=>Number(d.dia_semana)===1);if(!base)return;setEscala(prev=>prev.map(d=>Number(d.dia_semana)>=1&&Number(d.dia_semana)<=5?{...d,trabalha:base.trabalha,tipo_jornada:base.tipo_jornada,hora_entrada:base.hora_entrada,inicio_intervalo:base.inicio_intervalo,fim_intervalo:base.fim_intervalo,hora_saida:base.hora_saida}:d))}
 
@@ -84,7 +98,11 @@ export default function PontoPage(){
   </section>}
 
   <section style={box}>
-   <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:16,flexWrap:'wrap'}}><div style={{display:'flex',gap:8,alignItems:'center'}}><CalendarDays size={18}/><div><span className="eyebrow">ESPELHO DE PONTO</span><h2 style={{margin:'6px 0 0'}}>Resumo mensal</h2></div></div><input type="month" value={mes} onChange={e=>setMes(e.target.value)}/></div>
+   <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:16,flexWrap:'wrap'}}><div style={{display:'flex',gap:8,alignItems:'center'}}><CalendarDays size={18}/><div><span className="eyebrow">ESPELHO DE PONTO</span><h2 style={{margin:'6px 0 0'}}>Resumo mensal</h2></div></div><div style={{display:'flex',gap:9,alignItems:'center',flexWrap:'wrap'}}>
+    <input type="month" aria-label="Competência do relatório" value={mes} onChange={e=>setMes(e.target.value)}/>
+    <button type="button" disabled={loading||exportando||relatorioChave!==String(funcionarioId)+'|'+mes} onClick={()=>exportarPonto('imprimir')} style={{...btn,background:'#f3edef'}}><Printer size={17}/>Imprimir</button>
+    <button type="button" disabled={loading||exportando||relatorioChave!==String(funcionarioId)+'|'+mes} onClick={()=>exportarPonto('pdf')} style={{...btn,background:'#191315',color:'#fff'}}><FileDown size={17}/>Gerar PDF</button>
+   </div></div>
    <div style={{display:'grid',gridTemplateColumns:'repeat(4,minmax(0,1fr))',gap:12,margin:'16px 0'}}><div style={{padding:14,borderRadius:12,background:'#f8f5f6'}}>Previsto <strong style={{display:'block',fontSize:22}}>{minTxt(espelho?.totais?.minutos_previstos)}</strong></div><div style={{padding:14,borderRadius:12,background:'#f8f5f6'}}>Trabalhado <strong style={{display:'block',fontSize:22}}>{minTxt(espelho?.totais?.minutos_trabalhados)}</strong></div><div style={{padding:14,borderRadius:12,background:'#f8f5f6'}}>Banco de horas <strong style={{display:'block',fontSize:22}}>{minTxt(espelho?.totais?.saldo_minutos)}</strong></div><div style={{padding:14,borderRadius:12,background:'#f8f5f6'}}>Faltas <strong style={{display:'block',fontSize:22}}>{Number(espelho?.totais?.faltas||0)}</strong></div></div>
    <div className="data-table"><div className="table-row table-head"><span>Data</span><span>Marcações</span><span>Previsto / Trabalhado</span><span>Saldo</span><span>Status</span></div>{(espelho?.dias||[]).map(d=><div className="table-row" key={d.data}><span><b>{dataBR(d.data)}</b></span><span>{d.registros.length?d.registros.map(r=>`${tipos[r.tipo]||r.tipo} ${hora(r.registrado_em)}`).join(' • '):'—'}</span><span>{minTxt(d.minutos_previstos)} / {minTxt(d.minutos_trabalhados)}</span><span>{minTxt(d.saldo_minutos)}</span><span><em className="status-pill">{d.status}</em></span></div>)}</div>
   </section>
