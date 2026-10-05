@@ -2220,3 +2220,12 @@ button, input { font: inherit; }
 .funil-lead-files{display:grid;gap:6px;max-height:190px;overflow-y:auto}
 .funil-lead-files .funil-file-item{grid-template-columns:auto minmax(0,1fr) auto;background:#fff}
 .funil-upload-progress{font-size:11px;font-weight:750;color:#a71b55;background:#fff3f8;border:1px solid #f4d2e0;border-radius:8px;padding:9px}
+
+/* Detalhes básicos do lead no funil */
+.v3-funil-card[role="button"]{cursor:pointer}
+.v3-funil-card[role="button"]:focus-visible{outline:2px solid #df236e;outline-offset:2px}
+.funil-details-modal{width:min(100%,460px)}
+.funil-details-list{display:grid;gap:10px}
+.funil-details-list>div{display:grid;gap:5px;padding:12px 13px;background:#f8f9fc;border:1px solid #eef0f3;border-radius:10px}
+.funil-details-list span{font-size:10px;font-weight:750;color:#667085}
+.funil-details-list strong{font-size:13px;font-weight:800;color:#20293a;overflow-wrap:anywhere}
