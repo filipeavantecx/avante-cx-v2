@@ -288,6 +288,16 @@ export default function FunilPage(){
                 key={id}
                 draggable={!busy}
                 className={`v3-funil-card ${String(dragId)===String(id)?'dragging':''}`}
+                role="button"
+                tabIndex={0}
+                aria-label={`Ver informações de ${nomeCliente(c)}`}
+                onClick={()=>{if(!dragId)setLeadDetalhes(c)}}
+                onKeyDown={e=>{
+                  if(e.target===e.currentTarget&&(e.key==='Enter'||e.key===' ')){
+                    e.preventDefault()
+                    setLeadDetalhes(c)
+                  }
+                }}
                 onDragStart={()=>setDragId(String(id))}
                 onDragEnd={()=>{setDragId('');setDragOver('')}}
               >
@@ -297,10 +307,10 @@ export default function FunilPage(){
                 </div>
                 <small>{contatoCliente(c)}</small>
                 <button type="button" draggable={false} className="funil-attachment-action"
-                  onDragStart={e=>e.preventDefault()} onClick={()=>abrirArquivos(c)}
+                  onDragStart={e=>e.preventDefault()} onClick={e=>{e.stopPropagation();abrirArquivos(c)}}
                   title="Anexos do lead/cliente"><Paperclip size={13}/> Anexos</button>
                 {busy&&<small>Movendo...</small>}
-                <label className="v3-funil-mobile-move">
+                <label className="v3-funil-mobile-move" onClick={e=>e.stopPropagation()}>
                   <small>Mover para</small>
                   <select
                     value={etapaCliente(c)}
