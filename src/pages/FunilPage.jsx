@@ -74,6 +74,9 @@ export default function FunilPage(){
   const [leadTelefone,setLeadTelefone]=useState('')
   const [salvandoLead,setSalvandoLead]=useState(false)
   const [erroLead,setErroLead]=useState('')
+  const [arquivosNovoLead,setArquivosNovoLead]=useState([])
+  const [leadCriado,setLeadCriado]=useState(null)
+  const [progressoNovoLead,setProgressoNovoLead]=useState('')
   const [anexoCliente,setAnexoCliente]=useState(null)
   const [anexos,setAnexos]=useState([])
   const [loadingAnexos,setLoadingAnexos]=useState(false)
@@ -126,31 +129,81 @@ export default function FunilPage(){
     }
   }
 
+  function adicionarArquivosNovoLead(e){
+    const selecionados=Array.from(e.target.files||[])
+    e.target.value=''
+    if(!selecionados.length)return
+    const invalidos=selecionados.filter(a=>!a.size||a.size>LIMITE_ANEXO)
+    if(invalidos.length){
+      setErroLead('Cada arquivo deve ter entre 1 byte e 150 MB. Revise: '+invalidos.map(a=>a.name).join(', '))
+      return
+    }
+    setErroLead('')
+    setArquivosNovoLead(atual=>{
+      const existentes=new Set(atual.map(a=>[a.name,a.size,a.lastModified].join(':')))
+      return [...atual,...selecionados.filter(a=>!existentes.has([a.name,a.size,a.lastModified].join(':')))]
+    })
+  }
+
+  function fecharNovoLead(){
+    if(salvandoLead)return
+    setAbrirNovoLead(false)
+    setErroLead('');setLeadNome('');setLeadTelefone('')
+    setArquivosNovoLead([]);setLeadCriado(null);setProgressoNovoLead('')
+  }
+
   async function cadastrarLead(e){
     e?.preventDefault()
-    const nome=leadNome.trim().replace(/\s+/g,' ')
-    const digits=leadTelefone.replace(/\D/g,'')
-    if(nome.length<3){setErroLead('Informe o nome completo do lead.');return}
-    if(digits.length!==10&&digits.length!==11){setErroLead('Informe um telefone válido com DDD.');return}
-    const repetido=clientes.find(c=>String(contatoCliente(c)).replace(/\D/g,'').slice(-11)===digits)
-    if(repetido){setErroLead('Este telefone já pertence a '+nomeCliente(repetido)+'.');return}
+    if(salvandoLead)return
+    const nome=leadNome.trim().replace(/\\s+/g,' ')
+    const digits=leadTelefone.replace(/\\D/g,'')
+    if(!leadCriado){
+      if(nome.length<3){setErroLead('Informe o nome completo do lead.');return}
+      if(digits.length!==10&&digits.length!==11){setErroLead('Informe um telefone válido com DDD.');return}
+      const repetido=clientes.find(c=>String(contatoCliente(c)).replace(/\\D/g,'').slice(-11)===digits)
+      if(repetido){setErroLead('Este telefone já pertence a '+nomeCliente(repetido)+'.');return}
+    }
     try{
       setSalvandoLead(true);setErroLead('');setSucesso('')
-      const r=await criarCliente({
-        nome_completo:nome,
-        telefone:telefoneFormatado(digits),
-        whatsapp:telefoneFormatado(digits),
-        origem_lead:'FUNIL_COMERCIAL',
-        status_comercial:'LEAD',
-        status_cliente:'PROSPECT',
-        ativo:true
-      })
-      if(!r?.cliente)throw new Error('A API não confirmou o cadastro do lead.')
-      setClientes(prev=>[r.cliente,...prev])
-      setAbrirNovoLead(false);setLeadNome('');setLeadTelefone('')
-      setSucesso('Lead criado! Ele já está na coluna LEAD.')
-    }catch(e){setErroLead(e?.message||'Não foi possível cadastrar o lead.')}
-    finally{setSalvandoLead(false)}
+      let novo=leadCriado
+      if(!novo){
+        setProgressoNovoLead('Cadastrando lead...')
+        const r=await criarCliente({
+          nome_completo:nome,
+          telefone:telefoneFormatado(digits),
+          whatsapp:telefoneFormatado(digits),
+          origem_lead:'FUNIL_COMERCIAL',
+          status_comercial:'LEAD',
+          status_cliente:'PROSPECT',
+          ativo:true
+        })
+        if(!r?.cliente||!idCliente(r.cliente))throw new Error('A API não confirmou o cadastro do lead.')
+        novo=r.cliente
+        setLeadCriado(novo)
+        setClientes(prev=>[novo,...prev.filter(c=>String(idCliente(c))!==String(idCliente(novo)))])
+      }
+      // Se um upload falhar, os arquivos já enviados são retirados da fila.
+      // A próxima tentativa usa o mesmo lead, evitando cadastros duplicados.
+      for(let i=0;i<arquivosNovoLead.length;i++){
+        const arquivo=arquivosNovoLead[i]
+        setProgressoNovoLead(`Enviando ${i+1} de ${arquivosNovoLead.length}: ${arquivo.name}`)
+        await anexarArquivoFunil(idCliente(novo),arquivo)
+        setArquivosNovoLead(prev=>prev.filter(a=>a!==arquivo))
+      }
+      const tinhaArquivos=arquivosNovoLead.length>0
+      fecharNovoLeadDepoisDeSalvar()
+      setSucesso(tinhaArquivos?'Lead cadastrado e documentos anexados!':'Lead criado! Ele já está na coluna LEAD.')
+    }catch(e){
+      setErroLead((leadCriado?'Lead salvo. ':'')+(e?.message||'Não foi possível concluir o cadastro.'))
+    }finally{
+      setSalvandoLead(false);setProgressoNovoLead('')
+    }
+  }
+
+  function fecharNovoLeadDepoisDeSalvar(){
+    setAbrirNovoLead(false);setErroLead('')
+    setLeadNome('');setLeadTelefone('')
+    setArquivosNovoLead([]);setLeadCriado(null);setProgressoNovoLead('')
   }
 
   async function abrirArquivos(c){
@@ -266,14 +319,32 @@ export default function FunilPage(){
 
     <div className="v3-note">Arraste os cartões entre as etapas. No celular, use “Mover para”. Leads novos precisam apenas de nome completo e telefone, e você pode anexar arquivos diretamente nos cartões.</div>
 
-    {abrirNovoLead&&<div className="funil-modal-backdrop" onClick={()=>!salvandoLead&&setAbrirNovoLead(false)}>
+    {abrirNovoLead&&<div className="funil-modal-backdrop" onClick={()=>fecharNovoLead()}>
       <form className="funil-modal" onClick={e=>e.stopPropagation()} onSubmit={cadastrarLead}>
-        <header><div><span>FUNIL COMERCIAL</span><h2>Criar novo lead</h2></div><button type="button" onClick={()=>setAbrirNovoLead(false)} disabled={salvandoLead} aria-label="Fechar"><X size={18}/></button></header>
+        <header><div><span>FUNIL COMERCIAL</span><h2>Criar novo lead</h2></div><button type="button" onClick={fecharNovoLead} disabled={salvandoLead} aria-label="Fechar"><X size={18}/></button></header>
         <p>Registre um novo contato para acompanhar posteriormente. Você poderá complementar o cadastro em Clientes.</p>
         <label>Nome completo <input autoFocus required maxLength={180} value={leadNome} onChange={e=>setLeadNome(e.target.value)} placeholder="Nome completo do interessado"/></label>
         <label>Telefone para contato <input required type="tel" value={leadTelefone} onChange={e=>setLeadTelefone(telefoneFormatado(e.target.value))} placeholder="(75) 99999-9999" maxLength={16}/></label>
+        <section className="funil-file-upload funil-lead-upload">
+          <label>Anexar PDF ou outro arquivo (até 150 MB cada)
+            <input type="file" multiple disabled={salvandoLead}
+              accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.csv,.ppt,.pptx,.txt,.zip,.mp4,.mov,.webm,.mp3,.m4a"
+              onChange={adicionarArquivosNovoLead}/>
+          </label>
+          {arquivosNovoLead.length>0&&<div className="funil-lead-files">
+            {arquivosNovoLead.map((a,i)=><div key={[a.name,a.size,a.lastModified].join(':')} className="funil-file-item">
+              <Paperclip size={15}/>
+              <div><strong title={a.name}>{a.name}</strong><small>{tamanhoArquivo(a.size)}</small></div>
+              <button type="button" title="Remover arquivo" disabled={salvandoLead}
+                onClick={()=>setArquivosNovoLead(v=>v.filter((_,j)=>j!==i))}><X size={15}/></button>
+            </div>)}
+          </div>}
+          <small>Opcional. Os arquivos serão enviados ao salvar o lead.</small>
+        </section>
+        {leadCriado&&<div className="success-box">Lead já cadastrado. Continue o envio dos arquivos pendentes sem criar outro registro.</div>}
+        {progressoNovoLead&&<div className="funil-upload-progress" role="status">{progressoNovoLead}</div>}
         {erroLead&&<div className="error-box">{erroLead}</div>}
-        <footer><button type="button" className="btn-secondary" onClick={()=>setAbrirNovoLead(false)} disabled={salvandoLead}>Cancelar</button><button type="submit" disabled={salvandoLead} className="funil-add-lead">{salvandoLead?'Salvando...':'Cadastrar lead'}</button></footer>
+        <footer><button type="button" className="btn-secondary" onClick={fecharNovoLead} disabled={salvandoLead}>Cancelar</button><button type="submit" disabled={salvandoLead} className="funil-add-lead">{salvandoLead?'Salvando...':leadCriado?'Concluir anexos':'Cadastrar lead'}</button></footer>
       </form>
     </div>}
 
