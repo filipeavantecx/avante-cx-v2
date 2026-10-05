@@ -73,6 +73,7 @@ export default function FunilPage(){
   const [leadNome,setLeadNome]=useState('')
   const [leadTelefone,setLeadTelefone]=useState('')
   const [salvandoLead,setSalvandoLead]=useState(false)
+  const [erroLead,setErroLead]=useState('')
   const [anexoCliente,setAnexoCliente]=useState(null)
   const [anexos,setAnexos]=useState([])
   const [loadingAnexos,setLoadingAnexos]=useState(false)
@@ -129,12 +130,12 @@ export default function FunilPage(){
     e?.preventDefault()
     const nome=leadNome.trim().replace(/\s+/g,' ')
     const digits=leadTelefone.replace(/\D/g,'')
-    if(nome.length<3){setErro('Informe o nome completo do lead.');return}
-    if(digits.length!==10&&digits.length!==11){setErro('Informe um telefone válido com DDD.');return}
-    const repetido=clientes.find(c=>String(contatoCliente(c)).replace(/\D/g,'')===digits)
-    if(repetido){setErro('Este telefone já pertence a '+nomeCliente(repetido)+'.');return}
+    if(nome.length<3){setErroLead('Informe o nome completo do lead.');return}
+    if(digits.length!==10&&digits.length!==11){setErroLead('Informe um telefone válido com DDD.');return}
+    const repetido=clientes.find(c=>String(contatoCliente(c)).replace(/\D/g,'').slice(-11)===digits)
+    if(repetido){setErroLead('Este telefone já pertence a '+nomeCliente(repetido)+'.');return}
     try{
-      setSalvandoLead(true);setErro('');setSucesso('')
+      setSalvandoLead(true);setErroLead('');setSucesso('')
       const r=await criarCliente({
         nome_completo:nome,
         telefone:telefoneFormatado(digits),
@@ -148,7 +149,7 @@ export default function FunilPage(){
       setClientes(prev=>[r.cliente,...prev])
       setAbrirNovoLead(false);setLeadNome('');setLeadTelefone('')
       setSucesso('Lead criado! Ele já está na coluna LEAD.')
-    }catch(e){setErro(e?.message||'Não foi possível cadastrar o lead.')}
+    }catch(e){setErroLead(e?.message||'Não foi possível cadastrar o lead.')}
     finally{setSalvandoLead(false)}
   }
 
@@ -196,7 +197,7 @@ export default function FunilPage(){
       <div><span className="eyebrow pink">CRM COMERCIAL</span><h1>Funil de oportunidades</h1><p>Arraste os clientes entre as etapas. A alteração é salva automaticamente.</p></div>
       <div className="funil-top-actions">
         <button type="button" className="btn-secondary" onClick={load}><RefreshCw size={15}/>{carregando?'Atualizando...':'Atualizar'}</button>
-        <button type="button" className="funil-add-lead" onClick={()=>{setErro('');setAbrirNovoLead(true)}}><Plus size={16}/> Criar lead</button>
+        <button type="button" className="funil-add-lead" onClick={()=>{setErroLead('');setAbrirNovoLead(true)}}><Plus size={16}/> Criar lead</button>
       </div>
     </section>
 
@@ -271,6 +272,7 @@ export default function FunilPage(){
         <p>Registre um novo contato para acompanhar posteriormente. Você poderá complementar o cadastro em Clientes.</p>
         <label>Nome completo <input autoFocus required maxLength={180} value={leadNome} onChange={e=>setLeadNome(e.target.value)} placeholder="Nome completo do interessado"/></label>
         <label>Telefone para contato <input required type="tel" value={leadTelefone} onChange={e=>setLeadTelefone(telefoneFormatado(e.target.value))} placeholder="(75) 99999-9999" maxLength={16}/></label>
+        {erroLead&&<div className="error-box">{erroLead}</div>}
         <footer><button type="button" className="btn-secondary" onClick={()=>setAbrirNovoLead(false)} disabled={salvandoLead}>Cancelar</button><button type="submit" disabled={salvandoLead} className="funil-add-lead">{salvandoLead?'Salvando...':'Cadastrar lead'}</button></footer>
       </form>
     </div>}
