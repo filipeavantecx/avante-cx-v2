@@ -77,6 +77,7 @@ export default function FunilPage(){
   const [arquivosNovoLead,setArquivosNovoLead]=useState([])
   const [leadCriado,setLeadCriado]=useState(null)
   const [progressoNovoLead,setProgressoNovoLead]=useState('')
+  const [leadDetalhes,setLeadDetalhes]=useState(null)
   const [anexoCliente,setAnexoCliente]=useState(null)
   const [anexos,setAnexos]=useState([])
   const [loadingAnexos,setLoadingAnexos]=useState(false)
