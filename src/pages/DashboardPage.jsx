@@ -44,9 +44,36 @@ function primeiroNome(nome=''){return String(nome).trim().split(/\s+/)[0]||'Usu�
 function listaDe(r,chaves){for(const k of chaves)if(Array.isArray(r?.[k]))return r[k];return[]}
 function dataIso(v){return String(v||'').slice(0,10)}
 function agendaDataHora(x){
-  const data=x.DATA||x.data||x.data_evento||'',hora=x.HORA_INICIO||x.hora_inicio||x.horario||'00:00'
-  const d=new Date(`${String(data).slice(0,10)}T${String(hora).slice(0,5)||'00:00'}:00`)
-  return Number.isNaN(d.getTime())?new Date(8640000000000000):d
+  const data=x.DATA||x.data||x.data_evento||x.data_vencimento||''
+  const hora=x.HORA_INICIO||x.hora_inicio||x.horario||'00:00'
+  const dia=String(data).match(/^(\\d{4}-\\d{2}-\\d{2})/)?.[1]
+  if(!dia)return null
+  const hhmm=String(hora).match(/^(\\d{1,2}:\\d{2})/)?.[1]||'00:00'
+  const d=new Date(`${dia}T${hhmm}:00`)
+  return Number.isNaN(d.getTime())?null:d
+}
+function proximosEventosDaAgenda(modulo, resumo, agora=new Date()){
+  // /crm-agenda/modulo reúne PostgreSQL e Google Calendar; o resumo do
+  // dashboard é usado apenas se a consulta completa não estiver disponível.
+  const moduloEventos=modulo?.agenda?.eventos??modulo?.compromissos??modulo?.eventos
+  const fonte=Array.isArray(moduloEventos)?moduloEventos:
+    (resumo?.proximosCompromissos??resumo?.proximosEventos??resumo?.agenda?.eventos??[])
+  const inicioDoDia=new Date(agora.getFullYear(),agora.getMonth(),agora.getDate())
+  const vistos=new Set()
+  return (Array.isArray(fonte)?fonte:[])
+    .filter(x=>String(x.STATUS||x.status||'').trim().toUpperCase()!=='CANCELADO')
+    .map(x=>({evento:x,quando:agendaDataHora(x)}))
+    .filter(x=>x.quando && x.quando>=inicioDoDia)
+    .sort((a,b)=>a.quando-b.quando)
+    .filter(({evento})=>{
+      const key=String(evento.GOOGLE_EVENT_ID||evento.google_event_id||evento.AGENDA_ID||evento.agenda_id||evento.id||'') 
+      if(!key)return true
+      if(vistos.has(key))return false
+      vistos.add(key)
+      return true
+    })
+    .slice(0,5)
+    .map(x=>x.evento)
 }
 function formatDataCurta(x){
   const raw=x.DATA||x.data||x.data_evento||x.data_vencimento||''
@@ -98,7 +125,7 @@ export default function DashboardPage(){
       setCarregando(true);setErro('')
       const [raw,agenda,rec,pag,fluxo,prod,func,clientes]=await Promise.all([
         dashboardCrm().catch(()=>({})),
-        carregarAgendaModulo(30).catch(()=>({})),
+        carregarAgendaModulo(365).catch(()=>({})),
         podeFinanceiro?listarContasReceber().catch(()=>({})):Promise.resolve({}),
         podeFinanceiro?listarContasPagar().catch(()=>({})):Promise.resolve({}),
         podeFinanceiro?listarFluxoCaixa().catch(()=>({})):Promise.resolve({}),
@@ -106,12 +133,8 @@ export default function DashboardPage(){
         listarFuncionarios().catch(()=>({})),
         listarClientes().catch(()=>({}))
       ])
-      const d=raw?.dashboard||raw||{},agora=new Date()
-      const apiAgenda=d.proximosCompromissos||d.proximosEventos||d.agenda?.eventos||[]
-      const agendaModulo=agenda.compromissos||agenda.eventos||agenda.agenda?.eventos||[]
-      const agendaFinal=(apiAgenda.length?apiAgenda:agendaModulo).slice()
-        .filter(x=>agendaDataHora(x)>=new Date(agora.getTime()-60*60*1000))
-        .sort((a,b)=>agendaDataHora(a)-agendaDataHora(b)).slice(0,6)
+      const d=raw?.dashboard||raw||{}
+      const agendaFinal=proximosEventosDaAgenda(agenda,d)
       setDash(d)
       setExtra({
         agenda:agendaFinal,
