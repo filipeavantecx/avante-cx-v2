@@ -155,12 +155,12 @@ export default function FunilPage(){
   async function cadastrarLead(e){
     e?.preventDefault()
     if(salvandoLead)return
-    const nome=leadNome.trim().replace(/\\s+/g,' ')
-    const digits=leadTelefone.replace(/\\D/g,'')
+    const nome=leadNome.trim().replace(/\s+/g,' ')
+    const digits=leadTelefone.replace(/\D/g,'')
     if(!leadCriado){
       if(nome.length<3){setErroLead('Informe o nome completo do lead.');return}
       if(digits.length!==10&&digits.length!==11){setErroLead('Informe um telefone válido com DDD.');return}
-      const repetido=clientes.find(c=>String(contatoCliente(c)).replace(/\\D/g,'').slice(-11)===digits)
+      const repetido=clientes.find(c=>String(contatoCliente(c)).replace(/\D/g,'').slice(-11)===digits)
       if(repetido){setErroLead('Este telefone já pertence a '+nomeCliente(repetido)+'.');return}
     }
     try{
