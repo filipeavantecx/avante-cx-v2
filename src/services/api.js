@@ -152,6 +152,21 @@ export async function anexarArquivoCliente(id, arquivo, categoria = 'OUTRO') {
   })
 }
 
+// O limite de 150 MB é exclusivo do Funil Comercial.
+// A API continua validando o tamanho e o formato no servidor.
+export async function anexarArquivoFunil(clienteId, arquivo) {
+  if (!arquivo || arquivo.size > 150 * 1024 * 1024) {
+    throw new Error('O arquivo deve ter no máximo 150 MB.')
+  }
+  const formData = new FormData()
+  formData.append('categoria', 'OUTRO')
+  formData.append('arquivo', arquivo)
+  return apiFetch(`/clientes/${encodeURIComponent(clienteId)}/funil-anexos`, {
+    method: 'POST',
+    body: formData
+  })
+}
+
 export async function excluirAnexoCliente(clienteId, anexoId) {
   return apiFetch(`/clientes/${encodeURIComponent(clienteId)}/anexos/${encodeURIComponent(anexoId)}`, {
     method: 'DELETE'
