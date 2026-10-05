@@ -46,9 +46,9 @@ function dataIso(v){return String(v||'').slice(0,10)}
 function agendaDataHora(x){
   const data=x.DATA||x.data||x.data_evento||x.data_vencimento||''
   const hora=x.HORA_INICIO||x.hora_inicio||x.horario||'00:00'
-  const dia=String(data).match(/^(\\d{4}-\\d{2}-\\d{2})/)?.[1]
+  const dia=String(data).match(/^(\d{4}-\d{2}-\d{2})/)?.[1]
   if(!dia)return null
-  const hhmm=String(hora).match(/^(\\d{1,2}:\\d{2})/)?.[1]||'00:00'
+  const hhmm=String(hora).match(/^(\d{1,2}:\d{2})/)?.[1]||'00:00'
   const d=new Date(`${dia}T${hhmm}:00`)
   return Number.isNaN(d.getTime())?null:d
 }
