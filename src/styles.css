@@ -2212,3 +2212,11 @@ button, input { font: inherit; }
 .funil-file-item button{display:grid;place-items:center;padding:7px;border:1px solid #e7e9ee;border-radius:7px;background:#fff;cursor:pointer;color:#475265}
 .funil-file-item button:hover{color:#d71b60;border-color:#e6b9ce}
 @media(max-width:650px){.funil-modal{padding:15px}.funil-modal footer{flex-wrap:wrap}.funil-top-actions{justify-content:flex-start}}
+
+
+/* Anexos opcionais durante a criação do lead */
+.funil-lead-upload{gap:9px}
+.funil-lead-upload>small{font-size:10px;color:#798293}
+.funil-lead-files{display:grid;gap:6px;max-height:190px;overflow-y:auto}
+.funil-lead-files .funil-file-item{grid-template-columns:auto minmax(0,1fr) auto;background:#fff}
+.funil-upload-progress{font-size:11px;font-weight:750;color:#a71b55;background:#fff3f8;border:1px solid #f4d2e0;border-radius:8px;padding:9px}
