@@ -1,0 +1,32 @@
+name: Validar PDF do Ponto AVANTE V3
+on:
+  push:
+    branches:
+      - feature-ponto-relatorio-pdf-v3-20261005
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install
+      - name: Validar build V3
+        run: npm run build
+      - name: Validar código do relatório
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const page=fs.readFileSync('src/pages/PontoAvanteLegadoPage.jsx','utf8');
+          const report=fs.readFileSync('src/utils/pontoRelatorio.js','utf8');
+          for(const word of ['Gerar PDF','Imprimir','relatorioChave','exportando']){
+            assert.ok(page.includes(word),'Faltando na página: '+word)
+          }
+          for(const word of ['gerarPdfRelatorioPonto','imprimirRelatorioPonto','doc.save','htmlSeguro','status']){
+            assert.ok(report.includes(word),'Faltando no gerador: '+word)
+          }
+          console.log('Ponto AVANTE: verificações estáticas passaram')
+          NODE
