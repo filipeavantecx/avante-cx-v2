@@ -359,6 +359,28 @@ export default function FunilPage(){
       </form>
     </div>}
 
+    {leadDetalhes&&<div className="funil-modal-backdrop" onClick={()=>setLeadDetalhes(null)}>
+      <section className="funil-modal funil-details-modal" role="dialog" aria-modal="true" aria-label="Informações do lead" onClick={e=>e.stopPropagation()}>
+        <header>
+          <div><span>FUNIL COMERCIAL</span><h2>Informações do lead</h2></div>
+          <button type="button" onClick={()=>setLeadDetalhes(null)} aria-label="Fechar"><X size={18}/></button>
+        </header>
+        <div className="funil-details-list">
+          <div><span>Nome completo</span><strong>{nomeCliente(leadDetalhes)}</strong></div>
+          <div><span>Telefone</span><strong>{contatoCliente(leadDetalhes)}</strong></div>
+          <div><span>Etapa</span><strong>{etapaCliente(clientes.find(c=>String(idCliente(c))===String(idCliente(leadDetalhes)))||leadDetalhes)}</strong></div>
+        </div>
+        <footer>
+          <button type="button" className="btn-secondary" onClick={()=>setLeadDetalhes(null)}>Fechar</button>
+          <button type="button" className="funil-add-lead" onClick={()=>{
+            const selecionado=leadDetalhes
+            setLeadDetalhes(null)
+            abrirArquivos(selecionado)
+          }}><Paperclip size={15}/> Ver anexos</button>
+        </footer>
+      </section>
+    </div>}
+
     {anexoCliente&&<div className="funil-modal-backdrop" onClick={()=>!enviandoAnexo&&setAnexoCliente(null)}>
       <section className="funil-modal funil-file-modal" onClick={e=>e.stopPropagation()}>
         <header><div><span>DOCUMENTOS DO FUNIL</span><h2>{nomeCliente(anexoCliente)}</h2><small>{contatoCliente(anexoCliente)}</small></div><button type="button" onClick={()=>setAnexoCliente(null)} disabled={enviandoAnexo} aria-label="Fechar"><X size={18}/></button></header>
