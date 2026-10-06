@@ -77,7 +77,7 @@ function Campo({ label, children, full = false }) {
   )
 }
 
-function ModalAgenda({ titulo, form, setForm, clientes, funcionarios, salvando, onClose, onSave, origemGoogle = false }) {
+function ModalAgenda({ titulo, form, setForm, clientes, funcionarios, salvando, onClose, onSave, origemGoogle = false, erro = '' }) {
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="client-modal client-form-modal agenda-modal">
@@ -89,6 +89,7 @@ function ModalAgenda({ titulo, form, setForm, clientes, funcionarios, salvando, 
           <button className="modal-close" onClick={onClose} type="button">×</button>
         </div>
 
+        {erro && <div className="error-box agenda-message" role="alert">{erro}</div>}
         {origemGoogle && <p className="agenda-google-edit-notice" role="status">
           Evento original do Google Calendar: as alterações serão sincronizadas no mesmo compromisso, sem duplicação.
           Eventos de dia inteiro preservam a duração original.
@@ -394,6 +395,7 @@ export default function AgendaPage() {
           onClose={() => setModal('')}
           onSave={salvar}
           origemGoogle={editandoGoogle}
+          erro={erro}
         />
       )}
     </div>
