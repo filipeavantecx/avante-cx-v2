@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
-import { NativeBiometric } from '@capgo/capacitor-native-biometric'
 import { useAuth } from '../context/AuthContext'
 
 const BIOMETRIC_SERVER = 'app.avantecx.com.br'
@@ -58,27 +57,10 @@ export default function LoginPage() {
   const [mfaCode, setMfaCode] = useState('')
 
   useEffect(() => {
-    let active = true
-
-    async function verificarBiometria() {
-      try {
-        const disponibilidade = await NativeBiometric.isAvailable({ useFallback: false })
-        if (!active || !disponibilidade?.isAvailable) return
-
-        setBiometriaDisponivel(true)
-
-        const salvo = await NativeBiometric.isCredentialsSaved({
-          server: BIOMETRIC_SERVER
-        })
-
-        if (active) setBiometriaSalva(Boolean(salvo?.isSaved))
-      } catch {
-        // No navegador/web a biometria nativa pode não existir. O login comum continua funcionando.
-      }
-    }
-
-    verificarBiometria()
-    return () => { active = false }
+    // Biometria nativa temporariamente desativada no Android 3.0.3
+    // para garantir inicialização estável em todos os aparelhos.
+    setBiometriaDisponivel(false)
+    setBiometriaSalva(false)
   }, [])
 
   if (authenticated) {
