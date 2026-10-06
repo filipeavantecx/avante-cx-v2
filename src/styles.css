@@ -2229,3 +2229,8 @@ button, input { font: inherit; }
 .funil-details-list>div{display:grid;gap:5px;padding:12px 13px;background:#f8f9fc;border:1px solid #eef0f3;border-radius:10px}
 .funil-details-list span{font-size:10px;font-weight:750;color:#667085}
 .funil-details-list strong{font-size:13px;font-weight:800;color:#20293a;overflow-wrap:anywhere}
+
+
+/* Google Calendar: edição direta do evento original, sem duplicação */
+.agenda-google-edit-notice{margin:6px 0 16px;padding:12px 14px;border:1px solid #c9defe;border-radius:10px;background:#f0f6ff;color:#345b87;font-size:12px;line-height:1.6}
+.agenda-all-day-note{grid-column:1/-1;padding:10px 12px;border:1px solid #ebedf1;background:#fafbfc;border-radius:9px;color:#566275;font-size:12px}
