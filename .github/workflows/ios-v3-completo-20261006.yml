@@ -1,0 +1,65 @@
+name: Build AVANTE CX iOS 3.0.4 V3
+on:
+  push:
+    branches: [ios-v3-completa-20261006]
+  workflow_dispatch:
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Ambiente Apple
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+      - name: Instalar dependências web e Capacitor iOS
+        run: |
+          npm ci --no-audit --no-fund
+          npm install --no-save --no-audit --no-fund @capacitor/ios@8.5.2
+      - name: Verificar identidade e V3
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs'
+          import assert from 'node:assert/strict'
+          const p=JSON.parse(fs.readFileSync('package.json','utf8'))
+          const cfg=fs.readFileSync('capacitor.config.ts','utf8')
+          assert.equal(p.version,'3.0.4')
+          assert(cfg.includes("appId: 'com.avantecx.app'"))
+          for(const [path,token] of [
+            ['src/pages/AgendaPage.jsx','Editar no Google'],
+            ['src/pages/EquipePage.jsx','Feedback da gestão'],
+            ['src/pages/PontoAvanteLegadoPage.jsx','Gerar PDF']
+          ])assert(fs.readFileSync(path,'utf8').includes(token),token)
+          assert(!p.dependencies['@capacitor/push-notifications'])
+          assert(!p.dependencies['@capgo/capacitor-native-biometric'])
+          NODE
+      - name: Compilar web V3
+        run: npm run build
+      - name: Criar estrutura Xcode
+        run: |
+          npx cap add ios
+          npx cap sync ios
+      - name: Compilar aplicativo iOS sem assinatura (simulador)
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build-ios CODE_SIGNING_ALLOWED=NO build
+      - name: Empacotar projeto Xcode
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent ios AVANTE-CX-iOS-3.0.4-Projeto-Xcode.zip
+      - name: Empacotar app simulador
+        run: |
+          test -d build-ios/Build/Products/Debug-iphonesimulator/App.app
+          ditto -c -k --sequesterRsrc --keepParent build-ios/Build/Products/Debug-iphonesimulator/App.app AVANTE-CX-iOS-3.0.4-Simulador.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AVANTE-CX-iOS-3.0.4-Projeto
+          path: AVANTE-CX-iOS-3.0.4-Projeto-Xcode.zip
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AVANTE-CX-iOS-3.0.4-Simulador
+          path: AVANTE-CX-iOS-3.0.4-Simulador.zip
+          retention-days: 14
