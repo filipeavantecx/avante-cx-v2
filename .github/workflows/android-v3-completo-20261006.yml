@@ -1,0 +1,65 @@
+name: Build AVANTE CX Android 3.0.4 V3 completo
+on:
+  push:
+    branches:
+      - android-v3-completa-20261006
+  workflow_dispatch:
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout V3 oficial mais correções Android
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Instalar dependências
+        run: npm install --no-audit --no-fund
+      - name: Verificar V3 e recursos recentes
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs'
+          import assert from 'node:assert/strict'
+          const pkg=JSON.parse(fs.readFileSync('package.json'))
+          const config=fs.readFileSync('capacitor.config.ts','utf8')
+          const grad=fs.readFileSync('android/app/build.gradle','utf8')
+          const agenda=fs.readFileSync('src/pages/AgendaPage.jsx','utf8')
+          const ponto=fs.readFileSync('src/pages/PontoAvanteLegadoPage.jsx','utf8')
+          const equipe=fs.readFileSync('src/pages/EquipePage.jsx','utf8')
+          const login=fs.readFileSync('src/pages/LoginPage.jsx','utf8')
+          const chat=fs.readFileSync('src/components/ChatNotifications.jsx','utf8')
+          const api=fs.readFileSync('src/services/api.js','utf8')
+          assert.equal(pkg.version,'3.0.4')
+          assert(!pkg.dependencies['@capacitor/push-notifications'])
+          assert(!pkg.dependencies['@capgo/capacitor-native-biometric'])
+          assert(config.includes("appId: 'com.avantecx.app'"))
+          assert(grad.includes('versionCode 6')&&grad.includes('versionName "3.0.4"'))
+          for(const [s,token] of [[agenda,'Editar no Google'],[api,'atualizarEventoGoogleAgenda'],[ponto,'Gerar PDF'],[equipe,'Feedback da gestão']]){
+            assert(s.includes(token),'Função recente ausente: '+token)
+          }
+          assert(!login.includes("import { NativeBiometric }"))
+          assert(!chat.includes("import { PushNotifications }"))
+          assert(!api.includes('api-v4.avantecx.com.br'))
+          console.log('OK: V3 completa, recursos recentes, identidade e estabilidade')
+          NODE
+      - name: Compilar V3 web embarcada
+        run: npm run build
+      - name: Sincronizar Capacitor
+        run: npx cap sync android
+      - name: Compilar APK debug de teste
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - name: Publicar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AVANTE-CX-V3-3.0.4-Completo
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
