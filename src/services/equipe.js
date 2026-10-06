@@ -9,3 +9,6 @@ export const equipeQuestionario = () => apiFetch('/equipe/perfil/questionario')
 export const equipeMeuPerfil = () => apiFetch('/equipe/perfil/meu')
 export const equipePerfilSalvar = dados => apiFetch('/equipe/perfil/respostas', { method: 'POST', body: JSON.stringify(dados) })
 export const equipePerfilGeral = () => apiFetch('/equipe/perfil/equipe')
+
+export const equipeFeedbacks = colaboradorId => apiFetch('/equipe/feedbacks' + (colaboradorId ? '?colaboradorId=' + encodeURIComponent(colaboradorId) : ''))
+export const equipeCriarFeedback = dados => apiFetch('/equipe/feedbacks', { method: 'POST', body: JSON.stringify(dados) })
