@@ -4,8 +4,10 @@ import {
   statusGoogleAgenda,
   criarCompromissoAgenda,
   atualizarCompromissoAgenda,
+  atualizarEventoGoogleAgenda,
   cancelarCompromissoAgenda
 } from '../services/api'
+import { useAuth } from '../context/AuthContext'
 
 function texto(v, fallback = '—') {
   const s = String(v ?? '').trim()
@@ -75,7 +77,7 @@ function Campo({ label, children, full = false }) {
   )
 }
 
-function ModalAgenda({ titulo, form, setForm, clientes, funcionarios, salvando, onClose, onSave }) {
+function ModalAgenda({ titulo, form, setForm, clientes, funcionarios, salvando, onClose, onSave, origemGoogle = false }) {
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="client-modal client-form-modal agenda-modal">
@@ -87,12 +89,16 @@ function ModalAgenda({ titulo, form, setForm, clientes, funcionarios, salvando, 
           <button className="modal-close" onClick={onClose} type="button">×</button>
         </div>
 
+        {origemGoogle && <p className="agenda-google-edit-notice" role="status">
+          Evento original do Google Calendar: as alterações serão sincronizadas no mesmo compromisso, sem duplicação.
+          Eventos de dia inteiro preservam a duração original.
+        </p>}
         <div className="agenda-form-grid">
           <Campo label="Título" full>
             <input autoFocus value={form.TITULO} onChange={(e) => setForm({ ...form, TITULO: e.target.value })} placeholder="Ex.: Reunião de acompanhamento" />
           </Campo>
 
-          <Campo label="Tipo de compromisso">
+          {!origemGoogle && <>          <Campo label="Tipo de compromisso">
             <select value={form.TIPO_EVENTO} onChange={(e) => setForm({ ...form, TIPO_EVENTO: e.target.value })}>
               <option value="REUNIAO">Reunião</option>
               <option value="MENTORIA">Mentoria</option>
@@ -102,41 +108,43 @@ function ModalAgenda({ titulo, form, setForm, clientes, funcionarios, salvando, 
               <option value="TREINAMENTO">Treinamento</option>
               <option value="OUTRO">Outro</option>
             </select>
-          </Campo>
+          </Campo></>}
 
-          <Campo label="Status">
+          {!origemGoogle && <>          <Campo label="Status">
             <select value={form.STATUS} onChange={(e) => setForm({ ...form, STATUS: e.target.value })}>
               <option value="AGENDADO">Agendado</option>
               <option value="CONFIRMADO">Confirmado</option>
               <option value="REALIZADO">Realizado</option>
             </select>
-          </Campo>
+          </Campo></>}
 
           <Campo label="Data">
             <input type="date" value={form.DATA} onChange={(e) => setForm({ ...form, DATA: e.target.value })} />
           </Campo>
 
-          <Campo label="Hora início">
+          {origemGoogle && form.DIA_INTEIRO
+            ? <div className="agenda-all-day-note">Compromisso de dia inteiro — sem alteração de horário.</div>
+            : <>          <Campo label="Hora início">
             <input type="time" value={String(form.HORA_INICIO || '').slice(0, 5)} onChange={(e) => setForm({ ...form, HORA_INICIO: e.target.value })} />
           </Campo>
 
           <Campo label="Hora fim">
             <input type="time" value={String(form.HORA_FIM || '').slice(0, 5)} onChange={(e) => setForm({ ...form, HORA_FIM: e.target.value })} />
-          </Campo>
+          </Campo></>}
 
-          <Campo label="Cliente">
+          {!origemGoogle && <>          <Campo label="Cliente">
             <select value={form.ID_CLIENTE || ''} onChange={(e) => setForm({ ...form, ID_CLIENTE: e.target.value })}>
               <option value="">Sem cliente vinculado</option>
               {clientes.map((c) => <option key={c.ID_CLIENTE} value={c.ID_CLIENTE}>{c.NOME_COMPLETO}</option>)}
             </select>
-          </Campo>
+          </Campo></>}
 
-          <Campo label="Responsável">
+          {!origemGoogle && <>          <Campo label="Responsável">
             <select value={form.ID_FUNCIONARIO || ''} onChange={(e) => setForm({ ...form, ID_FUNCIONARIO: e.target.value })}>
               <option value="">Sem responsável vinculado</option>
               {funcionarios.map((f) => <option key={f.FUNCIONARIO_ID} value={f.FUNCIONARIO_ID}>{f.NOME_COMPLETO}</option>)}
             </select>
-          </Campo>
+          </Campo></>}
 
           <Campo label="Local" full>
             <input value={form.LOCAL || ''} onChange={(e) => setForm({ ...form, LOCAL: e.target.value })} placeholder="Presencial, Google Meet, endereço..." />
@@ -161,6 +169,8 @@ function ModalAgenda({ titulo, form, setForm, clientes, funcionarios, salvando, 
 }
 
 export default function AgendaPage() {
+  const { user } = useAuth()
+  const gestor = ['ADMINISTRADOR','GESTOR'].includes(String(user?.perfil || '').toUpperCase())
   const [dados, setDados] = useState({ agenda: { eventos: [], periodoDias: 30 }, clientes: [], funcionarios: [] })
   const [google, setGoogle] = useState(null)
   const [periodoDias, setPeriodoDias] = useState(30)
@@ -171,6 +181,7 @@ export default function AgendaPage() {
   const [modal, setModal] = useState('')
   const [form, setForm] = useState({ ...formVazio })
   const [editandoId, setEditandoId] = useState('')
+  const [editandoGoogle, setEditandoGoogle] = useState(false)
   const [salvando, setSalvando] = useState(false)
 
   const eventos = Array.isArray(dados?.agenda?.eventos) ? dados.agenda.eventos : []
@@ -217,13 +228,16 @@ export default function AgendaPage() {
 
   function novo() {
     setEditandoId('')
+    setEditandoGoogle(false)
     setForm({ ...formVazio, DATA: hoje })
     setErro(''); setSucesso(''); setModal('form')
   }
 
   function editar(e) {
-    if (!eventoLocal(e)) return
-    setEditandoId(eventoId(e))
+    const local = eventoLocal(e)
+    if (!local && !gestor) return
+    setEditandoGoogle(!local)
+    setEditandoId(local ? eventoId(e) : e.GOOGLE_EVENT_ID)
     setForm({
       ...formVazio,
       ...e,
@@ -240,9 +254,11 @@ export default function AgendaPage() {
 
     setSalvando(true); setErro(''); setSucesso('')
     try {
-      const r = editandoId
-        ? await atualizarCompromissoAgenda(editandoId, form)
-        : await criarCompromissoAgenda(form)
+      const r = editandoGoogle
+        ? await atualizarEventoGoogleAgenda(editandoId, form)
+        : editandoId
+          ? await atualizarCompromissoAgenda(editandoId, form)
+          : await criarCompromissoAgenda(form)
       setModal('')
       setSucesso(r?.mensagem || (editandoId ? 'Compromisso atualizado.' : 'Compromisso criado.'))
       await carregar(periodoDias)
@@ -339,7 +355,7 @@ export default function AgendaPage() {
                   const funcionario = nomePorId(funcionarios, e.ID_FUNCIONARIO, 'FUNCIONARIO_ID')
                   return (
                     <tr key={eventoId(e) || `${e.DATA}-${e.HORA_INICIO}-${i}`}>
-                      <td className="agenda-date-cell"><strong>{dataBR(e.DATA)}</strong><small>{hora(e.HORA_INICIO)}{e.HORA_FIM ? ` – ${hora(e.HORA_FIM)}` : ''}</small></td>
+                      <td className="agenda-date-cell"><strong>{dataBR(e.DATA)}</strong><small>{e.DIA_INTEIRO ? 'Dia inteiro' : hora(e.HORA_INICIO)}{!e.DIA_INTEIRO && e.HORA_FIM ? ` – ${hora(e.HORA_FIM)}` : ''}</small></td>
                       <td><strong>{texto(e.TITULO)}</strong><small>{texto(e.TIPO_EVENTO, '')}</small></td>
                       <td>{texto(cliente)}</td>
                       <td>{texto(funcionario)}</td>
@@ -351,6 +367,10 @@ export default function AgendaPage() {
                           <div className="agenda-row-actions">
                             <button type="button" onClick={() => editar(e)}>Editar</button>
                             <button type="button" className="danger" onClick={() => cancelar(e)}>Cancelar</button>
+                          </div>
+                        ) : gestor ? (
+                          <div className="agenda-row-actions">
+                            <button type="button" onClick={() => editar(e)}>Editar no Google</button>
                           </div>
                         ) : <small className="agenda-readonly">Somente leitura</small>}
                       </td>
@@ -373,6 +393,7 @@ export default function AgendaPage() {
           salvando={salvando}
           onClose={() => setModal('')}
           onSave={salvar}
+          origemGoogle={editandoGoogle}
         />
       )}
     </div>
