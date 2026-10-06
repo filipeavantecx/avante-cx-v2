@@ -322,6 +322,13 @@ export async function atualizarCompromissoAgenda(id, dados) {
   })
 }
 
+export async function atualizarEventoGoogleAgenda(id, dados) {
+  return apiFetch(`/crm-agenda/google/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify(dados)
+  })
+}
+
 export async function cancelarCompromissoAgenda(id) {
   return apiFetch(`/crm-agenda/${encodeURIComponent(id)}/cancelar`, {
     method: 'PATCH'
