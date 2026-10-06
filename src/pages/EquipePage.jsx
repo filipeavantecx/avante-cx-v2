@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ClipboardList, Target, Activity, Plus, Pencil, Trash2, RefreshCw, Users, UserRound, BarChart3 } from 'lucide-react'
+import { ClipboardList, Target, Activity, Plus, Pencil, Trash2, RefreshCw, Users, UserRound, BarChart3, MessageSquareText } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import {
   equipeUsuarios,equipeAtividades,equipeResumo,equipeCriar,equipeAtualizar,equipeExcluir,
-  equipeQuestionario,equipeMeuPerfil,equipePerfilSalvar,equipePerfilGeral
+  equipeQuestionario,equipeMeuPerfil,equipePerfilSalvar,equipePerfilGeral,equipeFeedbacks,equipeCriarFeedback
 } from '../services/equipe'
 import './EquipePage.css'
 
@@ -11,6 +11,8 @@ const tipos = { TAREFA:'Tarefa', META:'Meta', ATIVIDADE:'Atividade' }
 const estados = { PENDENTE:'Pendente', EM_ANDAMENTO:'Em andamento', CONCLUIDA:'Concluída', CANCELADA:'Cancelada' }
 const niveis = { BAIXA:'Baixa', MEDIA:'Média', ALTA:'Alta', URGENTE:'Urgente' }
 const dimensoes = { EXECUTOR:'Executor', COMUNICADOR:'Comunicador', ORGANIZADOR:'Organizador', COLABORADOR:'Colaborador' }
+const feedbackTipos = { RECONHECIMENTO:'Reconhecimento', ORIENTACAO:'Orientação', DESENVOLVIMENTO:'Desenvolvimento' }
+const feedbackInicial = {colaboradorId:'',tipo:'RECONHECIMENTO',mensagem:''}
 const formInicial = {titulo:'',descricao:'',tipo:'TAREFA',status:'PENDENTE',prioridade:'MEDIA',percentual:0,responsavelId:'',prazo:''}
 function dia(v){if(!v)return 'Sem prazo';return new Date(String(v).slice(0,10)+'T12:00:00').toLocaleDateString('pt-BR')}
 function Barrinha({valor}){return <div className="eq-bar" aria-label={valor==null?'Sem dados':valor+'%'}><i style={{width:(valor??0)+'%'}}/></div>}
@@ -37,6 +39,10 @@ export default function EquipePage(){
   const [modal,setModal]=useState(null)
   const [form,setForm]=useState(formInicial)
   const [filtro,setFiltro]=useState('TODOS')
+  const [feedbackForm,setFeedbackForm]=useState(feedbackInicial)
+  const [feedbackSelecionado,setFeedbackSelecionado]=useState('')
+  const [feedbacks,setFeedbacks]=useState([])
+  const [feedbackCarregando,setFeedbackCarregando]=useState(false)
   const [ocupado,setOcupado]=useState(false)
   const [erro,setErro]=useState('')
   const [sucesso,setSucesso]=useState('')
@@ -58,6 +64,31 @@ export default function EquipePage(){
     setOcupado(false)
   }
   useEffect(()=>{carregar()},[])
+
+  useEffect(()=>{
+    if(filtro!=='FEEDBACK')return
+    if(gestor && !feedbackSelecionado){setFeedbacks([]);return}
+    let ativo=true
+    setFeedbackCarregando(true)
+    equipeFeedbacks(gestor?feedbackSelecionado:null)
+      .then(r=>{if(ativo)setFeedbacks(r.feedbacks||[])})
+      .catch(e=>{if(ativo)setErro(e.message)})
+      .finally(()=>{if(ativo)setFeedbackCarregando(false)})
+    return()=>{ativo=false}
+  },[filtro,feedbackSelecionado,gestor])
+  async function enviarFeedback(e){
+    e.preventDefault()
+    if(!gestor)return
+    setOcupado(true);setErro('');setSucesso('')
+    try {
+      await equipeCriarFeedback(feedbackForm)
+      setFeedbackSelecionado(feedbackForm.colaboradorId)
+      const r=await equipeFeedbacks(feedbackForm.colaboradorId)
+      setFeedbacks(r.feedbacks||[])
+      setFeedbackForm(p=>({...p,mensagem:''}))
+      setSucesso('Feedback individual registrado com sucesso.')
+    }catch(e){setErro(e.message)}finally{setOcupado(false)}
+  }
   const filtradas=useMemo(()=>atividades.filter(a=>filtro==='TODOS'||a.tipo===filtro),[atividades,filtro])
   function abrir(a){setForm(a?{
     titulo:a.titulo,descricao:a.descricao||'',tipo:a.tipo,status:a.status,prioridade:a.prioridade,
@@ -104,7 +135,48 @@ export default function EquipePage(){
         <article><span>Progresso médio</span><strong>{resumo.progresso_medio==null?'—':resumo.progresso_medio+'%'}</strong><Barrinha valor={Number(resumo.progresso_medio)||0}/></article>
       </div>
       <div className="eq-section-title"><div><span>ACOMPANHAMENTO</span><h2>Atividades da equipe</h2><p>{gestor?'Visualize e administre tarefas, metas e entregas de toda a equipe.':'Visualize e gerencie somente suas próprias tarefas, metas e entregas.'}</p></div><button className="eq-primary" onClick={()=>abrir(null)}><Plus size={17}/> Nova atividade</button></div>
-      <div className="eq-filters">{[['TODOS','Todos'],...Object.entries(tipos)].map(([v,l])=><button key={v} className={filtro===v?'active':''} onClick={()=>setFiltro(v)}>{l}</button>)}</div>
+      <div className="eq-filters">{[['TODOS','Todos'],...Object.entries(tipos),['FEEDBACK','Feedback da gestão']].map(([v,l])=><button key={v} className={filtro===v?'active':''} onClick={()=>{setFiltro(v);setErro('')}}>{l}</button>)}</div>
+      {filtro==='FEEDBACK'&&<div className="eq-feedback-area">
+        {gestor&&<section className="eq-card"><span className="eyebrow pink">GESTÃO DE PESSOAS</span><h2>Registrar feedback individual</h2>
+          <p>O registro será exibido apenas para a gestão e para o colaborador selecionado.</p>
+          <form className="eq-feedback-form" onSubmit={enviarFeedback}>
+            <label>Colaborador
+              <select required value={feedbackForm.colaboradorId} onChange={e=>setFeedbackForm(p=>({...p,colaboradorId:e.target.value}))}>
+                <option value="">Selecione um colaborador</option>
+                {usuarios.map(u=><option key={u.id} value={u.id}>{u.nome}</option>)}
+              </select>
+            </label>
+            <label>Tipo de feedback
+              <select value={feedbackForm.tipo} onChange={e=>setFeedbackForm(p=>({...p,tipo:e.target.value}))}>
+                {Object.entries(feedbackTipos).map(([v,l])=><option key={v} value={v}>{l}</option>)}
+              </select>
+            </label>
+            <label className="wide">Feedback da gestão
+              <textarea required minLength={10} maxLength={4000} rows={5} placeholder="Descreva pontos positivos, orientações ou oportunidades de desenvolvimento..." value={feedbackForm.mensagem} onChange={e=>setFeedbackForm(p=>({...p,mensagem:e.target.value}))}/>
+              <small>Entre 10 e 4.000 caracteres. Use uma linguagem profissional e objetiva.</small>
+            </label>
+            <button type="submit" disabled={ocupado||!feedbackForm.colaboradorId||feedbackForm.mensagem.trim().length<10} className="eq-primary">Registrar feedback</button>
+          </form>
+        </section>}
+        <section className="eq-card">
+          <span className="eyebrow pink">ACOMPANHAMENTO</span>
+          <h2>{gestor?'Histórico por colaborador':'Meus feedbacks'}</h2>
+          {gestor&&<label className="eq-feedback-select">Selecionar colaborador para consultar o histórico
+            <select value={feedbackSelecionado} onChange={e=>setFeedbackSelecionado(e.target.value)}>
+              <option value="">Selecione um colaborador</option>
+              {usuarios.map(u=><option key={u.id} value={u.id}>{u.nome}</option>)}
+            </select>
+          </label>}
+          {feedbackCarregando?<div className="eq-empty">Carregando feedbacks...</div>
+          :gestor&&!feedbackSelecionado?<div className="eq-empty">Selecione um colaborador para visualizar seu histórico.</div>
+          :feedbacks.length? <div className="eq-feedback-list">{feedbacks.map(f=><article key={f.id}>
+            <div><strong>{feedbackTipos[f.tipo]||f.tipo}</strong><span>{new Date(f.criado_em).toLocaleString('pt-BR')}</span></div>
+            <p>{f.mensagem}</p><small>Registrado por: {f.gestor_nome}</small>
+          </article>)}</div>
+          :<div className="eq-empty">Nenhum feedback registrado para este colaborador.</div>}
+        </section>
+      </div>}
+      {filtro!=='FEEDBACK'&&
       <div className="eq-list">
         {filtradas.map(a=><article className="eq-item" key={a.id}>
           <div className="eq-item-main">
@@ -115,7 +187,7 @@ export default function EquipePage(){
           <div className="eq-item-side"><strong>{a.percentual}%</strong><Barrinha valor={a.percentual}/>{podeEditar(a)&&<div className="eq-item-actions"><button onClick={()=>abrir(a)} aria-label={'Editar '+a.titulo}><Pencil size={15}/></button><button onClick={()=>excluir(a)} aria-label={'Excluir '+a.titulo}><Trash2 size={15}/></button></div>}</div>
         </article>)}
         {!filtradas.length&&<div className="eq-empty">Nenhum registro encontrado. Use “Nova atividade” para começar.</div>}
-      </div>
+      </div>}
     </>}
     {aba==='perfil'&&<div className="eq-profile-grid">
       <section className="eq-card"><span className="eyebrow pink">PERFIL COMPORTAMENTAL</span><h2>Meu dashboard</h2><p>Veja suas preferências de trabalho a partir das suas próprias respostas.</p>{meu?<><GraficoPerfil scores={meu.pontuacoes}/><small className="eq-caption">Respondido em {new Date(meu.respondido_em).toLocaleDateString('pt-BR')}. Você pode responder novamente para atualizar o resultado.</small></>:<div className="eq-empty">Você ainda não respondeu ao questionário.</div>}</section>
