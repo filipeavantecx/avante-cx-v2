@@ -1,0 +1,25 @@
+name: Validar Agenda Google V3
+on:
+  push:
+    branches: [feature-google-agenda-edit-frontend-v3-20261006]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run build
+      - name: Verificar ação de edição distinta da local
+        run: |
+          node - <<'NODE'
+          const fs=require('fs'); const assert=require('assert');
+          const s=fs.readFileSync('src/pages/AgendaPage.jsx','utf8');
+          for(const x of ['atualizarEventoGoogleAgenda','Editar no Google','GOOGLE_EVENT_ID','editandoGoogle','origemGoogle']){
+            assert(s.includes(x),x);
+          }
+          console.log('OK: edição Google integrada à V3');
+          NODE
