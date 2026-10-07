@@ -31,7 +31,8 @@ import {
   BriefcaseBusiness,
   UserRoundCog,
   SlidersHorizontal,
-  ContactRound as TalentIcon
+  ContactRound as TalentIcon,
+  ShoppingBag
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
@@ -62,6 +63,7 @@ const menu = [
   ['/chat', 'Chat', MessageCircle, 'PODE_CHAT'],
   ['/whatsapp', 'WhatsApp', MessageCircle, 'PODE_WHATSAPP'],
   ['/financeiro', 'Financeiro', CircleDollarSign, 'PODE_FINANCEIRO'],
+  ['/financeiro/hotmart', 'Hotmart', ShoppingBag, 'PODE_FINANCEIRO'],
   ['/comissoes', 'Comissões', BadgeDollarSign, 'PODE_FINANCEIRO'],
   ['/catalogo', 'Produtos / Serviços', PackageOpen, 'PODE_PRODUTOS'],
   ['/funcionarios', 'Funcionários', UsersRound, 'PODE_FUNCIONARIOS'],
@@ -81,7 +83,7 @@ const menu = [
 const gruposMenu = [
   { id:'comercial', titulo:'Clientes e Comercial', Icon:BriefcaseBusiness, rotas:['/clientes','/clientes-fotos','/portal-clientes','/cliente-360','/funil','/jornada','/catalogo'] },
   { id:'rotina', titulo:'Rotina e Comunicação', Icon:CalendarDays, rotas:['/agenda','/aniversariantes','/chat','/whatsapp','/equipe'] },
-  { id:'financeiro', titulo:'Financeiro e Resultados', Icon:CircleDollarSign, rotas:['/financeiro','/comissoes','/relatorios','/metas'] },
+  { id:'financeiro', titulo:'Financeiro e Resultados', Icon:CircleDollarSign, rotas:['/financeiro','/financeiro/hotmart','/comissoes','/relatorios','/metas'] },
   { id:'pessoas', titulo:'Equipe e Ponto', Icon:UserRoundCog, rotas:['/funcionarios','/rh','/ponto','/ponto-avante'] },
   { id:'sistema', titulo:'Gestão e Sistema', Icon:SlidersHorizontal, rotas:['/avante-ia','/usuarios','/platform-2027','/auditoria','/seguranca','/configuracoes'] }
 ]
