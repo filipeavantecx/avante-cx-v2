@@ -200,6 +200,23 @@ export default function RhPage(){
   try{await apiFetch('/rh/vagas/'+vagaAtual.id+'/candidaturas',{method:'POST',body:JSON.stringify({candidato_id:Number(selecionado)})});setSelecionado('');await abrirVaga(vagaAtual)}
   catch(e){setErro(e.message)}finally{setBusy(false)}
  }
+ function editarCandidatoFunil(c){
+  const candidato=candidatos.find(x=>String(x.id)===String(c.candidato_id))
+  if(!candidato)return setErro('Não foi possível localizar o cadastro completo deste candidato.')
+  editar(candidato)
+ }
+ async function excluirCandidatoFunil(c){
+  const candidato=candidatos.find(x=>String(x.id)===String(c.candidato_id))
+  if(!candidato)return setErro('Não foi possível localizar o cadastro completo deste candidato.')
+  if(!window.confirm('Excluir o candidato '+candidato.nome+' do Banco de Talentos? Ele também deixará de aparecer nas vagas em que estiver vinculado.'))return
+  setBusy(true);setErro('')
+  try{
+   await apiFetch('/rh/candidatos/'+candidato.id,{method:'DELETE'})
+   setAviso('Candidato excluído do Banco de Talentos.')
+   await carregar()
+   if(vagaAtual)await abrirVaga(vagaAtual)
+  }catch(e){setErro(e.message)}finally{setBusy(false)}
+ }
  async function etapa(c,valor){
   setBusy(true);setErro('')
   try{await apiFetch('/rh/candidaturas/'+c.id,{method:'PATCH',body:JSON.stringify({etapa:valor,observacoes:c.observacoes||''})});await abrirVaga(vagaAtual)}
@@ -262,7 +279,7 @@ export default function RhPage(){
    <div style={{display:'flex',gap:9,flexWrap:'wrap',alignItems:'end',marginBottom:20}}>
     <Field label="Adicionar candidato"><select value={selecionado} onChange={e=>setSelecionado(e.target.value)}><option value="">Selecione no banco</option>{candidatos.map(c=><option value={c.id} key={c.id}>{c.nome} — {c.profissao}</option>)}</select></Field><button style={rosa} disabled={!selecionado||busy} onClick={incluir}>Adicionar à vaga</button>
    </div>
-   <div style={{display:'grid',gap:10}}>{candidaturas.map(c=><article key={c.id} style={card}><strong>{c.nome}</strong><p>{c.profissao} · {c.cidade}</p><Field label="Etapa atual"><select disabled={busy} value={c.etapa} onChange={e=>etapa(c,e.target.value)}>{etapas.map(x=><option key={x}>{x}</option>)}</select></Field><small>Atualizado: {date(c.atualizado_em)}</small><div style={{display:'grid',gap:10,marginTop:12}}><Field label="Anotações da seleção"><textarea rows={2} value={notas[c.id]??c.observacoes??''} onChange={e=>setNotas(v=>({...v,[c.id]:e.target.value}))}/></Field><Field label="Data e horário da entrevista"><input type="datetime-local" value={datas[c.id]??(c.entrevista_em?new Date(new Date(c.entrevista_em).getTime()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16):'')} onChange={e=>setDatas(v=>({...v,[c.id]:e.target.value}))}/></Field><button style={btn} disabled={busy} onClick={()=>salvarNota(c)}>Salvar notas e entrevista</button></div></article>)}</div>
+   <div style={{display:'grid',gap:10}}>{candidaturas.map(c=><article key={c.id} style={card}><div style={{display:'flex',justifyContent:'space-between',gap:12,alignItems:'flex-start',flexWrap:'wrap'}}><div><strong>{c.nome}</strong><p>{c.profissao} · {c.cidade}</p></div><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button type="button" style={btn} disabled={busy} onClick={()=>editarCandidatoFunil(c)}>Editar candidato</button><button type="button" style={{...btn,color:'#b42318',borderColor:'#f1c8c4'}} disabled={busy} onClick={()=>excluirCandidatoFunil(c)}>Excluir candidato</button></div></div><Field label="Etapa atual"><select disabled={busy} value={c.etapa} onChange={e=>etapa(c,e.target.value)}>{etapas.map(x=><option key={x}>{x}</option>)}</select></Field><small>Atualizado: {date(c.atualizado_em)}</small><div style={{display:'grid',gap:10,marginTop:12}}><Field label="Anotações da seleção"><textarea rows={2} value={notas[c.id]??c.observacoes??''} onChange={e=>setNotas(v=>({...v,[c.id]:e.target.value}))}/></Field><Field label="Data e horário da entrevista"><input type="datetime-local" value={datas[c.id]??(c.entrevista_em?new Date(new Date(c.entrevista_em).getTime()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16):'')} onChange={e=>setDatas(v=>({...v,[c.id]:e.target.value}))}/></Field><button style={btn} disabled={busy} onClick={()=>salvarNota(c)}>Salvar notas e entrevista</button></div></article>)}</div>
    {!candidaturas.length&&<p>Nenhum candidato incluído nesta vaga.</p>}
   </section>}
   {modal==='candidato'&&<Modal title={form.id?'Editar candidato':'Novo candidato'} close={()=>setModal('')}>
