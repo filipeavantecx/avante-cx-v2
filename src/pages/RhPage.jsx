@@ -120,7 +120,24 @@ export default function RhPage(){
  async function salvarVaga(){
   if(!vagaForm.titulo.trim()||!vagaForm.empresa.trim())return setErro('Informe título e empresa.')
   setBusy(true);setErro('')
-  try{await apiFetch('/rh/vagas',{method:'POST',body:JSON.stringify(vagaForm)});setModal('');setAviso('Vaga criada.');await carregar()}catch(e){setErro(e.message)}finally{setBusy(false)}
+  try{
+   const editando=!!vagaForm.id
+   await apiFetch(editando?'/rh/vagas/'+vagaForm.id:'/rh/vagas',{method:editando?'PATCH':'POST',body:JSON.stringify(vagaForm)})
+   setModal('');setAviso(editando?'Vaga atualizada.':'Vaga criada.');await carregar()
+  }catch(e){setErro(e.message)}finally{setBusy(false)}
+ }
+ function editarVaga(v){
+  setVagaForm({id:v.id,titulo:v.titulo||'',empresa:v.empresa||'',cidade:v.cidade||'',descricao:v.descricao||'',requisitos:v.requisitos||'',status:v.status||'ABERTA'})
+  setErro('');setModal('vaga')
+ }
+ async function excluirVaga(v){
+  if(!window.confirm('Excluir a vaga "'+v.titulo+'"? As candidaturas vinculadas a ela também serão removidas.'))return
+  setBusy(true);setErro('')
+  try{
+   await apiFetch('/rh/vagas/'+v.id,{method:'DELETE'})
+   if(vagaAtual?.id===v.id){setVagaAtual(null);setCandidaturas([]);setAba('vagas')}
+   setAviso('Vaga excluída.');await carregar()
+  }catch(e){setErro(e.message)}finally{setBusy(false)}
  }
  async function abrirVaga(v){
   setVagaAtual(v);setAba('funil');setErro('')
@@ -235,10 +252,10 @@ export default function RhPage(){
    {documento&&<PdfPreview documento={documento} onClose={fecharDocumento}/>}
 
   </section>}
-  {aba==='vagas'&&<section style={card}><div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap'}}><h2>Vagas</h2><button style={rosa} onClick={()=>{setVagaForm({titulo:'',empresa:'',cidade:'',descricao:'',requisitos:''});setModal('vaga')}}>+ Nova vaga</button></div>
+  {aba==='vagas'&&<section style={card}><div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap'}}><h2>Vagas</h2><button style={rosa} onClick={()=>{setVagaForm({titulo:'',empresa:'',cidade:'',descricao:'',requisitos:'',status:'ABERTA'});setErro('');setModal('vaga')}}>+ Nova vaga</button></div>
    <div style={{display:'grid',gap:12}}>{vagas.map(v=><article key={v.id} style={card}>
     <strong style={{fontSize:17}}>{v.titulo}</strong><p>{v.empresa}{v.cidade?' · '+v.cidade:''}</p><small>{v.requisitos||'Sem requisitos cadastrados'} · {v.candidaturas} candidatura(s)</small>
-    <div style={{display:'flex',gap:10,alignItems:'center',marginTop:12}}><button style={rosa} onClick={()=>abrirVaga(v)}>Abrir funil</button><button style={btn} onClick={()=>navigator.clipboard.writeText(publicLink+'?vaga='+v.id).then(()=>setAviso('Link da vaga copiado.')).catch(()=>setErro('Não foi possível copiar.'))}>Copiar link da vaga</button><select disabled={busy} value={v.status} onChange={async e=>{try{await apiFetch('/rh/vagas/'+v.id,{method:'PATCH',body:JSON.stringify({status:e.target.value})});await carregar()}catch(err){setErro(err.message)}}}>{['ABERTA','PAUSADA','ENCERRADA'].map(x=><option key={x}>{x}</option>)}</select></div>
+    <div style={{display:'flex',gap:10,alignItems:'center',marginTop:12,flexWrap:'wrap'}}><button style={rosa} onClick={()=>abrirVaga(v)}>Abrir funil</button><button style={btn} onClick={()=>navigator.clipboard.writeText(publicLink+'?vaga='+v.id).then(()=>setAviso('Link da vaga copiado.')).catch(()=>setErro('Não foi possível copiar.'))}>Copiar link da vaga</button><button style={btn} disabled={busy} onClick={()=>editarVaga(v)}>Editar vaga</button><button style={{...btn,color:'#b42318',borderColor:'#f1c8c4'}} disabled={busy} onClick={()=>excluirVaga(v)}>Excluir vaga</button><select disabled={busy} value={v.status} onChange={async e=>{try{await apiFetch('/rh/vagas/'+v.id,{method:'PATCH',body:JSON.stringify({status:e.target.value})});await carregar()}catch(err){setErro(err.message)}}}>{['ABERTA','PAUSADA','ENCERRADA'].map(x=><option key={x}>{x}</option>)}</select></div>
    </article>)}</div>
   </section>}
   {aba==='funil'&&vagaAtual&&<section style={card}><h2>{vagaAtual.titulo} · {vagaAtual.empresa}</h2>
@@ -258,8 +275,8 @@ export default function RhPage(){
    <p style={{fontSize:12,color:'#7c6973'}}>Registre apenas dados profissionais necessários. O candidato deve poder solicitar atualização ou exclusão.</p>
    <button style={rosa} disabled={busy} onClick={salvarCandidato}>{busy?'Salvando...':'Salvar candidato'}</button>
   </Modal>}
-  {modal==='vaga'&&<Modal title="Nova vaga" close={()=>setModal('')}>
-   <div style={{display:'grid',gap:12}}>{Object.entries({titulo:'Título da vaga',empresa:'Empresa',cidade:'Cidade'}).map(([k,l])=><Field key={k} label={l}><input value={vagaForm[k]} onChange={e=>setVagaForm({...vagaForm,[k]:e.target.value})}/></Field>)}{Object.entries({descricao:'Descrição',requisitos:'Requisitos'}).map(([k,l])=><Field key={k} label={l}><textarea value={vagaForm[k]} rows={3} onChange={e=>setVagaForm({...vagaForm,[k]:e.target.value})}/></Field>)}<button style={rosa} disabled={busy} onClick={salvarVaga}>Salvar vaga</button></div>
+  {modal==='vaga'&&<Modal title={vagaForm.id?'Editar vaga':'Nova vaga'} close={()=>setModal('')}>
+   <div style={{display:'grid',gap:12}}>{Object.entries({titulo:'Título da vaga',empresa:'Empresa',cidade:'Cidade'}).map(([k,l])=><Field key={k} label={l}><input value={vagaForm[k]||''} onChange={e=>setVagaForm({...vagaForm,[k]:e.target.value})}/></Field>)}{Object.entries({descricao:'Descrição',requisitos:'Requisitos'}).map(([k,l])=><Field key={k} label={l}><textarea value={vagaForm[k]||''} rows={3} onChange={e=>setVagaForm({...vagaForm,[k]:e.target.value})}/></Field>)}<button style={rosa} disabled={busy} onClick={salvarVaga}>{busy?'Salvando...':vagaForm.id?'Salvar alterações':'Salvar vaga'}</button></div>
   </Modal>}
  </div>
 }
