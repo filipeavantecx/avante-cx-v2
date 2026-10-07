@@ -22,7 +22,8 @@ import {
   statusGoogleAgenda,
   meCrm,
   statusMfaCrm,
-  alterarMfaCrm
+  alterarMfaCrm,
+  apiFetch
 } from '../services/api'
 
 const rotulos={
@@ -48,7 +49,7 @@ function InfoItem({label,value,accent=false}) {
 
 export default function ConfiguracoesPage(){
   const nav=useNavigate()
-  const [d,setD]=useState({status:null,bancos:[],google:null,me:null,mfa:null})
+  const [d,setD]=useState({status:null,bancos:[],google:null,me:null,mfa:null,hotmart:null})
   const [erro,setErro]=useState('')
   const [teste,setTeste]=useState('')
   const [loading,setLoading]=useState(false)
@@ -57,14 +58,15 @@ export default function ConfiguracoesPage(){
     try{
       setLoading(true)
       setErro('')
-      const [status,bancos,google,me,mfa]=await Promise.all([
+      const [status,bancos,google,me,mfa,hotmart]=await Promise.all([
         statusConfiguracaoCrm(),
         listarBancosFinanceiro().catch(()=>({bancos:[]})),
         statusGoogleAgenda().catch(()=>null),
         meCrm().catch(()=>null),
-        statusMfaCrm().catch(()=>null)
+        statusMfaCrm().catch(()=>null),
+        apiFetch('/integracoes/hotmart/status').catch(()=>null)
       ])
-      setD({status,bancos:bancos.bancos||bancos.itens||[],google,me,mfa})
+      setD({status,bancos:bancos.bancos||bancos.itens||[],google,me,mfa,hotmart})
     }catch(e){
       setErro(e.message)
     }finally{
@@ -207,6 +209,36 @@ export default function ConfiguracoesPage(){
           <button className="btn-secondary full settings-card-action" onClick={()=>nav('/agenda')}>
             Abrir Google Agenda no sistema
           </button>
+        </article>
+
+        <article className="panel settings-card-v3">
+          <div className="settings-card-heading">
+            <span className="settings-icon-box"><Activity size={20}/></span>
+            <div><span className="eyebrow pink">HOTMART</span><h2>Vendas e clientes</h2></div>
+          </div>
+          <div className="integration-card-v3">
+            <span className={d.hotmart?.conectado?'integration-dot ok':'integration-dot warn'} />
+            <div>
+              <strong>{d.hotmart?.conectado?'Conectada':'Aguardando credenciais'}</strong>
+              <span>{d.hotmart?.conectado?'Webhook e API preparados para sincronização.':'Cadastre as credenciais Developers e o Hottok para ativar.'}</span>
+            </div>
+          </div>
+          <div className="settings-info-grid" style={{marginTop:14}}>
+            <InfoItem label="Eventos recebidos" value={String(d.hotmart?.eventos||0)}/>
+            <InfoItem label="Vendas registradas" value={String(d.hotmart?.vendas||0)}/>
+            <InfoItem label="Compras aprovadas" value={String(d.hotmart?.aprovadas||0)}/>
+          </div>
+          <div style={{display:'grid',gap:8,marginTop:14}}>
+            <button className="btn-secondary full settings-card-action" onClick={async()=>{
+              try{
+                setTeste('Testando conexão com a Hotmart...')
+                const r=await apiFetch('/integracoes/hotmart/testar',{method:'POST'})
+                setTeste('Hotmart conectada. Token válido por '+String(r.expires_in||'—')+' segundos.')
+                await load()
+              }catch(e){setTeste(e.message)}
+            }}>Testar conexão Hotmart</button>
+            {d.hotmart?.webhook_url&&<button className="btn-secondary full settings-card-action" onClick={()=>navigator.clipboard.writeText(d.hotmart.webhook_url).then(()=>setTeste('URL do Webhook Hotmart copiada.')).catch(()=>setTeste('Não foi possível copiar a URL.'))}>Copiar URL do Webhook</button>}
+          </div>
         </article>
       </div>
 
