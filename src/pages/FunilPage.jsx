@@ -3,7 +3,7 @@ import { RefreshCw, Search, TrendingUp, GripVertical, Plus, X, Paperclip, Upload
 import { listarClientes, dashboardCrm, atualizarEtapaFunil, criarCliente, listarAnexosCliente, anexarArquivoFunil, baixarAnexoCliente, excluirAnexoCliente } from '../services/api'
 
 const pickList=(r,keys)=>{for(const k of keys)if(Array.isArray(r?.[k]))return r[k];return []}
-const etapas=['LEAD','CONTATO','DIAGNÓSTICO','PROPOSTA','NEGOCIAÇÃO','FECHADO']
+const etapas=['LEAD','CONTATO','DIAGNÓSTICO','PROPOSTA','NEGOCIAÇÃO','FOLLOW UP 7 DIAS','FOLLOW UP 15 DIAS','FOLLOW UP 30 DIAS','FECHADO']
 
 function nomeCliente(c={}){
   return String(
@@ -44,6 +44,9 @@ function etapaCliente(c={}){
   if(raw.includes('CONTAT'))return 'CONTATO'
   if(raw.includes('DIAGN'))return 'DIAGNÓSTICO'
   if(raw.includes('PROPOST'))return 'PROPOSTA'
+  if(raw.includes('FOLLOW') && raw.includes('30'))return 'FOLLOW UP 30 DIAS'
+  if(raw.includes('FOLLOW') && raw.includes('15'))return 'FOLLOW UP 15 DIAS'
+  if(raw.includes('FOLLOW') && raw.includes('7'))return 'FOLLOW UP 7 DIAS'
   if(raw.includes('NEGOC'))return 'NEGOCIAÇÃO'
   if(['ATIVO','CLIENTE','FECHADO','GANHO','CONTRATO'].some(x=>raw.includes(x)))return 'FECHADO'
   return 'LEAD'
