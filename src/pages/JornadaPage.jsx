@@ -231,7 +231,6 @@ export default function JornadaPage() {
         setClientes(Array.isArray(r?.clientes) ? r.clientes : [])
       } catch (e) { setErro(e?.message || 'Não foi possível carregar os clientes.') }
       finally { setLoadingClientes(false) }
-    }
   }
   useEffect(() => { carregarClientes() }, [])
 
