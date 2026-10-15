@@ -277,7 +277,7 @@ export default function JornadaPage() {
     })
     setFasesRegistros(prev=>({...prev,[`${tipo}:${id}`]:fase}))
   }
-  const health = useMemo(() => calcularHealthScore(dados?.metas || []), [dados?.metas])
+  const health = calcularHealthScore(metas)
 
   function abrirNovaMeta() { setMetaForm({ ...metaVazia }); setModal('meta-nova') }
   function abrirEditarMeta(m) { setMetaForm({ ...metaVazia, ...m, DATA_PREVISTA: dataInput(m.DATA_PREVISTA || m.DATA_LIMITE) }); setModal('meta-editar') }
