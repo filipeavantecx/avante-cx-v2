@@ -217,17 +217,23 @@ export default function JornadaPage() {
   const [materialArquivo, setMaterialArquivo] = useState(null)
   const [resumoForm, setResumoForm] = useState({ etapa_jornada: '', objetivo_principal: '', meta_principal: '', mentor_consultor: '', proxima_sessao: '' })
 
-  useEffect(() => {
-    async function carregar() {
+  async function carregarClientes() {
       setLoadingClientes(true); setErro('')
       try {
-        const r = await listarClientes()
+        let r
+        for (let tentativa = 0; tentativa < 3; tentativa++) {
+          try { r = await listarClientes(); break }
+          catch (e) {
+            if (tentativa === 2 || !/failed to fetch|networkerror|network request failed/i.test(String(e?.message || ''))) throw e
+            await new Promise(resolve => setTimeout(resolve, 700 * (tentativa + 1)))
+          }
+        }
         setClientes(Array.isArray(r?.clientes) ? r.clientes : [])
       } catch (e) { setErro(e?.message || 'Não foi possível carregar os clientes.') }
       finally { setLoadingClientes(false) }
     }
-    carregar()
-  }, [])
+  }
+  useEffect(() => { carregarClientes() }, [])
 
   const clientesFiltrados = useMemo(() => {
     const q = busca.trim().toLowerCase()
@@ -253,12 +259,12 @@ export default function JornadaPage() {
       setObservacoes(Array.isArray(obs?.observacoes)?obs.observacoes:[])
       setChatMensagens(Array.isArray(chat?.mensagens)?chat.mensagens:[])
     }
-    catch (e) { setDados(null); setMateriais([]); setObservacoes([]); setChatMensagens([]); setErro(e?.message || 'Não foi possível carregar a jornada.') }
+    catch (e) { setErro(e?.message || 'Não foi possível carregar a jornada. Os registros permanecem salvos; tente atualizar.') }
     finally { setLoading(false) }
   }
 
   function escolherCliente(id) {
-    setClienteId(id); setFase(1); setFasesRegistros({}); setSucesso(''); carregarJornada(id)
+    setClienteId(id); setFase(1); setFasesRegistros({}); setDados(null); setMateriais([]); setObservacoes([]); setChatMensagens([]); setSucesso(''); carregarJornada(id)
   }
 
   const c = dados?.cliente || {}
@@ -469,7 +475,7 @@ export default function JornadaPage() {
         {dados && <button className="secondary-button" onClick={() => carregarJornada()}>Atualizar</button>}
       </div>
 
-      {erro && <div className="api-message error">{erro}</div>}
+      {erro && <div className="api-message error" role="alert" style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,flexWrap:'wrap'}}><span>{erro === 'Failed to fetch' ? 'Falha de conexão com a API. Os dados continuam salvos; verifique a rede e tente novamente.' : erro}</span><button type="button" className="secondary-button" onClick={() => clienteId ? carregarJornada() : carregarClientes()}>Tentar novamente</button></div>}
       {sucesso && <div className="api-message success">{sucesso}</div>}
 
       <div className="journey-layout">
