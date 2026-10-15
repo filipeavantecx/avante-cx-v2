@@ -249,7 +249,7 @@ export default function JornadaPage() {
         listarMateriaisPortalCliente(id).catch(()=>({materiais:[]})),
         apiFetch(`/jornada-observacoes/${encodeURIComponent(id)}`),
         apiFetch(`/portal-admin/clientes/${encodeURIComponent(id)}/chat`).catch(()=>({mensagens:[]})),
-        apiFetch(`/crm-jornada/fases/${encodeURIComponent(id)}`, {cache:"no-store",headers:{"Cache-Control":"no-cache"}})
+        apiFetch(`/crm-jornada/fases/${encodeURIComponent(id)}`, {cache:"no-store"})
       ])
       if (!Array.isArray(fases?.registros)) throw new Error("Não foi possível validar as fases da Jornada. Atualize a página.");
       setFasesRegistros(Object.fromEntries((fases?.registros||[]).map(r=>[`${r.tipo}:${r.registro_id}`, Number(r.fase)])))
