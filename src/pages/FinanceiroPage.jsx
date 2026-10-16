@@ -1,3 +1,4 @@
+import { normalizarBusca } from '../utils/normalizarBusca'
 import { useEffect, useMemo, useState } from 'react'
 import {
   listarContasReceber, criarContaReceber, atualizarContaReceber, cancelarContaReceber, excluirContaReceber,
@@ -248,7 +249,7 @@ export default function FinanceiroPage() {
   function nomeBancoId(id) { const b=bancos.find(x=>String(idBanco(x))===String(id)); return b?nomeBanco(b):'—' }
 
   const filtrados = useMemo(()=>{
-    const q=busca.trim().toLowerCase(); const st=status.toUpperCase()
+    const q=normalizarBusca(busca); const st=status.toUpperCase()
     const origem = aba==='receber'?receber:aba==='pagar'?pagar:fluxo
     return origem.filter(c=>{
       const cs=String(c.status||'').toUpperCase()
@@ -259,7 +260,7 @@ export default function FinanceiroPage() {
       if (dataFim && (!dataRegistro || dataRegistro > dataFim)) return false
 
       if (!q) return true
-      return Object.values(c).map(v=>String(v??'').toLowerCase()).join(' ').includes(q)
+      return Object.values(c).map(v=>normalizarBusca(v)).join(' ').includes(q)
     })
   },[aba,receber,pagar,fluxo,busca,status,dataInicio,dataFim])
 
@@ -288,7 +289,7 @@ export default function FinanceiroPage() {
   const consultaFinanceiraResultado = useMemo(()=>{
     const tipo=consultaFinanceira.tipo
     const origem=tipo==='RECEBER'?receber:tipo==='FLUXO'?fluxo:pagar
-    const q=String(consultaFinanceira.busca||'').trim().toLowerCase()
+    const q=normalizarBusca(consultaFinanceira.busca)
     const itens=origem.filter(item=>{
       const data=String(tipo==='FLUXO'?(item.data||item.criado_em||''):(item.data_vencimento||'')).slice(0,10)
       if(consultaFinanceira.inicio && (!data||data<consultaFinanceira.inicio)) return false
@@ -310,7 +311,7 @@ export default function FinanceiroPage() {
         const haystack=[
           item.descricao,item.fornecedor,item.cliente_nome,item.categoria,item.plano_conta,
           item.forma_pagamento,item.documento,item.observacoes
-        ].map(v=>String(v||'').toLowerCase()).join(' ')
+        ].map(v=>normalizarBusca(v)).join(' ')
         if(!haystack.includes(q)) return false
       }
       return true
