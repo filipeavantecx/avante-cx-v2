@@ -1,3 +1,4 @@
+import { normalizarBusca } from '../utils/normalizarBusca'
 import { useEffect, useMemo, useState } from 'react'
 import {
   carregarAgendaModulo,
@@ -197,13 +198,13 @@ export default function AgendaPage() {
   useEffect(() => { carregar(periodoDias) }, [])
 
   const eventosFiltrados = useMemo(() => {
-    const q = busca.trim().toLowerCase()
+    const q = normalizarBusca(busca.trim())
     if (!q) return eventos
     return eventos.filter((e) => {
       const cliente = nomePorId(clientes, e.ID_CLIENTE, 'ID_CLIENTE')
       const funcionario = nomePorId(funcionarios, e.ID_FUNCIONARIO, 'FUNCIONARIO_ID')
       return [e.TITULO, e.TIPO_EVENTO, e.LOCAL, e.DESCRICAO, e.CONVIDADOS, cliente, funcionario]
-        .map((v) => String(v ?? '').toLowerCase()).join(' ').includes(q)
+        .map((v) => normalizarBusca(v)).join(' ').includes(q)
     })
   }, [eventos, busca, clientes, funcionarios])
 

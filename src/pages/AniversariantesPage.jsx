@@ -1,3 +1,4 @@
+import { normalizarBusca } from '../utils/normalizarBusca'
 import { useEffect, useMemo, useState } from 'react'
 import { CakeSlice, CalendarDays, MessageCircle, RefreshCw, Search } from 'lucide-react'
 import { listarClientes } from '../services/api'
@@ -56,8 +57,8 @@ export default function AniversariantesPage(){
 
   const exibidos=useMemo(()=>{
     let base=filtro==='hoje'?hoje:filtro==='7'?proximos7:filtro==='mes'?doMes:aniversariantes
-    const q=busca.trim().toLowerCase()
-    return q?base.filter(x=>`${x._nome} ${x._telefone}`.toLowerCase().includes(q)):base
+    const q=normalizarBusca(busca.trim())
+    return q?base.filter(x=>normalizarBusca(`${x._nome} ${x._telefone}`).includes(q)):base
   },[filtro,busca,aniversariantes,hoje,proximos7,doMes])
 
   return <div className="birthday-page">

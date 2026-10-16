@@ -1,3 +1,4 @@
+import { normalizarBusca } from '../utils/normalizarBusca'
 import { useEffect, useMemo, useState } from 'react'
 import {
   listarContasReceber, criarContaReceber, atualizarContaReceber, cancelarContaReceber,
@@ -130,7 +131,7 @@ export default function FinanceiroPage() {
   function nomeBancoId(id) { const b=bancos.find(x=>String(idBanco(x))===String(id)); return b?nomeBanco(b):'—' }
 
   const filtrados = useMemo(()=>{
-    const q=busca.trim().toLowerCase(); const st=status.toUpperCase()
+    const q=normalizarBusca(busca.trim()); const st=status.toUpperCase()
     const origem = aba==='receber'?receber:aba==='pagar'?pagar:fluxo
     return origem.filter(c=>{
       const cs=String(c.status||'').toUpperCase()
@@ -141,7 +142,7 @@ export default function FinanceiroPage() {
       if (dataFim && (!dataRegistro || dataRegistro > dataFim)) return false
 
       if (!q) return true
-      return Object.values(c).map(v=>String(v??'').toLowerCase()).join(' ').includes(q)
+      return Object.values(c).map(v=>normalizarBusca(v)).join(' ').includes(q)
     })
   },[aba,receber,pagar,fluxo,busca,status,dataInicio,dataFim])
 

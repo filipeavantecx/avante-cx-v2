@@ -1,3 +1,4 @@
+import { normalizarBusca } from '../utils/normalizarBusca'
 import { useEffect, useMemo, useState } from 'react'
 import {
   listarClientes,
@@ -238,7 +239,7 @@ export default function ClientesPage() {
   }, [])
 
   const clientesFiltrados = useMemo(() => {
-    const termo = busca.trim().toLowerCase()
+    const termo = normalizarBusca(busca.trim())
 
     return clientes.filter((cliente) => {
       const status = statusCliente(cliente)
@@ -262,7 +263,7 @@ export default function ClientesPage() {
         cliente?.produto_servico,
         cliente?.mentor_consultor
       ]
-        .map((v) => String(v ?? '').toLowerCase())
+        .map((v) => normalizarBusca(v))
         .join(' ')
 
       return base.includes(termo)

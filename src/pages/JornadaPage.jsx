@@ -1,3 +1,4 @@
+import { normalizarBusca } from '../utils/normalizarBusca'
 import { useEffect, useMemo, useState } from 'react'
 import {
   listarClientes,
@@ -106,9 +107,9 @@ export default function JornadaPage() {
   }, [])
 
   const clientesFiltrados = useMemo(() => {
-    const q = busca.trim().toLowerCase()
+    const q = normalizarBusca(busca.trim())
     if (!q) return clientes
-    return clientes.filter((c) => [c.nome_completo, c.empresa, c.id_cliente].map((v) => String(v ?? '').toLowerCase()).join(' ').includes(q))
+    return clientes.filter((c) => [c.nome_completo, c.empresa, c.id_cliente].map((v) => normalizarBusca(v)).join(' ').includes(q))
   }, [clientes, busca])
 
   async function carregarJornada(id = clienteId) {
