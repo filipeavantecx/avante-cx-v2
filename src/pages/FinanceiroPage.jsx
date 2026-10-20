@@ -1127,13 +1127,36 @@ export default function FinanceiroPage() {
     } catch(e) { setErro(e?.data?.detalhe || e?.message || 'Falha na operação Banco Inter.') }
   }
 
+  // Catálogo sugerido pelo histórico de contas a pagar, incluindo contas quitadas.
+  // A criação de uma nova conta com um nome inédito o disponibiliza automaticamente.
+  const fornecedoresHistorico = useMemo(() => {
+    const nomes = new Map()
+    for (const conta of pagar) {
+      const nome = String(conta.fornecedor || '').trim().replace(/\s+/g, ' ')
+      if (!nome) continue
+      const chave = nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR')
+      if (!nomes.has(chave)) nomes.set(chave, { nome, contas:0, pagas:0 })
+      const atual = nomes.get(chave)
+      atual.contas++
+      if (String(conta.status || '').toUpperCase() === 'PAGO' || Number(conta.valor_pago || 0) > 0) atual.pagas++
+    }
+    return [...nomes.values()].sort((a,b) => a.nome.localeCompare(b.nome,'pt-BR',{sensitivity:'base'}))
+  }, [pagar])
+  const [mostrarFornecedores, setMostrarFornecedores] = useState(false)
+
   const btnNovo = aba==='receber'?'+ Nova conta a receber':aba==='pagar'?'+ Nova conta a pagar':'+ Novo lançamento'
 
   return <div className="page-shell fin-page">
-    <div className="page-heading fin-heading"><div><p className="eyebrow pink">FINANCEIRO 3.0</p><h1>Financeiro</h1><p>Contas a receber, contas a pagar, fluxo de caixa e Banco Inter conectados à API Node/PostgreSQL.</p></div><div className="fin-head-actions"><button className="secondary-button" onClick={carregar}>Atualizar</button><button className="secondary-button" onClick={abrirBancos}>Bancos / Contas</button><button className="secondary-button" onClick={abrirTransferencia}>Transferir entre contas</button><button className="secondary-button" onClick={abrirConsultaFinanceira}>Consulta / Relatórios</button><button className="secondary-button" onClick={abrirRelatorioPrevisao}>Relatório de previsão</button><button className="secondary-button" onClick={abrirBackup}>Backup do Sistema</button>{aba==='receber'&&<button className="secondary-button" onClick={abrirLoteReceber}>+ Várias parcelas</button>}{aba==='pagar'&&<button className="secondary-button" onClick={abrirLotePagar}>+ Várias contas a pagar</button>}<button className="primary-button" onClick={abrirNovo}>{btnNovo}</button></div></div>
+    <div className="page-heading fin-heading"><div><p className="eyebrow pink">FINANCEIRO 3.0</p><h1>Financeiro</h1><p>Contas a receber, contas a pagar, fluxo de caixa e Banco Inter conectados à API Node/PostgreSQL.</p></div><div className="fin-head-actions"><button className="secondary-button" onClick={carregar}>Atualizar</button><button className="secondary-button" onClick={()=>setMostrarFornecedores(v=>!v)}>Fornecedores ({fornecedoresHistorico.length})</button><button className="secondary-button" onClick={abrirBancos}>Bancos / Contas</button><button className="secondary-button" onClick={abrirTransferencia}>Transferir entre contas</button><button className="secondary-button" onClick={abrirConsultaFinanceira}>Consulta / Relatórios</button><button className="secondary-button" onClick={abrirRelatorioPrevisao}>Relatório de previsão</button><button className="secondary-button" onClick={abrirBackup}>Backup do Sistema</button>{aba==='receber'&&<button className="secondary-button" onClick={abrirLoteReceber}>+ Várias parcelas</button>}{aba==='pagar'&&<button className="secondary-button" onClick={abrirLotePagar}>+ Várias contas a pagar</button>}<button className="primary-button" onClick={abrirNovo}>{btnNovo}</button></div></div>
 
     {erro && <div className="form-message error">{erro}</div>}
     {sucesso && <div className="form-message success">{sucesso}</div>}
+    {mostrarFornecedores && <section className="fin-full" style={{background:'#fff',border:'1px solid #ead5df',borderRadius:14,padding:16,margin:'14px 0'}}>
+      <h3>Fornecedores do histórico financeiro ({fornecedoresHistorico.length})</h3>
+      <p>Lista sem nomes duplicados, construída a partir das contas a pagar já registradas. Novos fornecedores aparecem após salvar a primeira conta em seu nome.</p>
+      <div style={{maxHeight:320,overflowY:'auto'}}>{fornecedoresHistorico.length ? fornecedoresHistorico.map(f=><div key={f.nome} style={{padding:'9px 4px',borderBottom:'1px solid #eee',display:'flex',justifyContent:'space-between',gap:12}}><strong>{f.nome}</strong><span>{f.contas} conta(s) · {f.pagas} com pagamento</span></div>) : <p>Nenhum fornecedor encontrado no histórico de contas a pagar.</p>}</div>
+    </section>}
+
 
 
     <section className="fin-notification-center">
@@ -1214,7 +1237,7 @@ export default function FinanceiroPage() {
     </div>
 
     {(modal==='receber'||modal==='pagar') && <Modal title={`${editId?'Editar':'Nova'} conta a ${modal==='receber'?'receber':'pagar'}`} onClose={()=>setModal('')} onSave={salvar} saving={saving}><div className="fin-form-grid">
-      {modal==='receber' ? <><Field label="Cliente" full><select value={form.cliente_id||form.id_cliente||''} onChange={e=>{const c=clientes.find(x=>String(clienteId(x))===e.target.value);setForm({...form,cliente_id:e.target.value,id_cliente:e.target.value,cliente_nome:c?clienteNome(c):''})}}><option value="">Sem cliente vinculado</option>{clientes.map(c=><option key={clienteId(c)} value={clienteId(c)}>{clienteNome(c)}</option>)}</select></Field></> : <Field label="Fornecedor" full><input value={form.fornecedor||''} onChange={e=>setForm({...form,fornecedor:e.target.value})}/></Field>}
+      {modal==='receber' ? <><Field label="Cliente" full><select value={form.cliente_id||form.id_cliente||''} onChange={e=>{const c=clientes.find(x=>String(clienteId(x))===e.target.value);setForm({...form,cliente_id:e.target.value,id_cliente:e.target.value,cliente_nome:c?clienteNome(c):''})}}><option value="">Sem cliente vinculado</option>{clientes.map(c=><option key={clienteId(c)} value={clienteId(c)}>{clienteNome(c)}</option>)}</select></Field></> : <Field label="Fornecedor" full><input list="financeiro-fornecedores" placeholder="Selecione ou digite um novo fornecedor" value={form.fornecedor||''} onChange={e=>setForm({...form,fornecedor:e.target.value})}/><datalist id="financeiro-fornecedores">{fornecedoresHistorico.map(f=><option key={f.nome} value={f.nome}/>)}</datalist></Field>}
       <Field label="Descrição" full><input autoFocus value={form.descricao||''} onChange={e=>setForm({...form,descricao:e.target.value})}/></Field>
       <Field label="Data de emissão"><input type="date" value={String(form.data_emissao||'').slice(0,10)} onChange={e=>setForm({...form,data_emissao:e.target.value})}/></Field>
       <Field label="Vencimento"><input type="date" value={String(form.data_vencimento||'').slice(0,10)} onChange={e=>setForm({...form,data_vencimento:e.target.value})}/></Field>
@@ -1739,13 +1762,15 @@ export default function FinanceiroPage() {
             <span>{contasPagarLote.length} linhas</span>
           </div>
 
-          {contasPagarLote.map((item,i)=>
+          <datalist id="financeiro-fornecedores-lote">{fornecedoresHistorico.map(f=><option key={f.nome} value={f.nome}/>)}</datalist>
+        {contasPagarLote.map((item,i)=>
             <div className="fin-lote-row fin-pagar-lote-row" key={i}>
               <span className="fin-lote-num">{i+1}</span>
               <input
                 value={item.fornecedor}
                 onChange={e=>atualizarContaPagarLote(i,'fornecedor',e.target.value)}
-                placeholder="Fornecedor"
+                placeholder="Selecione ou digite um fornecedor"
+                list="financeiro-fornecedores-lote"
                 aria-label={`Fornecedor da conta ${i+1}`}
               />
               <input
