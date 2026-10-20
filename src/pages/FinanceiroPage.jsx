@@ -1132,9 +1132,9 @@ export default function FinanceiroPage() {
   const fornecedoresHistorico = useMemo(() => {
     const nomes = new Map()
     for (const conta of pagar) {
-      const nome = String(conta.fornecedor || '').trim().replace(/\\s+/g, ' ')
+      const nome = String(conta.fornecedor || '').trim().replace(/\s+/g, ' ')
       if (!nome) continue
-      const chave = nome.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLocaleLowerCase('pt-BR')
+      const chave = nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR')
       if (!nomes.has(chave)) nomes.set(chave, { nome, contas:0, pagas:0 })
       const atual = nomes.get(chave)
       atual.contas++
