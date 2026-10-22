@@ -52,6 +52,9 @@ function etapaCliente(c={}){
   return 'LEAD'
 }
 
+const ORIGENS_PADRAO=['Instagram','WhatsApp','Facebook','Indicação','Evento AVANTE','Tráfego pago','Site','Prospecção ativa']
+const normalizarOrigem=(valor)=>String(valor||'').trim().replace(/\s+/g,' ')
+const chaveOrigem=(valor)=>normalizarOrigem(valor).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR')
 const LIMITE_ANEXO=150*1024*1024
 function telefoneFormatado(valor){
   const n=String(valor||'').replace(/\D/g,'').slice(0,11)
@@ -75,6 +78,7 @@ export default function FunilPage(){
   const [abrirNovoLead,setAbrirNovoLead]=useState(false)
   const [leadNome,setLeadNome]=useState('')
   const [leadTelefone,setLeadTelefone]=useState('')
+  const [leadOrigem,setLeadOrigem]=useState('')
   const [salvandoLead,setSalvandoLead]=useState(false)
   const [erroLead,setErroLead]=useState('')
   const [arquivosNovoLead,setArquivosNovoLead]=useState([])
@@ -108,6 +112,13 @@ export default function FunilPage(){
         .filter(Boolean).join(' ').toLowerCase().includes(q)
     })
   },[clientes,busca])
+
+  const origensDisponiveis=useMemo(()=>{
+    const itens=new Map()
+    for(const origem of [...ORIGENS_PADRAO,...clientes.map(c=>c.origem_lead||c.ORIGEM_LEAD)])
+      if(normalizarOrigem(origem)&&!itens.has(chaveOrigem(origem)))itens.set(chaveOrigem(origem),normalizarOrigem(origem))
+    return [...itens.values()].sort((a,b)=>a.localeCompare(b,'pt-BR'))
+  },[clientes])
 
   const fechados=lista.filter(c=>etapaCliente(c)==='FECHADO').length
   const leads=lista.filter(c=>etapaCliente(c)==='LEAD').length
@@ -152,7 +163,7 @@ export default function FunilPage(){
   function fecharNovoLead(){
     if(salvandoLead)return
     setAbrirNovoLead(false)
-    setErroLead('');setLeadNome('');setLeadTelefone('')
+    setErroLead('');setLeadNome('');setLeadTelefone('');setLeadOrigem('')
     setArquivosNovoLead([]);setLeadCriado(null);setProgressoNovoLead('')
   }
 
@@ -164,6 +175,7 @@ export default function FunilPage(){
     if(!leadCriado){
       if(nome.length<3){setErroLead('Informe o nome completo do lead.');return}
       if(digits.length!==10&&digits.length!==11){setErroLead('Informe um telefone válido com DDD.');return}
+      if(!normalizarOrigem(leadOrigem)){setErroLead('Informe a origem do lead.');return}
       const repetido=clientes.find(c=>String(contatoCliente(c)).replace(/\D/g,'').slice(-11)===digits)
       if(repetido){setErroLead('Este telefone já pertence a '+nomeCliente(repetido)+'.');return}
     }
@@ -176,7 +188,7 @@ export default function FunilPage(){
           nome_completo:nome,
           telefone:telefoneFormatado(digits),
           whatsapp:telefoneFormatado(digits),
-          origem_lead:'FUNIL_COMERCIAL',
+          origem_lead:origensDisponiveis.find(o=>chaveOrigem(o)===chaveOrigem(leadOrigem))||normalizarOrigem(leadOrigem),
           status_comercial:'LEAD',
           status_cliente:'PROSPECT',
           ativo:true
@@ -206,7 +218,7 @@ export default function FunilPage(){
 
   function fecharNovoLeadDepoisDeSalvar(){
     setAbrirNovoLead(false);setErroLead('')
-    setLeadNome('');setLeadTelefone('')
+    setLeadNome('');setLeadTelefone('');setLeadOrigem('')
     setArquivosNovoLead([]);setLeadCriado(null);setProgressoNovoLead('')
   }
 
@@ -339,6 +351,12 @@ export default function FunilPage(){
         <p>Registre um novo contato para acompanhar posteriormente. Você poderá complementar o cadastro em Clientes.</p>
         <label>Nome completo <input autoFocus required maxLength={180} value={leadNome} onChange={e=>setLeadNome(e.target.value)} placeholder="Nome completo do interessado"/></label>
         <label>Telefone para contato <input required type="tel" value={leadTelefone} onChange={e=>setLeadTelefone(telefoneFormatado(e.target.value))} placeholder="(75) 99999-9999" maxLength={16}/></label>
+        <label>Origem do lead
+          <input required list="origens-lead-funil" maxLength={100} value={leadOrigem} disabled={salvandoLead}
+            onChange={e=>setLeadOrigem(e.target.value)} placeholder="Selecione ou digite uma nova origem"/>
+          <datalist id="origens-lead-funil">{origensDisponiveis.map(o=><option key={chaveOrigem(o)} value={o}/>)}</datalist>
+          <small>Você pode escolher uma sugestão ou digitar uma nova origem.</small>
+        </label>
         <section className="funil-file-upload funil-lead-upload">
           <label>Anexar PDF ou outro arquivo (até 150 MB cada)
             <input type="file" multiple disabled={salvandoLead}
