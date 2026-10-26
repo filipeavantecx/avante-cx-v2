@@ -9,6 +9,7 @@ import {
   gerarCobrancaInter, sincronizarCobrancaInter,
   criarContasReceberLote, criarContasPagarLote
 } from '../services/api'
+import { imprimirReciboRecebimento } from '../utils/reciboRecebimento'
 
 const hoje = () => new Date().toISOString().slice(0, 10)
 const primeiroDiaMesAtual = () => {
@@ -140,6 +141,7 @@ export default function FinanceiroPage() {
   const [loading, setLoading] = useState(true)
   const [erro, setErro] = useState('')
   const [sucesso, setSucesso] = useState('')
+  const [reciboNovo, setReciboNovo] = useState(null)
   const [busca, setBusca] = useState('')
   const [status, setStatus] = useState('TODOS')
   const [dataInicio, setDataInicio] = useState('')
@@ -1031,12 +1033,19 @@ export default function FinanceiroPage() {
     }
   }
 
+  function gerarRecibo(fluxoRecebido, conta = null) {
+    try { imprimirReciboRecebimento(fluxoRecebido, conta) }
+    catch (e) { setErro(e.message || 'Não foi possível gerar o recibo.') }
+  }
+
   async function salvarBaixa() {
     setSaving(true); setErro('')
     try {
       if (!(Number(form.valorPago)>0)) throw new Error('Informe um valor maior que zero.')
-      if (baixaConta.tipo==='receber') await registrarRecebimento(idReceber(baixaConta.conta),form)
-      else await registrarPagamento(idPagar(baixaConta.conta),form)
+      if (baixaConta.tipo==='receber') {
+        const resultado = await registrarRecebimento(idReceber(baixaConta.conta),form)
+        setReciboNovo(resultado?.fluxo ? {fluxo: resultado.fluxo, conta: baixaConta.conta} : null)
+      } else { await registrarPagamento(idPagar(baixaConta.conta),form); setReciboNovo(null) }
       setSucesso(baixaConta.tipo==='receber'?'Recebimento registrado.':'Pagamento registrado.')
       setModal(''); setBaixaConta(null); await carregar()
     } catch(e) { setErro(e?.data?.detalhe || e?.message || 'Não foi possível registrar a baixa.') }
@@ -1150,7 +1159,7 @@ export default function FinanceiroPage() {
     <div className="page-heading fin-heading"><div><p className="eyebrow pink">FINANCEIRO 3.0</p><h1>Financeiro</h1><p>Contas a receber, contas a pagar, fluxo de caixa e Banco Inter conectados à API Node/PostgreSQL.</p></div><div className="fin-head-actions"><button className="secondary-button" onClick={carregar}>Atualizar</button><button className="secondary-button" onClick={()=>setMostrarFornecedores(v=>!v)}>Fornecedores ({fornecedoresHistorico.length})</button><button className="secondary-button" onClick={abrirBancos}>Bancos / Contas</button><button className="secondary-button" onClick={abrirTransferencia}>Transferir entre contas</button><button className="secondary-button" onClick={abrirConsultaFinanceira}>Consulta / Relatórios</button><button className="secondary-button" onClick={abrirRelatorioPrevisao}>Relatório de previsão</button><button className="secondary-button" onClick={abrirBackup}>Backup do Sistema</button>{aba==='receber'&&<button className="secondary-button" onClick={abrirLoteReceber}>+ Várias parcelas</button>}{aba==='pagar'&&<button className="secondary-button" onClick={abrirLotePagar}>+ Várias contas a pagar</button>}<button className="primary-button" onClick={abrirNovo}>{btnNovo}</button></div></div>
 
     {erro && <div className="form-message error">{erro}</div>}
-    {sucesso && <div className="form-message success">{sucesso}</div>}
+    {sucesso && <div className="form-message success">{sucesso} {reciboNovo && <button type="button" className="secondary-button" style={{marginLeft:12}} onClick={()=>gerarRecibo(reciboNovo.fluxo,reciboNovo.conta)}>Gerar recibo / salvar PDF</button>}</div>}
     {mostrarFornecedores && <section className="fin-full" style={{background:'#fff',border:'1px solid #ead5df',borderRadius:14,padding:16,margin:'14px 0'}}>
       <h3>Fornecedores do histórico financeiro ({fornecedoresHistorico.length})</h3>
       <p>Lista sem nomes duplicados, construída a partir das contas a pagar já registradas. Novos fornecedores aparecem após salvar a primeira conta em seu nome.</p>
@@ -1233,7 +1242,7 @@ export default function FinanceiroPage() {
 
       {loading ? <div className="fin-empty">Carregando financeiro...</div> : aba==='receber' ? <div className="fin-table-wrap"><table className="fin-table"><thead><tr><th><input type="checkbox" aria-label="Selecionar todas as contas a receber" onChange={e=>selecionarTodosFiltrados('receber',e.target.checked)} /></th><th>Vencimento</th><th>Descrição / Cliente</th><th>Valor</th><th>Pago</th><th>Saldo</th><th>Status</th><th>Banco Inter</th><th></th></tr></thead><tbody>{filtrados.map(c=>{const st=String(c.status||'PENDENTE').toUpperCase();const temInter=!!c.inter_codigo_solicitacao;return <tr key={idReceber(c)}><td><input type="checkbox" disabled={!contaAberta(c)} checked={selecionadosReceber.includes(String(idReceber(c)))} onChange={e=>toggleSelecionado('receber',idReceber(c),e.target.checked)} aria-label="Selecionar conta a receber" /></td><td>{dataBR(c.data_vencimento)}</td><td><strong>{txt(c.descricao)}</strong><small>{txt(c.cliente_nome || c.id_cliente,'Sem cliente')}</small></td><td>{moeda(c.valor_final??c.valor)}</td><td>{moeda(c.valor_pago)}</td><td>{moeda(c.saldo_aberto)}</td><td><span className={classeStatus(st)}>{st}</span></td><td><small className={temInter?'fin-inter-on':'fin-muted'}>{temInter?txt(c.inter_status,'EMITIDA'):'Não emitida'}</small></td><td><div className="fin-actions"><button onClick={()=>editarReceber(c)}>Editar</button>{!['PAGO','CANCELADO'].includes(st)&&<button onClick={()=>abrirBaixa(c,'receber')}>Receber</button>}{!['PAGO','CANCELADO'].includes(st)&&<button onClick={()=>acaoInter(c,temInter?'sync':'gerar')}>{temInter?'Sincronizar Inter':'Gerar Inter'}</button>}{!['PAGO','CANCELADO'].includes(st)&&<button className="danger" onClick={()=>cancelar(c,'receber')}>Cancelar</button>}{st==='PAGO'&&<button className="danger" onClick={()=>excluirContaFinanceira(c,'receber')}>Excluir</button>}</div></td></tr>})}</tbody></table>{!filtrados.length&&<div className="fin-empty">Nenhuma conta encontrada.</div>}</div>
       : aba==='pagar' ? <div className="fin-table-wrap"><table className="fin-table"><thead><tr><th><input type="checkbox" aria-label="Selecionar todas as contas a pagar" onChange={e=>selecionarTodosFiltrados('pagar',e.target.checked)} /></th><th>Vencimento</th><th>Descrição / Fornecedor</th><th>Plano de conta</th><th>Valor</th><th>Pago</th><th>Saldo</th><th>Status</th><th></th></tr></thead><tbody>{filtrados.map(c=>{const st=String(c.status||'PENDENTE').toUpperCase();return <tr key={idPagar(c)}><td><input type="checkbox" disabled={!contaAberta(c)} checked={selecionadosPagar.includes(String(idPagar(c)))} onChange={e=>toggleSelecionado('pagar',idPagar(c),e.target.checked)} aria-label="Selecionar conta a pagar" /></td><td>{dataBR(c.data_vencimento)}</td><td><strong>{txt(c.descricao)}</strong><small>{txt(c.fornecedor,'Sem fornecedor')}</small></td><td>{txt(c.plano_conta || c.centro_custo)}</td><td>{moeda(c.valor_final??c.valor)}</td><td>{moeda(c.valor_pago)}</td><td>{moeda(c.saldo_aberto)}</td><td><span className={classeStatus(st)}>{st}</span></td><td><div className="fin-actions"><button onClick={()=>editarPagar(c)}>Editar</button>{!['PAGO','CANCELADO'].includes(st)&&<button onClick={()=>abrirBaixa(c,'pagar')}>Pagar</button>}{!['PAGO','CANCELADO'].includes(st)&&<button className="danger" onClick={()=>cancelar(c,'pagar')}>Cancelar</button>}{st==='PAGO'&&<button className="danger" onClick={()=>excluirContaFinanceira(c,'pagar')}>Excluir</button>}</div></td></tr>})}</tbody></table>{!filtrados.length&&<div className="fin-empty">Nenhuma conta encontrada.</div>}</div>
-      : <div className="fin-table-wrap"><table className="fin-table"><thead><tr><th>Data</th><th>Tipo</th><th>Descrição</th><th>Cliente / Fornecedor</th><th>Categoria</th><th>Banco</th><th>Forma</th><th>Valor</th><th>Origem</th><th></th></tr></thead><tbody>{filtrados.map(c=>{const tipo=String(c.tipo||'').toUpperCase();const manual=String(c.origem||'').toUpperCase()==='LANCAMENTO_MANUAL';return <tr key={idFluxo(c)}><td>{dataBR(c.data)}</td><td><span className={`fin-badge ${tipo==='ENTRADA'?'fin-ok':'fin-danger'}`}>{tipo}</span></td><td><strong>{txt(c.descricao)}</strong></td><td>{txt(c.pessoa_nome)}</td><td>{txt(c.categoria)}</td><td>{nomeBancoId(c.banco_id)}</td><td>{txt(c.forma_pagamento)}</td><td className={tipo==='ENTRADA'?'fin-money-in':'fin-money-out'}>{tipo==='ENTRADA'?'+ ':'- '}{moeda(c.valor)}</td><td>{txt(c.origem)}</td><td><div className="fin-actions">{manual?<button onClick={()=>editarFluxo(c)}>Editar</button>:String(c.origem||'').toUpperCase()==='CONTAS_PAGAR'?<button onClick={()=>editarPagamentoOrigem(c)} title="Editar conta paga e sincronizar com o fluxo de caixa">Editar conta paga</button>:<small className="fin-muted">Automático</small>}</div></td></tr>})}</tbody></table>{!filtrados.length&&<div className="fin-empty">Nenhum lançamento encontrado.</div>}</div>}
+      : <div className="fin-table-wrap"><table className="fin-table"><thead><tr><th>Data</th><th>Tipo</th><th>Descrição</th><th>Cliente / Fornecedor</th><th>Categoria</th><th>Banco</th><th>Forma</th><th>Valor</th><th>Origem</th><th></th></tr></thead><tbody>{filtrados.map(c=>{const tipo=String(c.tipo||'').toUpperCase();const manual=String(c.origem||'').toUpperCase()==='LANCAMENTO_MANUAL';const podeRecibo=tipo==='ENTRADA'&&String(c.origem||'').toUpperCase()==='CONTAS_RECEBER';return <tr key={idFluxo(c)}><td>{dataBR(c.data)}</td><td><span className={`fin-badge ${tipo==='ENTRADA'?'fin-ok':'fin-danger'}`}>{tipo}</span></td><td><strong>{txt(c.descricao)}</strong></td><td>{txt(c.pessoa_nome)}</td><td>{txt(c.categoria)}</td><td>{nomeBancoId(c.banco_id)}</td><td>{txt(c.forma_pagamento)}</td><td className={tipo==='ENTRADA'?'fin-money-in':'fin-money-out'}>{tipo==='ENTRADA'?'+ ':'- '}{moeda(c.valor)}</td><td>{txt(c.origem)}</td><td><div className="fin-actions">{podeRecibo&&<button type="button" onClick={()=>gerarRecibo(c,receber.find(r=>String(idReceber(r))===String(c.referencia_id)))}>Gerar recibo</button>}{manual?<button onClick={()=>editarFluxo(c)}>Editar</button>:String(c.origem||'').toUpperCase()==='CONTAS_PAGAR'?<button onClick={()=>editarPagamentoOrigem(c)} title="Editar conta paga e sincronizar com o fluxo de caixa">Editar conta paga</button>:<small className="fin-muted">Automático</small>}</div></td></tr>})}</tbody></table>{!filtrados.length&&<div className="fin-empty">Nenhum lançamento encontrado.</div>}</div>}
     </div>
 
     {(modal==='receber'||modal==='pagar') && <Modal title={`${editId?'Editar':'Nova'} conta a ${modal==='receber'?'receber':'pagar'}`} onClose={()=>setModal('')} onSave={salvar} saving={saving}><div className="fin-form-grid">
