@@ -42,7 +42,7 @@ export function imprimirReciboRecebimento(lancamento, conta = null) {
   <div class="assinatura">${escapeHtml(nomeEmpresa)}<br>Responsável pelo recebimento</div>
   <footer>Recibo gerado a partir de lançamento financeiro confirmado. Não substitui documento fiscal, quando obrigatório.
   O identificador permite localizar o lançamento no histórico financeiro.</footer></body></html>`
-  const janela = window.open('', '_blank', 'noopener,noreferrer')
+  const janela = window.open('', '_blank')
   if (!janela) throw new Error('Permita a abertura de janelas para imprimir ou salvar o recibo em PDF.')
   janela.document.open()
   janela.document.write(html)
