@@ -1,0 +1,17 @@
+name: Validar verificação backup V3
+on:
+  pull_request:
+    branches: [feature-google-agenda-edit-frontend-v3-20261006]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build

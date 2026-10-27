@@ -461,3 +461,5 @@ export async function desconectarSessaoCrm(){ return apiFetch('/auditoria/descon
 export async function carregarResumoAuditoria(){ return apiFetch('/auditoria/resumo') }
 export async function listarUsuariosConectados(){ return apiFetch('/auditoria/usuarios-conectados') }
 export async function listarLogsAuditoria(query=''){ return apiFetch('/auditoria/logs'+(query?'?'+query:'')) }
+
+export async function verificarIntegridadeBackup() { return apiFetch('/backup/verificar', { method:'POST', body:JSON.stringify({}) }) }

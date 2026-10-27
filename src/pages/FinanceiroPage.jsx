@@ -5,7 +5,7 @@ import {
   registrarRecebimento, listarContasPagar, criarContaPagar, atualizarContaPagar,
   cancelarContaPagar, excluirContaPagar, registrarPagamento, listarFluxoCaixa, criarLancamentoFluxo, atualizarLancamentoFluxo,
   listarBancosFinanceiro, criarBancoFinanceiro, atualizarBancoFinanceiro,
-  inativarBancoFinanceiro, ativarBancoFinanceiro, transferirEntreContas, listarBackupStatus, listarBackupHistorico, executarBackupAgora, listarClientes,
+  inativarBancoFinanceiro, ativarBancoFinanceiro, transferirEntreContas, listarBackupStatus, listarBackupHistorico, executarBackupAgora, verificarIntegridadeBackup, listarClientes,
   gerarCobrancaInter, sincronizarCobrancaInter,
   criarContasReceberLote, criarContasPagarLote
 } from '../services/api'
@@ -177,6 +177,8 @@ export default function FinanceiroPage() {
   const [backupHistorico, setBackupHistorico] = useState([])
   const [loadingBackup, setLoadingBackup] = useState(false)
   const [executandoBackup, setExecutandoBackup] = useState(false)
+  const [verificandoBackup, setVerificandoBackup] = useState(false)
+  const [resultadoVerificacaoBackup, setResultadoVerificacaoBackup] = useState(null)
   const [relInicio, setRelInicio] = useState(primeiroDiaMesAtual())
   const [relFim, setRelFim] = useState(ultimoDiaMesAtual())
   const [consultaFinanceira, setConsultaFinanceira] = useState({
@@ -667,8 +669,22 @@ export default function FinanceiroPage() {
   }
 
   async function abrirBackup() {
+    setResultadoVerificacaoBackup(null)
     setModal('backup')
     await carregarBackup()
+  }
+
+  async function verificarBackupAgora() {
+    if (verificandoBackup || executandoBackup) return
+    setVerificandoBackup(true); setErro(''); setResultadoVerificacaoBackup(null)
+    try {
+      const resultado = await verificarIntegridadeBackup()
+      setResultadoVerificacaoBackup(resultado)
+      await carregarBackup()
+    } catch(e) {
+      setResultadoVerificacaoBackup({status:'FALHA',checksum_verified:false,payload_verified:false})
+      setErro(e?.data?.detalhe || e?.message || 'Falha na verificação da integridade.')
+    } finally { setVerificandoBackup(false) }
   }
 
   async function fazerBackupAgora() {
@@ -677,6 +693,7 @@ export default function FinanceiroPage() {
     try {
       const r=await executarBackupAgora()
       setSucesso(r?.mensagem||'Backup concluído com sucesso.')
+      setResultadoVerificacaoBackup(null)
       await carregarBackup()
     } catch(e) {
       setErro(e?.data?.detalhe||e?.message||'Falha ao executar o backup.')
@@ -1468,7 +1485,7 @@ export default function FinanceiroPage() {
       eyebrow="SEGURANÇA DE DADOS"
       onClose={()=>setModal('')}
       onSave={fazerBackupAgora}
-      saving={executandoBackup}
+      saving={executandoBackup || verificandoBackup}
       saveLabel="Fazer backup agora"
     >
       <div className="fin-form-grid">
@@ -1488,6 +1505,17 @@ export default function FinanceiroPage() {
               </span>
             </div>
           }
+        </div>
+
+        <div className="fin-full fin-inter-help">
+          <button type="button" className="secondary-button" onClick={verificarBackupAgora} disabled={verificandoBackup || executandoBackup || loadingBackup || !backupStatus?.ultimo_backup?.google_drive_file_id}>
+            {verificandoBackup ? "Verificando..." : "Verificar integridade do último backup"}
+          </button>
+          {resultadoVerificacaoBackup && <div role="status" style={{marginTop:12}}>
+            <strong>Resultado: {resultadoVerificacaoBackup.status === "VERIFICADO" ? "VERIFICADO" : "FALHA"}</strong>
+            <p>Checksum SHA-256: {resultadoVerificacaoBackup.checksum_verified ? "CONFIRMADO" : "FALHA"}</p>
+            <p>Conteúdo: {resultadoVerificacaoBackup.payload_verified ? "VALIDADO" : "FALHA"} • Tabelas: {resultadoVerificacaoBackup.tables_verified ?? "—"} • Registros: {resultadoVerificacaoBackup.rows_verified ?? "—"}</p>
+          </div>}
         </div>
 
         <div className="fin-full fin-bank-list">
