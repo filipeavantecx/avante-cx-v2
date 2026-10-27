@@ -682,8 +682,8 @@ export default function FinanceiroPage() {
       setResultadoVerificacaoBackup(resultado)
       await carregarBackup()
     } catch(e) {
+      setResultadoVerificacaoBackup({status:'FALHA',checksum_verified:false,payload_verified:false})
       setErro(e?.data?.detalhe || e?.message || 'Falha na verificação da integridade.')
-      await carregarBackup()
     } finally { setVerificandoBackup(false) }
   }
 
