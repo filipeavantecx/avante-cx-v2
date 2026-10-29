@@ -208,13 +208,24 @@ export default function DashboardPage(){
   },[totalClientes,taxaAtivos,ativos,podeFinanceiro,saldoProjetado,extra.agenda.length])
 
   const vendasMes=podeFinanceiro?extra.fluxo.filter(x=>String(x.tipo||'').toUpperCase()==='ENTRADA').reduce((sum,x)=>sum+Number(x.valor||0),0):0
-  const categoriasClientes=[
-    {nome:'Ativos',valor:ativos,cor:'#f12982'},
-    {nome:'Inativos',valor:inativos,cor:'#599bef'}
+  const etapasClientes=[
+    {nome:'Onboarding',cor:'#f52c86',chaves:['ONBOARDING']},
+    {nome:'Diagnóstico',cor:'#a46cf0',chaves:['DIAGNOSTICO']},
+    {nome:'Planejamento',cor:'#568fff',chaves:['PLANEJAMENTO']},
+    {nome:'Execução',cor:'#20b9ba',chaves:['EXECUCAO']},
+    {nome:'Acompanhamento',cor:'#ed9e44',chaves:['ACOMPANHAMENTO']},
+    {nome:'Conclusão',cor:'#79cb84',chaves:['CONCLUSAO']}
   ]
-  const percentuaisCliente=categoriasClientes.map(x=>({...x,pct:totalClientes?Math.round(x.valor/totalClientes*100):0}))
-  const segmentos=percentuaisCliente.map((x,i)=>({ ...x, inicio:percentuaisCliente.slice(0,i).reduce((sum,a)=>sum+a.pct,0)}))
-  const graficoClientes=segmentos.map(x=>`${x.cor} ${x.inicio}% ${x.inicio+x.pct}%`).join(',')
+  const normalizarEtapa=v=>String(v||'').trim().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase().replace(/[^A-Z]/g,'')
+  const ativosNaLista=extra.clientes.filter(c=>String(c.status_cliente||c.status||c.STATUS||'').trim().toUpperCase()==='ATIVO')
+  const distribuicaoEtapas=etapasClientes.map(e=>({...e,valor:ativosNaLista.filter(c=>e.chaves.includes(normalizarEtapa(c.etapa_jornada||c.ETAPA_JORNADA))).length}))
+  const semEtapa=Math.max(0,ativosNaLista.length-distribuicaoEtapas.reduce((sum,e)=>sum+e.valor,0))
+  if(semEtapa)distribuicaoEtapas.push({nome:'Sem etapa definida',cor:'#687386',valor:semEtapa})
+  const totalAtivosGrafico=ativosNaLista.length
+  const graficoClientes=distribuicaoEtapas.reduce((acc,e)=>{
+    const inicio=acc.posicao,fim=inicio+(totalAtivosGrafico?e.valor/totalAtivosGrafico*100:0)
+    acc.partes.push(`${e.cor} ${inicio}% ${fim}%`);acc.posicao=fim;return acc
+  },{posicao:0,partes:[]}).partes.join(',')
   const avisosGerais=[
     ...notificacoes.aniversarios.slice(0,2).map(x=>({title:'Aniversário de cliente',detail:`${x.nome} · ${x.dias} dia(s)`})),
     ...prioridades.filter(x=>!x.rota.includes('financeiro')).slice(0,3).map(x=>({title:x.titulo,detail:x.texto}))
@@ -256,10 +267,10 @@ export default function DashboardPage(){
     </section>
     <section className="av-exec-panels">
       <article className="panel av-exec-panel">
-        <div className="panel-title-row"><h2>Clientes por status</h2><button className="link-action" onClick={()=>nav('/clientes')}>Ver clientes</button></div>
+        <div className="panel-title-row"><h2>Etapas dos clientes ativos</h2><button className="link-action" onClick={()=>nav('/clientes')}>Ver clientes</button></div>
         <div className="av-exec-donut-wrap">
-          <div className="av-exec-donut" style={{background:totalClientes?`conic-gradient(${graficoClientes})`:'#263040'}}><div><strong>{totalClientes}</strong><small>clientes</small></div></div>
-          <div className="av-exec-legend">{percentuaisCliente.map(x=><div key={x.nome}><i style={{background:x.cor}}/>{x.nome}<strong>{x.pct}%</strong></div>)}</div>
+          <div className="av-exec-donut" style={{background:totalAtivosGrafico?`conic-gradient(${graficoClientes})`:'#263040'}}><div><strong>{totalAtivosGrafico}</strong><small>ativos</small></div></div>
+          <div className="av-exec-legend">{distribuicaoEtapas.map(x=><div key={x.nome}><i style={{background:x.cor}}/>{x.nome}<strong>{x.valor}</strong></div>)}</div>
         </div>
       </article>
       <article className="panel av-exec-panel">
