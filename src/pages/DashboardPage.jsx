@@ -205,7 +205,7 @@ export default function DashboardPage(){
     const semEtapa=ativosLista.filter(c=>!String(c.etapa_jornada||c.ETAPA_JORNADA||'').trim()).length
     const proximosContratos=ativosLista.filter(c=>{
       const raw=String(c.data_fim_contrato||c.DATA_FIM_CONTRATO||'').slice(0,10)
-      if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(raw))return false
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(raw))return false
       const dias=Math.round((new Date(raw+'T00:00:00')-hoje)/86400000)
       return dias>=0&&dias<=30
     }).length
@@ -214,7 +214,7 @@ export default function DashboardPage(){
       {icon:CalendarDays,titulo:'Contratos próximos do vencimento',valor:proximosContratos,texto:'Vencem nos próximos 30 dias',rota:'/clientes'}
     ]
     if(podeFinanceiro)itens.push({icon:WalletCards,titulo:'Contas aguardando ação',valor:notificacoes.atrasados.length,texto:'Recebimentos vencidos para acompanhamento',rota:'/financeiro'})
-    else itens.push({icon:Target,titulo:'Clientes em acompanhamento',valor:ativosLista.filter(c=>String(c.etapa_jornada||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase()==='ACOMPANHAMENTO').length,texto:'Em etapa de acompanhamento',rota:'/jornada'})
+    else itens.push({icon:Target,titulo:'Clientes em acompanhamento',valor:ativosLista.filter(c=>String(c.etapa_jornada||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()==='ACOMPANHAMENTO').length,texto:'Em etapa de acompanhamento',rota:'/jornada'})
     itens.push({icon:CakeSlice,titulo:'Aniversários próximos',valor:notificacoes.aniversarios.length,texto:'Nos próximos 7 dias',rota:'/aniversariantes'})
     return itens
   },[extra.clientes,podeFinanceiro,notificacoes])
