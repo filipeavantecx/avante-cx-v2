@@ -2253,3 +2253,14 @@ button, input { font: inherit; }
 @media(max-width:1150px){.av-exec-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.av-exec-panels{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.av-exec-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.av-exec-panels{grid-template-columns:1fr}.av-exec-donut-wrap{flex-wrap:wrap}}
 @media(max-width:420px){.av-exec-kpis{grid-template-columns:1fr}}
+
+
+/* Agenda inteligente — dashboard executivo tema escuro */
+.av-agenda-header{align-items:center;margin-bottom:10px}.av-agenda-header .eyebrow{font-size:10px;letter-spacing:.11em}
+.av-agenda-header h2{margin-top:5px}.av-agenda-dark-list{display:flex;flex-direction:column}
+.av-agenda-dark-item{display:flex;gap:14px;align-items:center;min-height:54px;border-bottom:1px solid rgba(169,184,209,.15);padding:9px 0}
+.av-agenda-dark-item:last-child{border-bottom:0}.av-agenda-dark-date{width:48px;flex-shrink:0;display:flex;flex-direction:column;gap:3px}
+.av-agenda-dark-date strong{font-size:12px;color:#ff438c}.av-agenda-dark-date small{font-size:10px;color:#8f9fb8}
+.av-agenda-dark-detail{display:flex;flex-direction:column;gap:4px;min-width:0}.av-agenda-dark-detail strong{font-size:12px;color:#f5f8fc;overflow-wrap:anywhere}
+.av-agenda-dark-detail small{font-size:10px;color:#98a9c0;line-height:1.5;overflow-wrap:anywhere}
+.av-agenda-dark-empty{font-size:12px;color:#a4b2c4;padding:14px 0}
