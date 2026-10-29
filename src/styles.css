@@ -2234,3 +2234,22 @@ button, input { font: inherit; }
 /* Google Calendar: edição direta do evento original, sem duplicação */
 .agenda-google-edit-notice{margin:6px 0 16px;padding:12px 14px;border:1px solid #c9defe;border-radius:10px;background:#f0f6ff;color:#345b87;font-size:12px;line-height:1.6}
 .agenda-all-day-note{grid-column:1/-1;padding:10px 12px;border:1px solid #ebedf1;background:#fafbfc;border-radius:9px;color:#566275;font-size:12px}
+
+
+/* Dashboard executivo AVANTE CX — preserva a estrutura de navegação e os temas */
+.av-exec-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:16px 0}
+.av-exec-kpi{min-width:0;border:1px solid rgba(132,148,168,.22);border-radius:15px;padding:17px 16px;background:linear-gradient(145deg,#121c2a,#0d1420);display:flex;flex-direction:column;gap:8px;color:#f6f8fc;box-shadow:0 7px 25px rgba(0,0,0,.09)}
+.av-exec-kpi>svg{color:#fa2882}.av-exec-kpi>span{font-size:12px;color:#ccd2df}.av-exec-kpi>strong{font-size:clamp(19px,1.65vw,27px);font-weight:800;overflow-wrap:anywhere}.av-exec-kpi>small{font-size:11px;color:#9aa9c1}
+.av-exec-panels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:16px 0 22px}
+.av-exec-panel{min-width:0;background:linear-gradient(150deg,#141e2d,#0d1521);border:1px solid rgba(132,148,168,.25);border-radius:16px;color:#f8fafc;padding:18px}
+.av-exec-panel h2{font-size:16px;color:#f8fafc;margin:0}.av-exec-panel .link-action{color:#ff4292}
+.av-exec-donut-wrap{display:flex;align-items:center;gap:20px;min-height:165px}
+.av-exec-donut{width:152px;height:152px;flex:0 0 152px;border-radius:50%;display:grid;place-items:center}
+.av-exec-donut>div{height:108px;width:108px;background:#0f1725;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.av-exec-donut strong{font-size:26px}.av-exec-donut small{color:#9ea9b9}.av-exec-legend{flex:1;min-width:0}
+.av-exec-legend>div{display:flex;align-items:center;gap:8px;padding:9px 0;font-size:12px}.av-exec-legend i{width:9px;height:9px;border-radius:50%;flex:none}.av-exec-legend strong{margin-left:auto}
+.av-exec-line{display:flex;align-items:center;gap:10px;min-height:48px;border-bottom:1px solid rgba(145,154,175,.15);font-size:12px}
+.av-exec-line>span{display:flex;flex-direction:column;gap:4px}.av-exec-line>span:first-child:not(:last-child){min-width:43px}.av-exec-line svg{color:#fa2882;flex:none}.av-exec-line strong{font-size:12px}.av-exec-line small{color:#9aa9c1}
+@media(max-width:1150px){.av-exec-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.av-exec-panels{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.av-exec-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.av-exec-panels{grid-template-columns:1fr}.av-exec-donut-wrap{flex-wrap:wrap}}
+@media(max-width:420px){.av-exec-kpis{grid-template-columns:1fr}}

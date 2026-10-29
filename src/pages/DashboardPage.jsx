@@ -113,7 +113,7 @@ export default function DashboardPage(){
   const {user}=useAuth()
   const nav=useNavigate()
   const perfil=String(user?.perfil||'').trim().toUpperCase()
-  const podeFinanceiro=perfil==='ADMINISTRADOR'||perfil==='GESTOR'
+  const podeFinanceiro=(perfil==='ADMINISTRADOR'||perfil==='GESTOR')&&user?.permissoes?.PODE_FINANCEIRO===true
   const [dash,setDash]=useState(null)
   const [extra,setExtra]=useState({agenda:[],receber:[],pagar:[],fluxo:[],produtos:[],funcionarios:[],clientes:[]})
   const [erro,setErro]=useState('')
@@ -124,7 +124,7 @@ export default function DashboardPage(){
     try{
       setCarregando(true);setErro('')
       const [raw,agenda,rec,pag,fluxo,prod,func,clientes]=await Promise.all([
-        dashboardCrm().catch(()=>({})),
+        podeFinanceiro?dashboardCrm().catch(()=>({})):Promise.resolve({}),
         carregarAgendaModulo(365).catch(()=>({})),
         podeFinanceiro?listarContasReceber().catch(()=>({})):Promise.resolve({}),
         podeFinanceiro?listarContasPagar().catch(()=>({})):Promise.resolve({}),
@@ -207,11 +207,24 @@ export default function DashboardPage(){
     return itens
   },[totalClientes,taxaAtivos,ativos,podeFinanceiro,saldoProjetado,extra.agenda.length])
 
+  const vendasMes=podeFinanceiro?extra.fluxo.filter(x=>String(x.tipo||'').toUpperCase()==='ENTRADA').reduce((sum,x)=>sum+Number(x.valor||0),0):0
+  const categoriasClientes=[
+    {nome:'Ativos',valor:ativos,cor:'#f12982'},
+    {nome:'Inativos',valor:inativos,cor:'#599bef'}
+  ]
+  const percentuaisCliente=categoriasClientes.map(x=>({...x,pct:totalClientes?Math.round(x.valor/totalClientes*100):0}))
+  const segmentos=percentuaisCliente.map((x,i)=>({ ...x, inicio:percentuaisCliente.slice(0,i).reduce((sum,a)=>sum+a.pct,0)}))
+  const graficoClientes=segmentos.map(x=>`${x.cor} ${x.inicio}% ${x.inicio+x.pct}%`).join(',')
+  const avisosGerais=[
+    ...notificacoes.aniversarios.slice(0,2).map(x=>({title:'Aniversário de cliente',detail:`${x.nome} · ${x.dias} dia(s)`})),
+    ...prioridades.filter(x=>!x.rota.includes('financeiro')).slice(0,3).map(x=>({title:x.titulo,detail:x.texto}))
+  ]
+
   const hoje=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long'})
   return <>
     <section className="v4-command-hero">
       <div className="v4-command-copy">
-        <span className="v4-version-pill">AVANTE CX · VISÃO V4.0</span>
+        <span className="v4-version-pill">AVANTE CX · DASHBOARD EXECUTIVO</span>
         <h1>{saudacao()}, {primeiroNome(user?.nome||user?.login)} <span>👋</span></h1>
         <p>Seu centro de decisão: prioridades, carteira, agenda e desempenho em uma única leitura.</p>
         <div className="v4-hero-meta"><Clock3 size={14}/><span>{hoje}</span><i/> <span>Dados consolidados da operação</span></div>
@@ -232,6 +245,34 @@ export default function DashboardPage(){
       <button type="button" onClick={()=>setFrase(fraseAleatoria())}><RefreshCw size={14}/> Nova frase</button>
     </section>
 
+    <section className="av-exec-kpis" aria-label="Indicadores executivos">
+      <article className="av-exec-kpi"><UsersRound size={19}/><span>Clientes ativos</span><strong>{ativos}</strong><small>{taxaAtivos}% da carteira</small></article>
+      <article className="av-exec-kpi"><CalendarDays size={19}/><span>Próximos agendamentos</span><strong>{extra.agenda.length}</strong><small>Compromissos disponíveis</small></article>
+      <article className="av-exec-kpi"><Target size={19}/><span>Clientes cadastrados</span><strong>{totalClientes}</strong><small>Visão geral da carteira</small></article>
+      {podeFinanceiro
+        ? <><article className="av-exec-kpi"><WalletCards size={19}/><span>Contas a receber</span><strong>{money(totalReceber)}</strong><small>Saldo em aberto</small></article>
+             <article className="av-exec-kpi"><TrendingUp size={19}/><span>Entradas registradas</span><strong>{money(vendasMes)}</strong><small>Fluxo de caixa disponível</small></article></>
+        : <article className="av-exec-kpi"><CircleCheckBig size={19}/><span>Acompanhamento</span><strong>{indiceOperacional}%</strong><small>Índice operacional sem financeiro</small></article>}
+    </section>
+    <section className="av-exec-panels">
+      <article className="panel av-exec-panel">
+        <div className="panel-title-row"><h2>Clientes por status</h2><button className="link-action" onClick={()=>nav('/clientes')}>Ver clientes</button></div>
+        <div className="av-exec-donut-wrap">
+          <div className="av-exec-donut" style={{background:totalClientes?`conic-gradient(${graficoClientes})`:'#263040'}}><div><strong>{totalClientes}</strong><small>clientes</small></div></div>
+          <div className="av-exec-legend">{percentuaisCliente.map(x=><div key={x.nome}><i style={{background:x.cor}}/>{x.nome}<strong>{x.pct}%</strong></div>)}</div>
+        </div>
+      </article>
+      <article className="panel av-exec-panel">
+        <div className="panel-title-row"><h2>Próximos agendamentos</h2><button className="link-action" onClick={()=>nav('/agenda')}>Ver agenda</button></div>
+        {extra.agenda.slice(0,4).map((x,i)=><div className="av-exec-line" key={x.id||i}><span>{formatDataCurta(x)}</span><strong>{x.TITULO||x.titulo||x.nome||'Compromisso'}</strong></div>)}
+        {!extra.agenda.length&&<p className="muted">Nenhum compromisso próximo.</p>}
+      </article>
+      <article className="panel av-exec-panel">
+        <div className="panel-title-row"><h2>Alertas e prioridades</h2><BellRing size={18}/></div>
+        {avisosGerais.slice(0,4).map((x,i)=><div className="av-exec-line" key={i}><CircleAlert size={17}/><span><strong>{x.title}</strong><small>{x.detail}</small></span></div>)}
+        {!avisosGerais.length&&<p className="muted">Nenhum alerta no momento.</p>}
+      </article>
+    </section>
     <section className="v4-smart-strip">
       <div className="v4-smart-icon"><BrainCircuit size={19}/></div>
       <div><span>AVANTE INTELLIGENCE</span><strong>Decisões melhores começam com uma leitura clara da operação.</strong><small>Insights automáticos baseados nos dados disponíveis no sistema.</small></div>
