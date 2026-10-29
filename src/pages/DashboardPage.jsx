@@ -263,9 +263,14 @@ export default function DashboardPage(){
         </div>
       </article>
       <article className="panel av-exec-panel">
-        <div className="panel-title-row"><h2>Próximos agendamentos</h2><button className="link-action" onClick={()=>nav('/agenda')}>Ver agenda</button></div>
-        {extra.agenda.slice(0,4).map((x,i)=><div className="av-exec-line" key={x.id||i}><span>{formatDataCurta(x)}</span><strong>{x.TITULO||x.titulo||x.nome||'Compromisso'}</strong></div>)}
-        {!extra.agenda.length&&<p className="muted">Nenhum compromisso próximo.</p>}
+        <div className="panel-title-row av-agenda-header"><div><span className="eyebrow pink">PRÓXIMOS PASSOS</span><h2>Agenda inteligente</h2></div><button className="link-action" onClick={()=>nav('/agenda')}>Abrir agenda</button></div>
+        <div className="av-agenda-dark-list">
+          {extra.agenda.slice(0,5).map((x,i)=><div className="av-agenda-dark-item" key={x.GOOGLE_EVENT_ID||x.AGENDA_ID||x.agenda_id||x.id||i}>
+            <span className="av-agenda-dark-date"><strong>{formatDataCurta(x)}</strong><small>{String(x.HORA_INICIO||x.hora_inicio||x.horario||'—').slice(0,5)}</small></span>
+            <span className="av-agenda-dark-detail"><strong>{x.TITULO||x.titulo||x.nome||'Compromisso'}</strong><small>{x.LOCAL||x.local||x.descricao||x.DESCRICAO||x.responsavel||'Agenda AVANTE CX'}</small></span>
+          </div>)}
+          {!extra.agenda.length&&<p className="av-agenda-dark-empty">Nenhum compromisso futuro encontrado.</p>}
+        </div>
       </article>
       <article className="panel av-exec-panel">
         <div className="panel-title-row"><h2>Alertas e prioridades</h2><BellRing size={18}/></div>
