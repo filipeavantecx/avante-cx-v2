@@ -216,7 +216,7 @@ export default function DashboardPage(){
     {nome:'Acompanhamento',cor:'#ed9e44',chaves:['ACOMPANHAMENTO']},
     {nome:'Conclusão',cor:'#79cb84',chaves:['CONCLUSAO']}
   ]
-  const normalizarEtapa=v=>String(v||'').trim().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase().replace(/[^A-Z]/g,'')
+  const normalizarEtapa=v=>String(v||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z]/g,'')
   const ativosNaLista=extra.clientes.filter(c=>String(c.status_cliente||c.status||c.STATUS||'').trim().toUpperCase()==='ATIVO')
   const distribuicaoEtapas=etapasClientes.map(e=>({...e,valor:ativosNaLista.filter(c=>e.chaves.includes(normalizarEtapa(c.etapa_jornada||c.ETAPA_JORNADA))).length}))
   const semEtapa=Math.max(0,ativosNaLista.length-distribuicaoEtapas.reduce((sum,e)=>sum+e.valor,0))
