@@ -2264,3 +2264,6 @@ button, input { font: inherit; }
 .av-agenda-dark-detail{display:flex;flex-direction:column;gap:4px;min-width:0}.av-agenda-dark-detail strong{font-size:12px;color:#f5f8fc;overflow-wrap:anywhere}
 .av-agenda-dark-detail small{font-size:10px;color:#98a9c0;line-height:1.5;overflow-wrap:anywhere}
 .av-agenda-dark-empty{font-size:12px;color:#a4b2c4;padding:14px 0}
+
+/* Rodapé executivo enxuto */
+.av-action-number{display:block;color:#f7f9fc;font-size:23px;margin:5px 0 2px}.v4-main-grid:has(> .v4-priority-panel:only-child){display:block}.v4-main-grid:has(> .v4-priority-panel:only-child)>.v4-priority-panel{max-width:100%}
