@@ -80,6 +80,7 @@ const PLANOS_CONTAS = {
     'Cartão de Crédito',
     'Reembolso',
     'Combustível',
+    'Manutenção Veicular',
     'Medicamentos',
     'Ornamentação',
     'Cris Pessoal',
