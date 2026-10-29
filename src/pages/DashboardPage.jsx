@@ -199,13 +199,25 @@ export default function DashboardPage(){
     return itens.slice(0,4)
   },[podeFinanceiro,notificacoes,inativos,atrasadoValor,extra.agenda.length])
 
-  const insights=useMemo(()=>{
-    const itens=[]
-    if(totalClientes)itens.push({icon:UsersRound,titulo:'Saúde da carteira',texto:`${taxaAtivos}% da base está ativa (${ativos} de ${totalClientes} clientes).`,rota:'/clientes'})
-    if(podeFinanceiro)itens.push({icon:TrendingUp,titulo:'Pulso financeiro',texto:saldoProjetado>=0?`Projeção positiva de ${money(saldoProjetado)} entre valores a receber e a pagar.`:`Atenção: projeção negativa de ${money(Math.abs(saldoProjetado))}.`,rota:'/financeiro'})
-    itens.push({icon:CalendarDays,titulo:'Ritmo da agenda',texto:extra.agenda.length?`${extra.agenda.length} compromisso(s) próximo(s) já estão no radar.`:'Nenhum compromisso futuro foi localizado.',rota:'/agenda'})
+  const leituraExecutiva=useMemo(()=>{
+    const hoje=new Date();hoje.setHours(0,0,0,0)
+    const ativosLista=extra.clientes.filter(c=>String(c.status_cliente||c.status||c.STATUS||'').trim().toUpperCase()==='ATIVO')
+    const semEtapa=ativosLista.filter(c=>!String(c.etapa_jornada||c.ETAPA_JORNADA||'').trim()).length
+    const proximosContratos=ativosLista.filter(c=>{
+      const raw=String(c.data_fim_contrato||c.DATA_FIM_CONTRATO||'').slice(0,10)
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(raw))return false
+      const dias=Math.round((new Date(raw+'T00:00:00')-hoje)/86400000)
+      return dias>=0&&dias<=30
+    }).length
+    const itens=[
+      {icon:UsersRound,titulo:'Clientes sem etapa definida',valor:semEtapa,texto:'Clientes ativos sem etapa na jornada',rota:'/clientes'},
+      {icon:CalendarDays,titulo:'Contratos próximos do vencimento',valor:proximosContratos,texto:'Vencem nos próximos 30 dias',rota:'/clientes'}
+    ]
+    if(podeFinanceiro)itens.push({icon:WalletCards,titulo:'Contas aguardando ação',valor:notificacoes.atrasados.length,texto:'Recebimentos vencidos para acompanhamento',rota:'/financeiro'})
+    else itens.push({icon:Target,titulo:'Clientes em acompanhamento',valor:ativosLista.filter(c=>String(c.etapa_jornada||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()==='ACOMPANHAMENTO').length,texto:'Em etapa de acompanhamento',rota:'/jornada'})
+    itens.push({icon:CakeSlice,titulo:'Aniversários próximos',valor:notificacoes.aniversarios.length,texto:'Nos próximos 7 dias',rota:'/aniversariantes'})
     return itens
-  },[totalClientes,taxaAtivos,ativos,podeFinanceiro,saldoProjetado,extra.agenda.length])
+  },[extra.clientes,podeFinanceiro,notificacoes])
 
   const vendasMes=podeFinanceiro?extra.fluxo.filter(x=>String(x.tipo||'').toUpperCase()==='ENTRADA').reduce((sum,x)=>sum+Number(x.valor||0),0):0
   const etapasClientes=[
@@ -289,22 +301,7 @@ export default function DashboardPage(){
         {!avisosGerais.length&&<p className="muted">Nenhum alerta no momento.</p>}
       </article>
     </section>
-    <section className="v4-smart-strip">
-      <div className="v4-smart-icon"><BrainCircuit size={19}/></div>
-      <div><span>AVANTE INTELLIGENCE</span><strong>Decisões melhores começam com uma leitura clara da operação.</strong><small>Insights automáticos baseados nos dados disponíveis no sistema.</small></div>
-      <button onClick={()=>nav('/avante-ia')}>Abrir AVANTE IA <ArrowUpRight size={14}/></button>
-    </section>
-
     {erro&&<div className="error-box">{erro}</div>}
-
-    <section className="v4-pulse-grid">
-      <button className="v4-pulse-card" onClick={()=>nav('/clientes')}><span>Carteira ativa</span><strong>{ativos}<small>/ {totalClientes}</small></strong><div className="v4-mini-progress"><i style={{width:`${taxaAtivos}%`}}/></div><em>{taxaAtivos}% de clientes ativos</em></button>
-      <button className="v4-pulse-card" onClick={()=>nav('/jornada')}><span>Jornadas em foco</span><strong>{ativos}</strong><em>Clientes ativos para acompanhamento</em><Target size={18}/></button>
-      <button className="v4-pulse-card" onClick={()=>nav('/agenda')}><span>Próximos compromissos</span><strong>{extra.agenda.length}</strong><em>Agenda operacional</em><CalendarDays size={18}/></button>
-      {podeFinanceiro
-        ? <button className={`v4-pulse-card ${saldoProjetado<0?'alert':''}`} onClick={()=>nav('/financeiro')}><span>Saldo projetado</span><strong>{money(saldoProjetado)}</strong><em>{money(totalReceber)} a receber · {money(totalPagar)} a pagar</em><WalletCards size={18}/></button>
-        : <button className="v4-pulse-card" onClick={()=>nav('/equipe')}><span>Equipe</span><strong>{extra.funcionarios.length}</strong><em>Pessoas cadastradas na operação</em><UsersRound size={18}/></button>}
-    </section>
 
     <div className="v4-main-grid">
       <section className="panel v4-priority-panel">
@@ -320,22 +317,12 @@ export default function DashboardPage(){
         </div>
       </section>
 
-      <section className="panel v4-agenda-panel">
-        <div className="panel-title-row"><div><span className="eyebrow pink">PRÓXIMOS PASSOS</span><h2>Agenda inteligente</h2></div><button className="link-action" onClick={()=>nav('/agenda')}>Abrir agenda</button></div>
-        <div className="v4-agenda-list">
-          {extra.agenda.slice(0,5).map((x,i)=><div key={x.AGENDA_ID||x.agenda_id||x.id||i}>
-            <span className="v4-agenda-date"><b>{formatDataCurta(x)}</b><small>{String(x.HORA_INICIO||x.hora_inicio||x.horario||'—').slice(0,5)}</small></span>
-            <div><strong>{x.TITULO||x.titulo||x.nome||'Compromisso'}</strong><small>{x.LOCAL||x.local||x.responsavel||'Agenda AVANTE CX'}</small></div>
-          </div>)}
-          {!extra.agenda.length&&<div className="v4-empty"><CalendarDays size={22}/><span>Nenhum compromisso futuro encontrado.</span></div>}
-        </div>
-      </section>
     </div>
 
     <section className="v4-insight-section">
-      <div className="v4-section-head"><div><span className="eyebrow pink">LEITURA EXECUTIVA</span><h2>Insights automáticos</h2></div><small>Gerados a partir dos indicadores atuais</small></div>
+      <div className="v4-section-head"><div><span className="eyebrow pink">LEITURA EXECUTIVA</span><h2>O que precisa de ação hoje</h2></div><small>Ações prioritárias sem indicadores repetidos</small></div>
       <div className="v4-insight-grid">
-        {insights.map(({icon:Icon,titulo,texto,rota})=><button key={titulo} onClick={()=>nav(rota)} className="v4-insight-card"><span><Icon size={19}/></span><div><strong>{titulo}</strong><p>{texto}</p></div><ArrowUpRight size={15}/></button>)}
+        {leituraExecutiva.map(({icon:Icon,titulo,valor,texto,rota})=><button key={titulo} onClick={()=>nav(rota)} className="v4-insight-card"><span><Icon size={19}/></span><div><strong>{titulo}</strong><b className="av-action-number">{valor}</b><p>{texto}</p></div><ArrowUpRight size={15}/></button>)}
       </div>
     </section>
 
