@@ -2267,3 +2267,21 @@ button, input { font: inherit; }
 
 /* Rodapé executivo enxuto */
 .av-action-number{display:block;color:#f7f9fc;font-size:23px;margin:5px 0 2px}.v4-main-grid:has(> .v4-priority-panel:only-child){display:block}.v4-main-grid:has(> .v4-priority-panel:only-child)>.v4-priority-panel{max-width:100%}
+
+
+/* Dark executivo: sobrescreve os estilos legados claros apenas no rodapé do dashboard */
+.v4-main-grid>.v4-priority-panel,.v4-action-center{background:linear-gradient(145deg,#121c2b,#0d1521)!important;border:1px solid #29384c!important;color:#f6f8fd!important;box-shadow:0 8px 20px #03071224}
+.v4-main-grid .panel-title-row h2,.v4-action-center h2,.v4-section-head h2{color:#f5f8fc!important}
+.v4-priority{background:#131f2e!important;border-color:#25384c!important;color:#f2f5fc!important}
+.v4-priority:hover{background:#1b2a3d!important;border-color:#fa3089!important}
+.v4-priority strong,.v4-insight-card strong{color:#f5f7fd!important}
+.v4-priority small,.v4-insight-card p,.v4-section-head small{color:#9caec3!important}
+.v4-priority .lucide-arrow-up-right,.v4-insight-card>.lucide-arrow-up-right{color:#a7b7cc}
+.v4-insight-section .v4-insight-card{background:linear-gradient(135deg,#152337,#0e1928)!important;border:1px solid #26394f!important;color:#f6f8fb!important;border-radius:13px!important;min-width:0}
+.v4-insight-section .v4-insight-card:hover{border-color:#fc398a!important;background:#1b2940!important}
+.v4-insight-card>span{background:#372039!important;color:#ff4c9e!important}
+.v4-insight-card .av-action-number{color:#fff!important;font-size:23px!important}
+.v4-action-center button{background:#121f31!important;border:1px solid #304158!important;color:#f0f4fa!important}
+.v4-action-center button:hover{background:#202d43!important;color:#ff66ac!important;border-color:#f33f91!important}
+.v4-section-head .eyebrow,.v4-action-center .eyebrow,.v4-main-grid .eyebrow{color:#ff4e99!important}
+@media(min-width:1120px){.v4-insight-section .v4-insight-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
