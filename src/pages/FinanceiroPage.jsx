@@ -119,7 +119,7 @@ function classeStatus(status) {
 
 const receberVazio = {
   cliente_id:'', cliente_nome:'', descricao:'', data_emissao:hoje(), data_vencimento:'', valor:'',
-  categoria:'', competencia:'', forma_pagamento:'', banco_id:'', documento:'', observacoes:'',
+  categoria:'RECEITAS', competencia:'', forma_pagamento:'', banco_id:'', documento:'', observacoes:'',
   multa_percentual:2, juros_mensal_percentual:1
 }
 const pagarVazio = {
