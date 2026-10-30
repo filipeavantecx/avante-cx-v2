@@ -22,6 +22,13 @@ const ultimoDiaMesAtual = () => {
 }
 const num = (v) => Number(v || 0)
 const moeda = (v) => num(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+
+/** O relatório exibe o valor nominal da parcela, não o valor já pago (que é zero quando pendente). */
+const valorConsulta = (item, tipo) => {
+  if(tipo==='FLUXO') return num(item.valor ?? item.entrada ?? item.saida)
+  return num(item.valor_final ?? item.valor ?? item.saldo_aberto ?? item.valor_pago)
+}
+
 const dataBR = (v) => {
   const s = String(v || '').slice(0, 10)
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return '—'
@@ -324,7 +331,7 @@ export default function FinanceiroPage() {
 
     const total=itens.reduce((s,item)=>{
       if(tipo==='FLUXO') return s+num(item.valor||item.entrada||item.saida)
-      return s+num(item.valor_pago??item.saldo_aberto??item.valor_final??item.valor)
+      return s+valorConsulta(item,tipo)
     },0)
 
     const entradas=tipo==='FLUXO'
@@ -366,7 +373,7 @@ export default function FinanceiroPage() {
     const linhasDados=consultaFinanceiraResultado.itens.map(item=>{
       const valor=tipo==='FLUXO'
         ? num(item.valor||item.entrada||item.saida)
-        : num(item.valor_pago??item.saldo_aberto??item.valor_final??item.valor)
+        : valorConsulta(item,tipo)
       if(tipo==='RECEBER') return [
         dataBR(item.data_vencimento),txt(item.descricao,''),txt(item.cliente_nome||item.id_cliente,''),
         txt(item.categoria,''),txt(item.status,'PENDENTE'),nomeBancoId(item.banco_id),
@@ -420,7 +427,7 @@ export default function FinanceiroPage() {
     const rows=itens.map(item=>{
       const valor=tipo==='FLUXO'
         ? num(item.valor||item.entrada||item.saida)
-        : num(item.valor_pago??item.saldo_aberto??item.valor_final??item.valor)
+        : valorConsulta(item,tipo)
       const cells=tipo==='PAGAR'
         ? [dataBR(item.data_vencimento),txt(item.descricao,''),txt(item.fornecedor,''),txt(item.plano_conta,''),txt(item.categoria,''),txt(item.status,'PENDENTE'),moeda(valor)]
         : tipo==='RECEBER'
@@ -1426,7 +1433,7 @@ export default function FinanceiroPage() {
                 {consultaFinanceira.tipo==='FLUXO'&&<> • {txt(item.categoria,'Sem categoria')}</>}
               </small>
             </div>
-            <strong>{moeda(consultaFinanceira.tipo==='FLUXO'?(item.valor||item.entrada||item.saida):(item.valor_pago??item.saldo_aberto??item.valor_final??item.valor))}</strong>
+            <strong>{moeda(consultaFinanceira.tipo==='FLUXO'?(item.valor||item.entrada||item.saida):valorConsulta(item,consultaFinanceira.tipo))}</strong>
           </div>)}
           {!consultaFinanceiraResultado.itens.length&&<p>Nenhum registro encontrado com os filtros selecionados.</p>}
         </div>
