@@ -1090,7 +1090,9 @@ export default function FinanceiroPage() {
       : (c.fornecedor || 'fornecedor')
 
     const mensagem = ehReceber
-      ? String(c.status||'').toUpperCase()==='CANCELADO'\n        ? `Excluir definitivamente a conta CANCELADA de ${pessoa}? Esta operação não poderá ser desfeita.`\n        : `Excluir definitivamente esta conta recebida de ${pessoa}? O lançamento correspondente também será removido do Fluxo de Caixa.`
+      ? String(c.status||'').toUpperCase()==='CANCELADO'
+        ? `Excluir definitivamente a conta CANCELADA de ${pessoa}? Esta operação não poderá ser desfeita.`
+        : `Excluir definitivamente esta conta recebida de ${pessoa}? O lançamento correspondente também será removido do Fluxo de Caixa.`
       : `Excluir definitivamente esta conta paga de ${pessoa}? O lançamento correspondente também será removido do Fluxo de Caixa.`
 
     if (!window.confirm(mensagem)) return
