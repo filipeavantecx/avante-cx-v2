@@ -3,36 +3,11 @@ import { Clock3, Coffee, LogIn, LogOut, Settings2, Wrench, CalendarDays, Calenda
 import Avatar, { getPhotoSource } from '../components/Avatar'
 import { imprimirRelatorioPonto, gerarPdfRelatorioPonto } from '../utils/pontoRelatorio'
 import { useAuth } from '../context/AuthContext'
+import { limitesMes, mesesDoPeriodo, resumirPeriodo } from '../utils/pontoPeriodo'
 import { listarFuncionariosPonto, carregarPontoHoje, baterPonto, carregarEspelhoPonto, salvarConfigPonto, ajustarPonto, carregarEscalaPonto, salvarEscalaPonto } from '../services/pontoApi'
 
 const hoje=()=>new Date().toISOString().slice(0,10)
 const mesAtual=()=>new Date().toISOString().slice(0,7)
-function limitesMes(mes){
- const [ano,numero]=mes.split('-').map(Number)
- const ultimo=new Date(Date.UTC(ano,numero,0)).getUTCDate()
- return {inicio:mes+'-01',fim:mes+'-'+String(ultimo).padStart(2,'0')}
-}
-function mesesDoPeriodo(inicio,fim){
- if(!/^\d{4}-\d{2}-\d{2}$/.test(inicio)||!/^\d{4}-\d{2}-\d{2}$/.test(fim)||inicio>fim)return []
- const primeiro=inicio.slice(0,7),ultimo=fim.slice(0,7),meses=[]
- let [ano,mes]=primeiro.split('-').map(Number)
- while(ano+'-'+String(mes).padStart(2,'0')<=ultimo&&meses.length<=12){
-  meses.push(ano+'-'+String(mes).padStart(2,'0'))
-  if(++mes>12){ano++;mes=1}
- }
- return meses.length<=12?meses:[]
-}
-function resumirPeriodo(espelhos,inicio,fim){
- const dias=espelhos.flatMap(e=>e.dias||[]).filter(d=>d.data>=inicio&&d.data<=fim).sort((a,b)=>a.data.localeCompare(b.data))
- const validos=dias.filter(d=>d.data<=hoje())
- const totais=validos.reduce((a,d)=>({
-  minutos_previstos:a.minutos_previstos+Number(d.minutos_previstos||0),
-  minutos_trabalhados:a.minutos_trabalhados+Number(d.minutos_trabalhados||0),
-  saldo_minutos:a.saldo_minutos+Number(d.saldo_minutos||0),
-  faltas:a.faltas+(d.status==='FALTA'?1:0)
- }),{minutos_previstos:0,minutos_trabalhados:0,saldo_minutos:0,faltas:0})
- return {dias,totais}
-}
 const box={background:'#fff',border:'1px solid #ebe5e7',borderRadius:18,padding:20,boxShadow:'0 8px 24px rgba(25,15,18,.04)'}
 const btn={border:0,borderRadius:12,padding:'12px 16px',fontWeight:800,cursor:'pointer',display:'inline-flex',alignItems:'center',gap:8}
 const tipos={ENTRADA:'Entrada',INICIO_INTERVALO:'Início do intervalo',FIM_INTERVALO:'Fim do intervalo',SAIDA:'Saída'}
