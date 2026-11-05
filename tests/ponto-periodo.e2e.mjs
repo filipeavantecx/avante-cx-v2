@@ -28,7 +28,8 @@ test.beforeEach(async ({page})=>{
   await route.fulfill({status:200,json,headers:{'access-control-allow-origin':'*'}})
  })
  await page.goto('/tests/fixtures/ponto-hml.html')
- await expect(page.getByText('Colaborador Fictício').first()).toBeVisible()
+ await expect(page.getByRole('heading',{name:'Ponto AVANTE • Histórico'})).toBeVisible()
+ await expect(page.locator('select.search-input')).toHaveValue('fake-1')
 })
 async function filtrar(page,inicio,fim){
  await page.getByLabel('Data inicial do relatório').fill(inicio)
