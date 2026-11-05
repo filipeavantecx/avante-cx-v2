@@ -40,9 +40,9 @@ async function filtrar(page,inicio,fim){
 test('outubro completo: datas, totais e PDF',async ({page})=>{
  await filtrar(page,'2026-10-01','2026-10-31')
  const sec=page.getByText('Resumo por período').locator('xpath=ancestor::section[1]')
- await expect(sec.getByText('01/10/2026')).toBeVisible()
- await expect(sec.getByText('15/10/2026')).toBeVisible()
- await expect(sec.getByText('31/10/2026')).toBeVisible()
+ await expect(sec.getByText('01/10/2026',{exact:true})).toBeVisible()
+ await expect(sec.getByText('15/10/2026',{exact:true})).toBeVisible()
+ await expect(sec.getByText('31/10/2026',{exact:true})).toBeVisible()
  await expect(sec.getByText('16h 00min')).toBeVisible()
  const [download]=await Promise.all([
   page.waitForEvent('download'),
