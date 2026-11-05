@@ -1,0 +1,22 @@
+name: Validar filtro por período do Ponto AVANTE
+on:
+  pull_request:
+    paths:
+      - 'src/pages/PontoAvanteLegadoPage.jsx'
+      - 'src/utils/pontoRelatorio.js'
+      - 'src/utils/pontoPeriodo.js'
+      - 'tests/pontoPeriodo.test.js'
+      - '.github/workflows/validar-ponto-periodo.yml'
+  workflow_dispatch:
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
