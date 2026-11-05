@@ -46,7 +46,7 @@ export default function PontoPage(){
  }
 
  async function carregarTudo(versao=consultaAtual.current){
-  setLoading(true);setErro('');setRelatorioChave('')
+  setLoading(true);setErro('');setRelatorioChave('');setEspelho(null)
   try{
    const meses=mesesDoPeriodo(dataInicio,dataFim)
    if(!meses.length)throw new Error('Informe datas válidas em ordem cronológica (máximo de 12 meses).')
@@ -65,7 +65,7 @@ export default function PontoPage(){
  async function exportarPonto(formato){
   setErro('')
   if(!funcionario || !espelho || !periodoValido || relatorioChave !== periodoChave || loading || exportando){
-   setErro('Aguarde o relatório do colaborador e mês selecionados carregar por completo.')
+   setErro('Aguarde o relatório do colaborador e período selecionados carregar por completo.')
    return
   }
   setExportando(true)
@@ -119,8 +119,8 @@ export default function PontoPage(){
   </section>}
 
   <section style={box}>
-   <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:16,flexWrap:'wrap'}}><div style={{display:'flex',gap:8,alignItems:'center'}}><CalendarDays size={18}/><div><span className="eyebrow">ESPELHO DE PONTO</span><h2 style={{margin:'6px 0 0'}}>Resumo mensal</h2></div></div><div style={{display:'flex',gap:9,alignItems:'center',flexWrap:'wrap'}}>
-    <input type="month" aria-label="Atalho para mês completo" title="Selecionar mês completo" value={mes} onChange={e=>mudarMes(e.target.value)}/>
+   <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:16,flexWrap:'wrap'}}><div style={{display:'flex',gap:8,alignItems:'center'}}><CalendarDays size={18}/><div><span className="eyebrow">ESPELHO DE PONTO</span><h2 style={{margin:'6px 0 0'}}>Resumo por período</h2></div></div><div style={{display:'flex',gap:9,alignItems:'center',flexWrap:'wrap'}}>
+    <input type="month" aria-label="Atalho para mês completo" title="Selecionar mês completo" value={dataInicio.slice(0,7)===dataFim.slice(0,7)?dataInicio.slice(0,7):''} onChange={e=>mudarMes(e.target.value)}/>
     <label style={{display:'flex',alignItems:'center',gap:5,fontSize:12}}>De <input type="date" aria-label="Data inicial do relatório" value={dataInicio} onChange={e=>{setDataInicio(e.target.value);setRelatorioChave('')}}/></label>
     <label style={{display:'flex',alignItems:'center',gap:5,fontSize:12}}>Até <input type="date" aria-label="Data final do relatório" value={dataFim} onChange={e=>{setDataFim(e.target.value);setRelatorioChave('')}}/></label>
     <button type="button" disabled={loading||exportando||!periodoValido||relatorioChave!==periodoChave} onClick={()=>exportarPonto('imprimir')} style={{...btn,background:'#f3edef'}}><Printer size={17}/>Imprimir</button>
