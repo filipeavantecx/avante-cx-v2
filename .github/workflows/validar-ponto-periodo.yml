@@ -6,6 +6,8 @@ on:
       - 'src/utils/pontoRelatorio.js'
       - 'src/utils/pontoPeriodo.js'
       - 'tests/pontoPeriodo.test.js'
+      - 'tests/ponto-periodo.e2e.mjs'
+      - 'tests/fixtures/**'
       - '.github/workflows/validar-ponto-periodo.yml'
   workflow_dispatch:
 jobs:
@@ -20,3 +22,9 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - run: npm install --no-save @playwright/test
+      - run: npx playwright install --with-deps chromium
+      - name: Validar interface, impressão e PDF com dados fictícios
+        run: npx playwright test tests/ponto-periodo.e2e.mjs --reporter=line
+        env:
+          CI: 'true'
