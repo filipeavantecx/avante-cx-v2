@@ -1,6 +1,6 @@
 const API_BASE =
   import.meta.env.VITE_AVANTE_API_BASE ||
-  'https://api-v3.avantecx.com.br'
+  'https://hml-api.invalid'
 
 export function getToken() {
   return (
