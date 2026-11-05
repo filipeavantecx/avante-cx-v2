@@ -55,7 +55,7 @@ function resumo(espelho){
     ['Faltas',texto(Number(t.faltas||0))]
   ]
 }
-export function imprimirRelatorioPonto(funcionario,mes,espelho){
+export function imprimirRelatorioPonto(funcionario,mes,espelho,periodo){
   validar(funcionario,mes,espelho)
   const win=window.open('','_blank')
   if(!win) throw new Error('O navegador bloqueou a janela de impressão. Permita pop-ups para este site.')
@@ -90,9 +90,9 @@ export function imprimirRelatorioPonto(funcionario,mes,espelho){
     @media screen {body{padding:18px}}
   </style></head><body>
     <header><div class="marca">AVANTE CX</div>
-      <h1>Relatório de ponto • Espelho mensal</h1>
+      <h1>Relatório de ponto • Espelho por período</h1>
       <h2>${htmlSeguro(funcionario.nome_completo)}</h2>
-      <p>${htmlSeguro(perfil)} | Competência: ${htmlSeguro(mes.slice(5,7)+'/'+mes.slice(0,4))}</p>
+      <p>${htmlSeguro(perfil)} | Período: ${htmlSeguro(periodo||mes.slice(5,7)+'/'+mes.slice(0,4))}</p>
     </header>
     <section class="resumo">${cards}</section>
     <table><thead><tr><th>Data</th><th>Marcações</th><th>Previsto</th><th>Trabalhado</th><th>Saldo</th><th>Status</th></tr></thead>
@@ -103,7 +103,7 @@ export function imprimirRelatorioPonto(funcionario,mes,espelho){
   win.focus()
   win.addEventListener('load',()=>{win.print()},{once:true})
 }
-export async function gerarPdfRelatorioPonto(funcionario,mes,espelho){
+export async function gerarPdfRelatorioPonto(funcionario,mes,espelho,periodo,nomePeriodo){
   validar(funcionario,mes,espelho)
   const { jsPDF } = await import('jspdf')
   const doc = new jsPDF({orientation:'landscape',unit:'mm',format:'a4'})
@@ -124,7 +124,7 @@ export async function gerarPdfRelatorioPonto(funcionario,mes,espelho){
     doc.setDrawColor(205,23,93);doc.line(margem,17,pw-margem,17)
     doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(60)
     doc.text('Colaborador: '+funcionario.nome_completo,margem,23)
-    doc.text('Competência: '+mes.slice(5,7)+'/'+mes.slice(0,4),pw-margem,23,{align:'right'})
+    doc.text('Período: '+(periodo||mes.slice(5,7)+'/'+mes.slice(0,4)),pw-margem,23,{align:'right'})
     y=29
   }
   function cabecalho(){
@@ -166,5 +166,5 @@ export async function gerarPdfRelatorioPonto(funcionario,mes,espelho){
     doc.text('Emitido em '+new Date().toLocaleString('pt-BR'),margem,ph-6)
     doc.text('Página '+page+' de '+total,pw-margem,ph-6,{align:'right'})
   }
-  doc.save(nomeArquivo(funcionario.nome_completo,mes))
+  doc.save(nomeArquivo(funcionario.nome_completo,nomePeriodo||mes))
 }

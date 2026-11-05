@@ -1,0 +1,31 @@
+name: Validar filtro por período do Ponto AVANTE
+on:
+  pull_request:
+    paths:
+      - 'src/pages/PontoAvanteLegadoPage.jsx'
+      - 'src/utils/pontoRelatorio.js'
+      - 'src/utils/pontoPeriodo.js'
+      - 'tests/pontoPeriodo.test.js'
+      - 'tests/ponto-periodo.e2e.mjs'
+      - 'tests/fixtures/**'
+      - 'tests/playwright.ponto.config.mjs'
+      - '.github/workflows/validar-ponto-periodo.yml'
+  workflow_dispatch:
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm install --no-save @playwright/test
+      - run: npx playwright install --with-deps chromium
+      - name: Validar interface, impressão e PDF com dados fictícios
+        run: npx playwright test --config=tests/playwright.ponto.config.mjs --reporter=line
+        env:
+          CI: 'true'
