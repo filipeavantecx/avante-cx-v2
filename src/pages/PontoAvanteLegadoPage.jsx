@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Clock3, Coffee, LogIn, LogOut, Settings2, Wrench, CalendarDays, CalendarClock, Save, Printer, FileDown } from 'lucide-react'
 import Avatar, { getPhotoSource } from '../components/Avatar'
 import { imprimirRelatorioPonto, gerarPdfRelatorioPonto } from '../utils/pontoRelatorio'
@@ -45,6 +45,7 @@ function h5(v){return String(v||'').slice(0,5)}
 
 export default function PontoPage(){
  const { user } = useAuth()
+ const consultaAtual=useRef(0)
  const isAdmin = ['ADMINISTRADOR','GESTOR'].includes(String(user?.perfil || '').trim().toUpperCase())
  const [funcionarios,setFuncionarios]=useState([]),[funcionarioId,setFuncionarioId]=useState(''),[hojeData,setHojeData]=useState(null),[espelho,setEspelho]=useState(null),[escala,setEscala]=useState([])
  const [mes,setMes]=useState(mesAtual())
@@ -58,23 +59,28 @@ export default function PontoPage(){
  const funcionario=useMemo(()=>funcionarios.find(f=>String(f.funcionario_id||f.id)===String(funcionarioId)),[funcionarios,funcionarioId])
 
  useEffect(()=>{listarFuncionariosPonto().then(r=>{const a=r.funcionarios||[];setFuncionarios(a);if(a[0])setFuncionarioId(a[0].funcionario_id||a[0].id)}).catch(e=>setErro(e.message))},[])
- useEffect(()=>{if(funcionarioId&&periodoValido)carregarTudo()},[funcionarioId,dataInicio,dataFim])
+ useEffect(()=>{
+  const versao=++consultaAtual.current
+  if(funcionarioId&&periodoValido)carregarTudo(versao)
+  else {setEspelho(null);setRelatorioChave('');setLoading(false)}
+ },[funcionarioId,dataInicio,dataFim])
  function mudarMes(mesEscolhido){
   if(!mesEscolhido)return
   const datas=limitesMes(mesEscolhido)
   setMes(mesEscolhido);setDataInicio(datas.inicio);setDataFim(datas.fim)
  }
 
- async function carregarTudo(){
+ async function carregarTudo(versao=consultaAtual.current){
   setLoading(true);setErro('');setRelatorioChave('')
   try{
    const meses=mesesDoPeriodo(dataInicio,dataFim)
    if(!meses.length)throw new Error('Informe datas válidas em ordem cronológica (máximo de 12 meses).')
    const [h,espelhos,s]=await Promise.all([carregarPontoHoje(funcionarioId),Promise.all(meses.map(m=>carregarEspelhoPonto(funcionarioId,m))),carregarEscalaPonto(funcionarioId)])
+   if(versao!==consultaAtual.current)return
    const e=resumirPeriodo(espelhos,dataInicio,dataFim)
    setHojeData(h);setEspelho(e);setRelatorioChave(periodoChave);setEscala((s.escala||[]).map(x=>({...x,tipo_jornada:x.tipo_jornada||((x.inicio_intervalo&&x.fim_intervalo)?'DOIS_TURNOS':'UM_TURNO'),hora_entrada:h5(x.hora_entrada),inicio_intervalo:h5(x.inicio_intervalo),fim_intervalo:h5(x.fim_intervalo),hora_saida:h5(x.hora_saida)})))
    setConfig({minutos_jornada_dia:Number(h.config?.minutos_jornada_dia||480),minutos_intervalo:Number(h.config?.minutos_intervalo||60),tolerancia_minutos:Number(h.config?.tolerancia_minutos||10),hora_entrada:h5(h.config?.hora_entrada||'08:00'),hora_saida:h5(h.config?.hora_saida||'18:00'),ativo:h.config?.ativo!==false})
-  }catch(e){setErro(e.message)}finally{setLoading(false)}
+  }catch(e){if(versao===consultaAtual.current)setErro(e.message)}finally{if(versao===consultaAtual.current)setLoading(false)}
  }
 
  async function marcar(tipo){setLoading(true);setErro('');setSucesso('');try{const r=await baterPonto(funcionarioId,tipo);setSucesso(r.mensagem||'Ponto registrado.');await carregarTudo()}catch(e){setErro(e?.data?.erro||e.message)}finally{setLoading(false)}}
