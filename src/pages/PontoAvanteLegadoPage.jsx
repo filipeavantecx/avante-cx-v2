@@ -7,6 +7,32 @@ import { listarFuncionariosPonto, carregarPontoHoje, baterPonto, carregarEspelho
 
 const hoje=()=>new Date().toISOString().slice(0,10)
 const mesAtual=()=>new Date().toISOString().slice(0,7)
+function limitesMes(mes){
+ const [ano,numero]=mes.split('-').map(Number)
+ const ultimo=new Date(Date.UTC(ano,numero,0)).getUTCDate()
+ return {inicio:mes+'-01',fim:mes+'-'+String(ultimo).padStart(2,'0')}
+}
+function mesesDoPeriodo(inicio,fim){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(inicio)||!/^\d{4}-\d{2}-\d{2}$/.test(fim)||inicio>fim)return []
+ const primeiro=inicio.slice(0,7),ultimo=fim.slice(0,7),meses=[]
+ let [ano,mes]=primeiro.split('-').map(Number)
+ while(ano+'-'+String(mes).padStart(2,'0')<=ultimo&&meses.length<=12){
+  meses.push(ano+'-'+String(mes).padStart(2,'0'))
+  if(++mes>12){ano++;mes=1}
+ }
+ return meses.length<=12?meses:[]
+}
+function resumirPeriodo(espelhos,inicio,fim){
+ const dias=espelhos.flatMap(e=>e.dias||[]).filter(d=>d.data>=inicio&&d.data<=fim).sort((a,b)=>a.data.localeCompare(b.data))
+ const validos=dias.filter(d=>d.data<=hoje())
+ const totais=validos.reduce((a,d)=>({
+  minutos_previstos:a.minutos_previstos+Number(d.minutos_previstos||0),
+  minutos_trabalhados:a.minutos_trabalhados+Number(d.minutos_trabalhados||0),
+  saldo_minutos:a.saldo_minutos+Number(d.saldo_minutos||0),
+  faltas:a.faltas+(d.status==='FALTA'?1:0)
+ }),{minutos_previstos:0,minutos_trabalhados:0,saldo_minutos:0,faltas:0})
+ return {dias,totais}
+}
 const box={background:'#fff',border:'1px solid #ebe5e7',borderRadius:18,padding:20,boxShadow:'0 8px 24px rgba(25,15,18,.04)'}
 const btn={border:0,borderRadius:12,padding:'12px 16px',fontWeight:800,cursor:'pointer',display:'inline-flex',alignItems:'center',gap:8}
 const tipos={ENTRADA:'Entrada',INICIO_INTERVALO:'Início do intervalo',FIM_INTERVALO:'Fim do intervalo',SAIDA:'Saída'}
@@ -21,19 +47,32 @@ export default function PontoPage(){
  const { user } = useAuth()
  const isAdmin = ['ADMINISTRADOR','GESTOR'].includes(String(user?.perfil || '').trim().toUpperCase())
  const [funcionarios,setFuncionarios]=useState([]),[funcionarioId,setFuncionarioId]=useState(''),[hojeData,setHojeData]=useState(null),[espelho,setEspelho]=useState(null),[escala,setEscala]=useState([])
- const [mes,setMes]=useState(mesAtual()),[relatorioChave,setRelatorioChave]=useState(''),[exportando,setExportando]=useState(false),[erro,setErro]=useState(''),[sucesso,setSucesso]=useState(''),[loading,setLoading]=useState(false)
+ const [mes,setMes]=useState(mesAtual())
+ const [dataInicio,setDataInicio]=useState(()=>limitesMes(mesAtual()).inicio)
+ const [dataFim,setDataFim]=useState(()=>limitesMes(mesAtual()).fim)
+ const periodoValido=mesesDoPeriodo(dataInicio,dataFim).length>0
+ const periodoChave=String(funcionarioId)+'|'+dataInicio+'|'+dataFim
+ const [relatorioChave,setRelatorioChave]=useState(''),[exportando,setExportando]=useState(false),[erro,setErro]=useState(''),[sucesso,setSucesso]=useState(''),[loading,setLoading]=useState(false)
  const [config,setConfig]=useState({minutos_jornada_dia:480,minutos_intervalo:60,tolerancia_minutos:10,hora_entrada:'08:00',hora_saida:'18:00',ativo:true})
  const [ajuste,setAjuste]=useState({tipo:'ENTRADA',data:hoje(),hora:'08:00',observacao:''})
  const funcionario=useMemo(()=>funcionarios.find(f=>String(f.funcionario_id||f.id)===String(funcionarioId)),[funcionarios,funcionarioId])
 
  useEffect(()=>{listarFuncionariosPonto().then(r=>{const a=r.funcionarios||[];setFuncionarios(a);if(a[0])setFuncionarioId(a[0].funcionario_id||a[0].id)}).catch(e=>setErro(e.message))},[])
- useEffect(()=>{if(funcionarioId)carregarTudo()},[funcionarioId,mes])
+ useEffect(()=>{if(funcionarioId&&periodoValido)carregarTudo()},[funcionarioId,dataInicio,dataFim])
+ function mudarMes(mesEscolhido){
+  if(!mesEscolhido)return
+  const datas=limitesMes(mesEscolhido)
+  setMes(mesEscolhido);setDataInicio(datas.inicio);setDataFim(datas.fim)
+ }
 
  async function carregarTudo(){
   setLoading(true);setErro('');setRelatorioChave('')
   try{
-   const [h,e,s]=await Promise.all([carregarPontoHoje(funcionarioId),carregarEspelhoPonto(funcionarioId,mes),carregarEscalaPonto(funcionarioId)])
-   setHojeData(h);setEspelho(e);setRelatorioChave(String(funcionarioId)+'|'+mes);setEscala((s.escala||[]).map(x=>({...x,tipo_jornada:x.tipo_jornada||((x.inicio_intervalo&&x.fim_intervalo)?'DOIS_TURNOS':'UM_TURNO'),hora_entrada:h5(x.hora_entrada),inicio_intervalo:h5(x.inicio_intervalo),fim_intervalo:h5(x.fim_intervalo),hora_saida:h5(x.hora_saida)})))
+   const meses=mesesDoPeriodo(dataInicio,dataFim)
+   if(!meses.length)throw new Error('Informe datas válidas em ordem cronológica (máximo de 12 meses).')
+   const [h,espelhos,s]=await Promise.all([carregarPontoHoje(funcionarioId),Promise.all(meses.map(m=>carregarEspelhoPonto(funcionarioId,m))),carregarEscalaPonto(funcionarioId)])
+   const e=resumirPeriodo(espelhos,dataInicio,dataFim)
+   setHojeData(h);setEspelho(e);setRelatorioChave(periodoChave);setEscala((s.escala||[]).map(x=>({...x,tipo_jornada:x.tipo_jornada||((x.inicio_intervalo&&x.fim_intervalo)?'DOIS_TURNOS':'UM_TURNO'),hora_entrada:h5(x.hora_entrada),inicio_intervalo:h5(x.inicio_intervalo),fim_intervalo:h5(x.fim_intervalo),hora_saida:h5(x.hora_saida)})))
    setConfig({minutos_jornada_dia:Number(h.config?.minutos_jornada_dia||480),minutos_intervalo:Number(h.config?.minutos_intervalo||60),tolerancia_minutos:Number(h.config?.tolerancia_minutos||10),hora_entrada:h5(h.config?.hora_entrada||'08:00'),hora_saida:h5(h.config?.hora_saida||'18:00'),ativo:h.config?.ativo!==false})
   }catch(e){setErro(e.message)}finally{setLoading(false)}
  }
@@ -44,14 +83,15 @@ export default function PontoPage(){
  async function salvarEscala(){setLoading(true);setErro('');setSucesso('');try{await salvarEscalaPonto(funcionarioId,escala);setSucesso('Escala semanal atualizada.');await carregarTudo()}catch(e){setErro(e?.data?.erro||e.message)}finally{setLoading(false)}}
  async function exportarPonto(formato){
   setErro('')
-  if(!funcionario || !espelho || relatorioChave !== String(funcionarioId)+'|'+mes || loading || exportando){
+  if(!funcionario || !espelho || !periodoValido || relatorioChave !== periodoChave || loading || exportando){
    setErro('Aguarde o relatório do colaborador e mês selecionados carregar por completo.')
    return
   }
   setExportando(true)
   try{
-   if(formato==='pdf') await gerarPdfRelatorioPonto(funcionario,mes,espelho)
-   else imprimirRelatorioPonto(funcionario,mes,espelho)
+   const periodo=dataBR(dataInicio)+' a '+dataBR(dataFim)
+   if(formato==='pdf') await gerarPdfRelatorioPonto(funcionario,dataInicio.slice(0,7),espelho,periodo,dataInicio+'_'+dataFim)
+   else imprimirRelatorioPonto(funcionario,dataInicio.slice(0,7),espelho,periodo)
   }catch(e){setErro(e.message || 'Não foi possível gerar o relatório.')}
   finally{setExportando(false)}
  }
@@ -99,10 +139,14 @@ export default function PontoPage(){
 
   <section style={box}>
    <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:16,flexWrap:'wrap'}}><div style={{display:'flex',gap:8,alignItems:'center'}}><CalendarDays size={18}/><div><span className="eyebrow">ESPELHO DE PONTO</span><h2 style={{margin:'6px 0 0'}}>Resumo mensal</h2></div></div><div style={{display:'flex',gap:9,alignItems:'center',flexWrap:'wrap'}}>
-    <input type="month" aria-label="Competência do relatório" value={mes} onChange={e=>setMes(e.target.value)}/>
-    <button type="button" disabled={loading||exportando||relatorioChave!==String(funcionarioId)+'|'+mes} onClick={()=>exportarPonto('imprimir')} style={{...btn,background:'#f3edef'}}><Printer size={17}/>Imprimir</button>
-    <button type="button" disabled={loading||exportando||relatorioChave!==String(funcionarioId)+'|'+mes} onClick={()=>exportarPonto('pdf')} style={{...btn,background:'#191315',color:'#fff'}}><FileDown size={17}/>Gerar PDF</button>
+    <input type="month" aria-label="Atalho para mês completo" title="Selecionar mês completo" value={mes} onChange={e=>mudarMes(e.target.value)}/>
+    <label style={{display:'flex',alignItems:'center',gap:5,fontSize:12}}>De <input type="date" aria-label="Data inicial do relatório" value={dataInicio} onChange={e=>{setDataInicio(e.target.value);setRelatorioChave('')}}/></label>
+    <label style={{display:'flex',alignItems:'center',gap:5,fontSize:12}}>Até <input type="date" aria-label="Data final do relatório" value={dataFim} onChange={e=>{setDataFim(e.target.value);setRelatorioChave('')}}/></label>
+    <button type="button" disabled={loading||exportando||!periodoValido||relatorioChave!==periodoChave} onClick={()=>exportarPonto('imprimir')} style={{...btn,background:'#f3edef'}}><Printer size={17}/>Imprimir</button>
+    <button type="button" disabled={loading||exportando||!periodoValido||relatorioChave!==periodoChave} onClick={()=>exportarPonto('pdf')} style={{...btn,background:'#191315',color:'#fff'}}><FileDown size={17}/>Gerar PDF</button>
    </div></div>
+   {!periodoValido&&<div className="error-box" role="alert">Selecione um período válido, com data inicial anterior ou igual à final e no máximo 12 meses.</div>}
+   <small style={{display:'block',marginTop:10,color:'#7d7075'}}>Exibindo de {dataBR(dataInicio)} até {dataBR(dataFim)}.</small>
    <div style={{display:'grid',gridTemplateColumns:'repeat(4,minmax(0,1fr))',gap:12,margin:'16px 0'}}><div style={{padding:14,borderRadius:12,background:'#f8f5f6'}}>Previsto <strong style={{display:'block',fontSize:22}}>{minTxt(espelho?.totais?.minutos_previstos)}</strong></div><div style={{padding:14,borderRadius:12,background:'#f8f5f6'}}>Trabalhado <strong style={{display:'block',fontSize:22}}>{minTxt(espelho?.totais?.minutos_trabalhados)}</strong></div><div style={{padding:14,borderRadius:12,background:'#f8f5f6'}}>Banco de horas <strong style={{display:'block',fontSize:22}}>{minTxt(espelho?.totais?.saldo_minutos)}</strong></div><div style={{padding:14,borderRadius:12,background:'#f8f5f6'}}>Faltas <strong style={{display:'block',fontSize:22}}>{Number(espelho?.totais?.faltas||0)}</strong></div></div>
    <div className="data-table"><div className="table-row table-head"><span>Data</span><span>Marcações</span><span>Previsto / Trabalhado</span><span>Saldo</span><span>Status</span></div>{(espelho?.dias||[]).map(d=><div className="table-row" key={d.data}><span><b>{dataBR(d.data)}</b></span><span>{d.registros.length?d.registros.map(r=>`${tipos[r.tipo]||r.tipo} ${hora(r.registrado_em)}`).join(' • '):'—'}</span><span>{minTxt(d.minutos_previstos)} / {minTxt(d.minutos_trabalhados)}</span><span>{minTxt(d.saldo_minutos)}</span><span><em className="status-pill">{d.status}</em></span></div>)}</div>
   </section>
