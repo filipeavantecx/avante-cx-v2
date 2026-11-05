@@ -295,6 +295,10 @@ export async function atualizarAtividadeJornada(id, dados) {
   return apiFetch(`/crm-jornada/atividades/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(dados) })
 }
 
+export async function excluirAtividadeJornada(id, clienteId) {
+  return apiFetch(`/crm-jornada/atividades/${encodeURIComponent(id)}?cliente_id=${encodeURIComponent(clienteId)}`, { method: 'DELETE' })
+}
+
 export async function criarSessaoJornada(dados) {
   return apiFetch('/crm-jornada/sessoes', { method: 'POST', body: JSON.stringify(dados) })
 }
