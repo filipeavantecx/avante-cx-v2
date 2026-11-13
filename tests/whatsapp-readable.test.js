@@ -16,6 +16,9 @@ test('bubble and contact text are explicitly readable on dark surfaces',()=>{
 
 test('messages are displayed from the authenticated messages endpoint without a backend change',()=>{
   assert.match(jsx,/listarWhatsAppMensagens\(c\.wa_id\)/)
-  assert.match(jsx,/m\.body\|\|'Mensagem sem texto'/)
+  assert.match(jsx,/conteudoParaLeitura\(m\.body\)/)
+  assert.match(jsx,/b==='\[Mensagem\]'/)
+  assert.match(jsx,/Conteúdo não disponibilizado pela API do WhatsApp/)
+  assert.match(css,/\.wa-bubble-unavailable/)
   assert.match(jsx,/m\.message_at/)
 })
