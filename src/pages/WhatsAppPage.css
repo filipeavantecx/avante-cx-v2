@@ -57,3 +57,17 @@
 @media(max-width:900px){.wa-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.wa-grid{grid-template-columns:minmax(230px,290px) minmax(0,1fr)}}
 @media(max-width:720px){.wa-head{flex-direction:column;align-items:flex-start}.wa-grid{grid-template-columns:minmax(0,1fr)}.wa-list{border-right:0;border-bottom:1px solid #343749}.wa-list-scroll{max-height:230px}.wa-chat{min-height:480px}.wa-bubble{max-width:92%}}
 @media(max-width:420px){.wa-actions{width:100%}.wa-contact-meta time{font-size:9px}.wa-compose{flex-wrap:wrap}.wa-compose button{width:100%}}
+
+/* Mensagens legadas sem texto no webhook Meta: aviso visível e honesto. */
+.wa-row .wa-bubble-unavailable {
+  background:#342720;
+  border-color:#a8815b;
+  color:#fff3df;
+}
+.wa-row .wa-bubble-unavailable p {
+  color:#fff0d6;
+  font-size:13px;
+  font-weight:600;
+  line-height:1.55;
+}
+.wa-row .wa-bubble-unavailable span {color:#f8d9ae}
