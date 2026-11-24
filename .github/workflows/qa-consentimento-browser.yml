@@ -1,0 +1,27 @@
+name: QA Browser Consentimento AVANTE CX
+on:
+  push:
+    branches: [qa/consentimento-navegador-20261124]
+  workflow_dispatch:
+jobs:
+  navegador:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instalar Playwright
+        run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund @playwright/test@1.57.0
+          npx playwright install --with-deps chromium
+      - name: Rodar navegador com API simulada (nenhum dado real)
+        run: npx playwright test tests/consentimento-browser.spec.cjs --project=chromium
+      - name: Exportar evidencias de falha
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: consentimento-browser-evidencias
+          path: test-results
+          if-no-files-found: ignore
