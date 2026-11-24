@@ -6,6 +6,7 @@ import {
   atualizarCliente,
   obterConsentimentosCliente,
   registrarConsentimentosCliente,
+  verificarCadastroConsentimentos,
   listarAnexosCliente,
   anexarArquivoCliente,
   excluirAnexoCliente,
@@ -611,6 +612,14 @@ export default function ClientesPage() {
     setSalvando(true)
 
     try {
+      // Evita salvar cliente novo com preferência selecionada quando a API
+      // ainda não está preparada para persistir a manifestação de vontade.
+      if (consentimentoMudou) {
+        const preparo = await verificarCadastroConsentimentos()
+        if (preparo?.disponivel !== true) {
+          throw new Error('O registro de autorizações ainda não está disponível. Nenhum aceite foi gravado.')
+        }
+      }
       const status = String(form.status_cliente || '').trim().toUpperCase() || 'ATIVO'
       const payloadForm = {
         ...form,
