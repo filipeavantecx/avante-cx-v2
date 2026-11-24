@@ -483,3 +483,7 @@ export async function listarUsuariosConectados(){ return apiFetch('/auditoria/us
 export async function listarLogsAuditoria(query=''){ return apiFetch('/auditoria/logs'+(query?'?'+query:'')) }
 
 export async function verificarIntegridadeBackup() { return apiFetch('/backup/verificar', { method:'POST', body:JSON.stringify({}) }) }
+
+// Painel Central: somente indicadores agregados.
+export function obterResumoCentral(hours='24') { return apiFetch('/monitoramento-central/resumo?hours='+encodeURIComponent(hours)) }
+export function obterHistoricoCentral() { return apiFetch('/monitoramento-central/historico') }
