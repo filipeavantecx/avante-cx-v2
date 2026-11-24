@@ -1016,6 +1016,18 @@ export default function ClientesPage() {
                       onChange={e => setConsentimento(a => ({ ...a, email: e.target.checked, confirmacaoTitular: false }))} />
                     Autoriza comunicações por e-mail
                   </label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <input type="checkbox"
+                      checked={consentimento.whatsapp && consentimento.email}
+                      disabled={salvando || (modoForm === 'editar' && !consentimentoCarregado)}
+                      onChange={e => setConsentimento(a => ({
+                        ...a,
+                        whatsapp: e.target.checked,
+                        email: e.target.checked,
+                        confirmacaoTitular: false
+                      }))} />
+                    Autorizo comunicações por WhatsApp e e-mail
+                  </label>
                 </div>
                 {!consentimentoCarregado && modoForm === 'editar' && (
                   <small className="field-helper error">
