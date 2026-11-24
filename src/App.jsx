@@ -30,6 +30,7 @@ import ChatPage from './pages/ChatPage'
 import WhatsAppPage from './pages/WhatsAppPage'
 import Platform2027Page from './pages/Platform2027Page'
 import AuditoriaPage from './pages/AuditoriaPage'
+import CentralMonitorPage from './pages/CentralMonitorPage'
 import EquipePage from './pages/EquipePage'
 import RhPage from './pages/RhPage'
 import TrabalheConoscoPage from './pages/TrabalheConoscoPage'
@@ -71,6 +72,7 @@ export default function App(){
       <Route path="usuarios" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><UsuariosPage/></ProtectedRoute>}/>
       <Route path="platform-2027" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><Platform2027Page/></ProtectedRoute>}/>
       <Route path="auditoria" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><AuditoriaPage/></ProtectedRoute>}/>
+      <Route path="monitoramento-central" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR']}><CentralMonitorPage/></ProtectedRoute>}/>
       <Route path="configuracoes" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><ConfiguracoesPage/></ProtectedRoute>}/>
     </Route>
   </Routes></AuthProvider></BrowserRouter>
