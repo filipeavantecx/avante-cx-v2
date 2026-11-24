@@ -165,6 +165,22 @@ export async function sincronizarClicksign(clienteId, integracaoId) {
   })
 }
 
+// Consentimentos de comunicação: canal a canal, auditáveis e sem opt-in presumido.
+export async function verificarCadastroConsentimentos() {
+  return apiFetch('/clientes/consentimentos-comunicacao/status')
+}
+
+export async function obterConsentimentosCliente(id) {
+  return apiFetch(`/clientes/${encodeURIComponent(id)}/consentimentos-comunicacao`)
+}
+
+export async function registrarConsentimentosCliente(id, dados) {
+  return apiFetch(`/clientes/${encodeURIComponent(id)}/consentimentos-comunicacao`, {
+    method: 'PUT',
+    body: JSON.stringify(dados)
+  })
+}
+
 export async function criarCliente(dados) {
   return apiFetch('/clientes', {
     method: 'POST',

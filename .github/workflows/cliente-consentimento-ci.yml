@@ -1,0 +1,18 @@
+name: Validar formulário de clientes
+on:
+  push:
+    branches: [feat/cliente-consentimento-canais-20261124]
+  pull_request:
+    paths:
+      - 'src/pages/ClientesPage.jsx'
+      - 'src/services/api.js'
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: npm run build
