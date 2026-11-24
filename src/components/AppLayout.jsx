@@ -1,6 +1,7 @@
 import {
   CalendarDays,
   CakeSlice,
+  Activity,
   CircleDollarSign,
   BadgeDollarSign,
   ContactRound,
@@ -76,6 +77,7 @@ const menu = [
   ['/usuarios', 'Usuários e Acessos', ShieldCheck, 'PODE_USUARIOS'],
   ['/platform-2027', 'Platform 2027', Network, 'PODE_USUARIOS'],
   ['/auditoria', 'Usuários Conectados / Logs', ScrollText, null, true],
+  ['/monitoramento-central', 'Central · Indicadores', Activity, null, true],
   ['/seguranca', 'Segurança', LockKeyhole, 'PODE_SEGURANCA'],
   ['/configuracoes', 'Configurações', Settings, 'PODE_CONFIGURACOES']
 ]
@@ -85,7 +87,7 @@ const gruposMenu = [
   { id:'rotina', titulo:'Rotina e Comunicação', Icon:CalendarDays, rotas:['/agenda','/aniversariantes','/chat','/whatsapp','/equipe'] },
   { id:'financeiro', titulo:'Financeiro e Resultados', Icon:CircleDollarSign, rotas:['/financeiro','/financeiro/hotmart','/comissoes','/relatorios','/metas'] },
   { id:'pessoas', titulo:'Equipe e Ponto', Icon:UserRoundCog, rotas:['/funcionarios','/rh','/ponto','/ponto-avante'] },
-  { id:'sistema', titulo:'Gestão e Sistema', Icon:SlidersHorizontal, rotas:['/avante-ia','/usuarios','/platform-2027','/auditoria','/seguranca','/configuracoes'] }
+  { id:'sistema', titulo:'Gestão e Sistema', Icon:SlidersHorizontal, rotas:['/avante-ia','/usuarios','/platform-2027','/auditoria','/monitoramento-central','/seguranca','/configuracoes'] }
 ]
 
 export default function AppLayout() {
@@ -109,6 +111,7 @@ export default function AppLayout() {
     '/rh'
   ])
   const menuVisivel = menu.filter(([to, , , permissao]) =>
+    to === '/monitoramento-central' ? perfil === 'ADMINISTRADOR' :
     to === '/ponto' ? gestorPonto :
     to === '/ponto-avante' ? (gestorPonto || alinePonto) :
     rotasRestritasGestao.has(to) ? gestorPonto :
