@@ -487,3 +487,12 @@ export async function verificarIntegridadeBackup() { return apiFetch('/backup/ve
 // Painel Central: somente indicadores agregados.
 export function obterResumoCentral(hours='24') { return apiFetch('/monitoramento-central/resumo?hours='+encodeURIComponent(hours)) }
 export function obterHistoricoCentral() { return apiFetch('/monitoramento-central/historico') }
+
+export function listarAcompanhamentoAlertasCentral(){
+ return apiFetch('/monitoramento-central/alertas/acompanhamento')
+}
+export function registrarAcaoAlertaCentral(key,action){
+ return apiFetch('/monitoramento-central/alertas/'+encodeURIComponent(key)+'/acoes',{
+  method:'POST',body:JSON.stringify({action})
+ })
+}
