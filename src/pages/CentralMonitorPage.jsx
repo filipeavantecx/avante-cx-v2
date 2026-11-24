@@ -1,6 +1,7 @@
 import {useCallback,useEffect,useState} from 'react'
 import {Activity,ShieldCheck,RefreshCcw,AlertTriangle,LockKeyhole} from 'lucide-react'
 import {obterResumoCentral,obterHistoricoCentral} from '../services/api'
+import {centralOperationalAlerts,PRIORITIES} from '../utils/centralOperationalAlerts'
 
 const metricNames={
  active_consents:['Consentimentos ativos','Autorizações vigentes por origem e finalidade'],
@@ -13,12 +14,6 @@ const metricNames={
  blocked_queue_records:['Bloqueadas na fila','Notificações bloqueadas atualizadas no período']
 }
 const format=n=>Number(n||0).toLocaleString('pt-BR')
-const alertNames={
- RECONCILIATION_REQUIRED:'Mensagens aguardando reconciliação',
- DELIVERY_FAILURES:'Falhas de entrega',
- STOP_REJECTIONS:'Tentativas recusadas por STOP',
- CONSENT_REJECTIONS:'Tentativas recusadas sem consentimento'
-}
 const historyTypes=[
  ['starts','START','var(--color-primary, #c73b86)'],
  ['stops','STOP','#c96068'],
@@ -42,6 +37,7 @@ export default function CentralMonitorPage(){
   finally{setLoading(false)}
  },[hours])
  useEffect(()=>{load();const id=setInterval(load,60000);return()=>clearInterval(id)},[load])
+ const assessment=centralOperationalAlerts(summary)
  const values=history.map(d=>Number(d[metric]||0))
  const max=Math.max(1,...values)
  return <div style={{display:'grid',gap:24,paddingBottom:40}}>
@@ -69,9 +65,41 @@ export default function CentralMonitorPage(){
      :<><ShieldCheck size={20}/><strong>Monitoramento operacional</strong></>}
     <span style={{opacity:.75,fontSize:13}}>Atualizado em {summary.checkedAt?new Date(summary.checkedAt).toLocaleString('pt-BR'):'—'}</span>
    </div>
-   {summary.assessment?.alerts?.length>0&&<div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
-    {summary.assessment.alerts.map(a=><span key={a} style={{border:'1px solid currentColor',borderRadius:20,padding:'6px 11px',fontSize:13}}>{alertNames[a]||a}</span>)}
-   </div>}
+   <section aria-labelledby="alerts-heading" style={{display:'grid',gap:16}}>
+    <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,flexWrap:'wrap'}}>
+     <div>
+      <h2 id="alerts-heading" style={{margin:0,fontSize:21}}>Alertas operacionais</h2>
+      <p style={{margin:'6px 0 0',fontSize:13,opacity:.75}}>Prioridades calculadas automaticamente a partir dos indicadores agregados. Nenhum alerta envia mensagens.</p>
+     </div>
+     <span style={{fontSize:13,fontWeight:700}} aria-live="polite">
+      {assessment.valid?assessment.summary.total+' alerta(s)':'Indicadores indisponíveis'}
+     </span>
+    </div>
+    {assessment.valid&&<>
+     <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+      {Object.entries(PRIORITIES).map(([key,level])=><span key={key}
+       style={{padding:'7px 12px',borderRadius:18,border:'1px solid '+level.color,color:level.color,fontWeight:650,fontSize:12}}>
+       {level.label}: {assessment.summary[key]}
+      </span>)}
+     </div>
+     {!assessment.alerts.length&&<div className="kpi-card" role="status" style={{padding:18}}>
+      <strong>Nenhuma ocorrência prioritária identificada</strong>
+      <p style={{margin:'6px 0 0',fontSize:13}}>Os indicadores disponíveis não ultrapassaram os limites de alerta selecionados. Isso não substitui uma auditoria de entrega.</p>
+     </div>}
+     {assessment.alerts.map(item=><article key={item.id} className="kpi-card"
+      style={{padding:20,borderLeft:'4px solid '+PRIORITIES[item.priority].color,display:'grid',gap:10}}>
+      <div style={{display:'flex',justifyContent:'space-between',gap:10,flexWrap:'wrap',alignItems:'center'}}>
+       <span style={{fontSize:12,fontWeight:800,color:PRIORITIES[item.priority].color,textTransform:'uppercase'}}>
+        Prioridade {PRIORITIES[item.priority].label}</span>
+       <strong style={{fontSize:20}}>{format(item.value)}</strong>
+      </div>
+      <h3 style={{fontSize:17,margin:0}}>{item.title}</h3>
+      <p style={{fontSize:13,margin:0}}>{item.message}</p>
+      <p style={{fontSize:13,margin:0,opacity:.8}}><strong>Orientação:</strong> {item.action}</p>
+     </article>)}
+    </>}
+    {!assessment.valid&&<div className="error-box" role="alert">A classificação de alertas não está disponível. Nenhum indicador foi tratado como zero.</div>}
+   </section>
    <div className="kpi-grid compact">
     {Object.entries(metricNames).map(([key,[name,description]])=><article className="kpi-card" key={key}>
       <span>{name}</span><strong>{format(summary.counts?.[key])}</strong><small>{description}</small>
