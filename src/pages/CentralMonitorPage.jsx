@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useState} from 'react'
 import {Activity,ShieldCheck,RefreshCcw,AlertTriangle,LockKeyhole} from 'lucide-react'
-import {obterResumoCentral,obterHistoricoCentral} from '../services/api'
+import {obterResumoCentral,obterHistoricoCentral,listarAcompanhamentoAlertasCentral,registrarAcaoAlertaCentral} from '../services/api'
 import {centralOperationalAlerts,PRIORITIES} from '../utils/centralOperationalAlerts'
 
 const metricNames={
@@ -14,6 +14,10 @@ const metricNames={
  blocked_queue_records:['Bloqueadas na fila','Notificações bloqueadas atualizadas no período']
 }
 const format=n=>Number(n||0).toLocaleString('pt-BR')
+const statusLabels={OPEN:'Aberto',ACKNOWLEDGED:'Reconhecido',IN_PROGRESS:'Em andamento',RESOLVED:'Resolvido'}
+const actionLabels={ACKNOWLEDGE:'Reconhecer e assumir',START:'Iniciar atendimento',RESOLVE:'Registrar resolução',REOPEN:'Reabrir'}
+const actionsFor={OPEN:'ACKNOWLEDGE',ACKNOWLEDGED:'START',IN_PROGRESS:'RESOLVE',RESOLVED:'REOPEN'}
+const eventLabels={ACKNOWLEDGE:'reconheceu',START:'iniciou atendimento',RESOLVE:'registrou resolução',REOPEN:'reabriu',ASSIGN:'atribuiu responsabilidade'}
 const historyTypes=[
  ['starts','START','var(--color-primary, #c73b86)'],
  ['stops','STOP','#c96068'],
@@ -27,6 +31,10 @@ export default function CentralMonitorPage(){
  const [metric,setMetric]=useState('stops')
  const [loading,setLoading]=useState(true)
  const [error,setError]=useState('')
+ const [cases,setCases]=useState([])
+ const [caseHistory,setCaseHistory]=useState([])
+ const [caseError,setCaseError]=useState('')
+ const [caseBusy,setCaseBusy]=useState('')
  const load=useCallback(async()=>{
   try{
    setLoading(true);setError('')
@@ -36,7 +44,27 @@ export default function CentralMonitorPage(){
   }catch(err){setError(err.message||'Não foi possível consultar a Central.');setSummary(null);setHistory([])}
   finally{setLoading(false)}
  },[hours])
- useEffect(()=>{load();const id=setInterval(load,60000);return()=>clearInterval(id)},[load])
+ const loadCases=useCallback(async()=>{
+  try{
+   const r=await listarAcompanhamentoAlertasCentral()
+   if(!r.ok)throw new Error('Histórico de acompanhamento indisponível')
+   setCases(r.cases||[]);setCaseHistory(r.history||[]);setCaseError('')
+  }catch{setCaseError('Acompanhamento temporariamente indisponível. Os indicadores permanecem disponíveis.')}
+ },[])
+ const act=async(key,action)=>{
+  if(caseBusy)return
+  setCaseBusy(key);setCaseError('')
+  try{
+   await registrarAcaoAlertaCentral(key,action)
+   await loadCases()
+  }catch(err){setCaseError(err.data?.reason||err.message||'Não foi possível registrar a ação.')}
+  finally{setCaseBusy('')}
+ }
+ useEffect(()=>{
+  load();loadCases()
+  const id=setInterval(()=>{load();loadCases()},60000)
+  return()=>clearInterval(id)
+ },[load,loadCases])
  const assessment=centralOperationalAlerts(summary)
  const values=history.map(d=>Number(d[metric]||0))
  const max=Math.max(1,...values)
@@ -96,9 +124,37 @@ export default function CentralMonitorPage(){
       <h3 style={{fontSize:17,margin:0}}>{item.title}</h3>
       <p style={{fontSize:13,margin:0}}>{item.message}</p>
       <p style={{fontSize:13,margin:0,opacity:.8}}><strong>Orientação:</strong> {item.action}</p>
+      {(()=>{
+       const tracked=cases.find(c=>c.key===item.id)
+       const status=tracked?.status||'OPEN'
+       const next=actionsFor[status]
+       return <div style={{borderTop:'1px solid var(--border-color,#ddd)',paddingTop:12,display:'grid',gap:8}}>
+        <div style={{display:'flex',alignItems:'center',gap:12,flexWrap:'wrap',fontSize:13}}>
+         <strong>Acompanhamento: {statusLabels[status]||'Aberto'}</strong>
+         <span>Responsável: {tracked?.assigneeName||'Não atribuído'}</span>
+         {tracked?.updatedAt&&<span>Atualizado: {new Date(tracked.updatedAt).toLocaleString('pt-BR')}</span>}
+        </div>
+        {status==='RESOLVED'&&<small>Resolução administrativa registrada. Ela não modifica o alerta nem os bloqueios na Central.</small>}
+        {!caseError&&next&&<button className="btn-secondary" style={{justifySelf:'start'}}
+          disabled={caseBusy===item.id||loading} onClick={()=>act(item.id,next)}>
+         {caseBusy===item.id?'Registrando...':actionLabels[next]}
+        </button>}
+       </div>
+      })()}
      </article>)}
     </>}
     {!assessment.valid&&<div className="error-box" role="alert">A classificação de alertas não está disponível. Nenhum indicador foi tratado como zero.</div>}
+   </section>
+   <section className="kpi-card" aria-labelledby="case-history-heading" style={{padding:20,display:'grid',gap:12}}>
+    <h2 id="case-history-heading" style={{fontSize:20,margin:0}}>Histórico de acompanhamento</h2>
+    <p style={{fontSize:13,margin:0,opacity:.75}}>Registro administrativo separado das mensagens, consentimentos e STOPs. Apenas administradores podem registrar ações.</p>
+    {caseError&&<p className="error-box" role="alert">{caseError}</p>}
+    {caseHistory.length===0&&!caseError&&<p style={{fontSize:13}}>Nenhuma ação administrativa registrada até o momento.</p>}
+    {caseHistory.map(event=><div key={event.id} style={{padding:'12px 0',borderBottom:'1px solid var(--border-color,#ddd)',display:'grid',gap:4}}>
+     <strong style={{fontSize:13}}>{event.actor} {eventLabels[event.action]||'atualizou'} · {event.key}</strong>
+     <span style={{fontSize:12,opacity:.8}}>{event.at?new Date(event.at).toLocaleString('pt-BR'):'—'} · {statusLabels[event.from]||'Novo'} → {statusLabels[event.to]||event.to}</span>
+     {event.assignee&&<span style={{fontSize:12}}>Responsável: {event.assignee}</span>}
+    </div>)}
    </section>
    <div className="kpi-grid compact">
     {Object.entries(metricNames).map(([key,[name,description]])=><article className="kpi-card" key={key}>
