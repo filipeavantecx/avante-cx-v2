@@ -78,7 +78,7 @@ export default function ManualContractHmlPage(){
      <div className="manual-hml-actions">
       <button disabled={busy} onClick={()=>run(async()=>{await downloadManualPdf(i.import_id);setDownloaded(i.import_id)})}>Baixar PDF conferido</button>
       {!i.own_import&&!i.decision&&<button disabled={busy} onClick={()=>{setReviewId(i.import_id);setChecked(false)}}>Revisar documento</button>}
-      {i.decision==='matched_pending_trust'&&<button disabled={busy} onClick={()=>run(async()=>{setPreview(null);const v=await getManualPreview(i.import_id);if(v.dispatchAllowed!==false||v.syntheticCatalog!==true||v.officialBodyVerified!==false)throw new Error('Prévia inválida');setPreview(v)})}>Preparar prévia de WhatsApp</button>}
+      {i.decision==='matched_pending_trust'&&<button disabled={busy} onClick={()=>run(async()=>{setPreview(null);const v=await getManualPreview(i.import_id);if(v.dispatchAllowed!==false||v.syntheticCatalog!==true||v.officialBodyVerified!==true||v.liveCatalogRechecked!==false||v.bodySha256!=='48d2ea7a7794a761f703d8d20bda7e890d49b85e28961a93087dcec1a1b6d148')throw new Error('Prévia inválida');setPreview(v)})}>Preparar prévia de WhatsApp</button>}
      </div>
      {i.own_import&&!i.decision&&<p>Outro operador autorizado deverá revisar este documento.</p>}
     </article>)}
@@ -87,7 +87,7 @@ export default function ManualContractHmlPage(){
      <div className="manual-hml-actions"><button disabled={busy||!checked||downloaded!==review.import_id} onClick={()=>submitReview('matched_pending_trust')}>Registrar conferência</button><button disabled={busy||!checked||downloaded!==review.import_id} onClick={()=>submitReview('rejected')}>Rejeitar</button><button disabled={busy} onClick={()=>{setReviewId('');setChecked(false)}}>Cancelar</button></div>
     </div>}
    </section>
-   <section className="manual-hml-panel"><h2>4. Notificação</h2><p>Envio bloqueado: confiança histórica, identidade, consentimento e texto oficial ainda exigem homologação.</p>{preview&&<article className="manual-hml-review"><strong>Prévia fictícia · não será enviada</strong><p>{preview.exampleText}</p><p>Anexo: {preview.filename}</p><small>Modelo: {preview.template} · {preview.language}</small></article>}<button disabled>Enviar pelo WhatsApp (bloqueado)</button></section>
+   <section className="manual-hml-panel"><h2>4. Notificação</h2><p>Envio bloqueado: confiança histórica, identidade, consentimento e texto oficial ainda exigem homologação.</p>{preview&&<article className="manual-hml-review"><strong>Prévia fictícia · não será enviada</strong><p style={{whiteSpace:'pre-wrap'}}>{preview.exampleText}</p><small>Texto oficial confirmado por SHA-256; destinatário fictício. Aprovação em tempo real não reconferida.</small><p>Anexo: {preview.filename}</p><small>Modelo: {preview.template} · {preview.language}</small></article>}<button disabled>Enviar pelo WhatsApp (bloqueado)</button></section>
   </>}
  </main>
 }
