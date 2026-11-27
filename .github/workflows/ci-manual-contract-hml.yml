@@ -24,3 +24,7 @@ jobs:
           VITE_AVANTE_MANUAL_CONTRACT_HML: 'true'
           VITE_AVANTE_API_BASE: 'http://127.0.0.1:8765'
           VITE_AVANTE_MANUAL_HML_API_ORIGIN: 'http://127.0.0.1:8765'
+      - run: npm install --no-save --package-lock=false --ignore-scripts @playwright/test@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - name: Exercise HML screen in browser with fictitious API responses
+        run: npx playwright test --config=tests/manual-contract-hml.config.mjs --reporter=line
