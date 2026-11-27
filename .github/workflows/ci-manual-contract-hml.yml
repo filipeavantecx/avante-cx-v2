@@ -8,6 +8,20 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: clicksign_ci
+          POSTGRES_PASSWORD: fixture-only
+          POSTGRES_DB: clicksign_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U clicksign_ci -d clicksign_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,7 +38,8 @@ jobs:
           VITE_AVANTE_MANUAL_CONTRACT_HML: 'true'
           VITE_AVANTE_API_BASE: 'http://127.0.0.1:8765'
           VITE_AVANTE_MANUAL_HML_API_ORIGIN: 'http://127.0.0.1:8765'
-      - run: npm install --no-save --package-lock=false --ignore-scripts @playwright/test@1.56.1
+      - run: npm install --no-save --package-lock=false --ignore-scripts @playwright/test@1.56.1 express@5.2.1 pg@8.23.0
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils libnss3-tools openssl
       - run: npx playwright install --with-deps chromium
-      - name: Exercise HML screen in browser with fictitious API responses
+      - name: Exercise HML screen in browser with mocked responses and pinned actual API
         run: npx playwright test --config=tests/manual-contract-hml.config.mjs --reporter=line
