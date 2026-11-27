@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { listManualContracts, listManualImports, uploadManualPdf, downloadManualPdf, reviewManualImport, manualContractHmlEnabled } from '../services/manualContractHml'
+import { listManualContracts, listManualImports, uploadManualPdf, downloadManualPdf, reviewManualImport, getManualPreview, manualContractHmlEnabled } from '../services/manualContractHml'
 import './ManualContractHmlPage.css'
 
 const errors={
@@ -16,6 +16,7 @@ export default function ManualContractHmlPage(){
  const [contracts,setContracts]=useState([]),[selected,setSelected]=useState(''),[imports,setImports]=useState([])
  const [file,setFile]=useState(null),[attested,setAttested]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
  const [reviewId,setReviewId]=useState(''),[checked,setChecked]=useState(false),[downloaded,setDownloaded]=useState('')
+ const [preview,setPreview]=useState(null)
  const input=useRef(null),request=useRef(0),lock=useRef(false)
  const current=contracts.find(x=>x.id_contrato===selected)
  useEffect(()=>{
@@ -30,7 +31,7 @@ export default function ManualContractHmlPage(){
   if(seq===request.current)setImports(result.imports||[])
  }
  useEffect(()=>{
-  setImports([]);setFile(null);setAttested(false);setReviewId('');setDownloaded('');setChecked(false)
+  setImports([]);setFile(null);setAttested(false);setReviewId('');setDownloaded('');setChecked(false);setPreview(null)
   if(input.current)input.current.value=''
   if(current)refresh(current).catch(e=>setError(message(e)))
   return ()=>{request.current++}
@@ -77,6 +78,7 @@ export default function ManualContractHmlPage(){
      <div className="manual-hml-actions">
       <button disabled={busy} onClick={()=>run(async()=>{await downloadManualPdf(i.import_id);setDownloaded(i.import_id)})}>Baixar PDF conferido</button>
       {!i.own_import&&!i.decision&&<button disabled={busy} onClick={()=>{setReviewId(i.import_id);setChecked(false)}}>Revisar documento</button>}
+      {i.decision==='matched_pending_trust'&&<button disabled={busy} onClick={()=>run(async()=>{setPreview(null);const v=await getManualPreview(i.import_id);if(v.dispatchAllowed!==false||v.syntheticCatalog!==true||v.officialBodyVerified!==false)throw new Error('Prévia inválida');setPreview(v)})}>Preparar prévia de WhatsApp</button>}
      </div>
      {i.own_import&&!i.decision&&<p>Outro operador autorizado deverá revisar este documento.</p>}
     </article>)}
@@ -85,7 +87,7 @@ export default function ManualContractHmlPage(){
      <div className="manual-hml-actions"><button disabled={busy||!checked||downloaded!==review.import_id} onClick={()=>submitReview('matched_pending_trust')}>Registrar conferência</button><button disabled={busy||!checked||downloaded!==review.import_id} onClick={()=>submitReview('rejected')}>Rejeitar</button><button disabled={busy} onClick={()=>{setReviewId('');setChecked(false)}}>Cancelar</button></div>
     </div>}
    </section>
-   <section className="manual-hml-panel"><h2>4. Notificação</h2><p>O envio permanece bloqueado. A prévia oficial da Central, a confiança histórica e a autorização do destinatário ainda exigem homologação.</p><button disabled>Enviar pelo WhatsApp (bloqueado)</button></section>
+   <section className="manual-hml-panel"><h2>4. Notificação</h2><p>Envio bloqueado: confiança histórica, identidade, consentimento e texto oficial ainda exigem homologação.</p>{preview&&<article className="manual-hml-review"><strong>Prévia fictícia · não será enviada</strong><p>{preview.exampleText}</p><p>Anexo: {preview.filename}</p><small>Modelo: {preview.template} · {preview.language}</small></article>}<button disabled>Enviar pelo WhatsApp (bloqueado)</button></section>
   </>}
  </main>
 }
