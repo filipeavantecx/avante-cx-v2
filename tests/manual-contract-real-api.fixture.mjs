@@ -40,7 +40,8 @@ function signedFixture(){
 }
 
 
-export async function startManualApi(){
+export async function startManualApi({localDemo=false}={}){
+ if(localDemo&&process.env.AVANTE_LOCAL_CONTRACT_DEMO!=='true')throw Error('local_demo_disabled')
  const dir=mkdtempSync(join(dirname(fileURLToPath(import.meta.url)),'.manual-api-'))
  const pool=new pg.Pool({host:'127.0.0.1',port:5432,user:'clicksign_ci',password:'fixture-only',database:'clicksign_ci',max:1})
  let server,centralServer,client
@@ -95,10 +96,35 @@ export async function startManualApi(){
    next()
   })
   app.get('/auth/crm-me',auth,(req,res)=>res.json({autenticado:true,usuario:{id:req.usuario.id,nome:'Operador fictício',perfil:'GESTOR',permissoes:{}}}))
+  const fixtureBytes=signedFixture()
+  if(localDemo){
+   // Local demonstration only: exact generated PDF; no actual contract uploads or real login.
+   app.use((req,res,next)=>{
+    if(!['127.0.0.1:8765','localhost:8765'].includes(req.get('Host')))return res.sendStatus(403)
+    const origin=req.get('Origin');if(origin&&origin!=='http://127.0.0.1:8765')return res.sendStatus(403)
+    res.set({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"});next()
+   })
+   app.get('/demo/fixture.pdf',(req,res)=>res.type('application/pdf').attachment('contrato-ficticio.pdf').send(fixtureBytes))
+   app.post('/clicksign-manual-hml/contracts/:contractRef/:clientRef',auth,express.raw({type:'application/pdf',limit:'100kb',inflate:false}),(req,res,next)=>{
+    if(!Buffer.isBuffer(req.body)||!req.body.equals(fixtureBytes))return res.status(400).json({ok:false,reason:'synthetic_fixture_only',dispatchAllowed:false})
+    next()
+   })
+   app.post('/demo/scenario',auth,express.json({limit:'1kb',inflate:false}),async(req,res)=>{
+    if(req.usuario.id!=='reviewer'||!['authorize','revoke','stop'].includes(req.body?.scenario)||Object.keys(req.body).length!==1)return res.sendStatus(403)
+    const r=await client.query("SELECT i.import_id,i.pdf_sha256 FROM clicksign_v3_manual_import i JOIN clicksign_v3_manual_review r USING(import_id) WHERE i.contract_ref='CONT_FIXTURE' AND i.client_ref='CLI_FIXTURE' AND r.decision='matched_pending_trust'")
+    if(r.rowCount!==1)return res.sendStatus(409)
+    const {import_id,pdf_sha256}=r.rows[0]
+    if(req.body.scenario==='stop')await client.query("INSERT INTO avante_suppressions VALUES('551190000000') ON CONFLICT DO NOTHING")
+    else await client.query("INSERT INTO avante_signed_contract_authorization_hml(subject_id,import_id,pdf_sha256,phone,authorized,evidence_ref) VALUES('CLI_FIXTURE',$1,$2,'5511990000000',$3,'fixture:localdemo')",[import_id,pdf_sha256,req.body.scenario==='authorize'])
+    return res.json({ok:true,dispatchAllowed:false})
+   })
+   const dist=join(dirname(fileURLToPath(import.meta.url)),'..','dist-manual-hml')
+   app.use(express.static(dist,{index:'manual-hml.html'}))
+  }
   app.use('/clicksign-manual-hml',createManualImportRouter({db:client,authenticate:auth,centralCheck,config}))
-  app.use((req,res)=>res.json({}))
-  server=app.listen(8765,'127.0.0.1')
+  app.use((req,res)=>localDemo?res.sendStatus(404):res.json({}))
+  server=app.listen(8765,localDemo?'0.0.0.0':'127.0.0.1')
   await new Promise((resolve,reject)=>{server.once('listening',resolve);server.once('error',reject)})
-  return {bytes:signedFixture(),client,close}
+  return {bytes:fixtureBytes,client,close}
  }catch(e){await close();throw e}
 }
