@@ -1,0 +1,43 @@
+name: Manual contract local laboratory
+on:
+  push:
+    branches: [feat/clicksign-manual-hml-ui-20261127]
+    paths:
+      - 'manual-hml.html'
+      - 'src/manual-hml-entry.jsx'
+      - 'src/pages/ManualContractHmlPage*'
+      - 'src/services/manualContractHml.js'
+      - 'tests/manual-contract-real-api.fixture.mjs'
+      - 'tests/manual-local-demo*'
+      - 'scripts/*manual-hml*'
+      - 'Dockerfile.manual-hml'
+      - 'compose.manual-hml.yml'
+      - 'vite.manual-hml.config.mjs'
+      - '.github/workflows/ci-manual-local-demo.yml'
+permissions:
+  contents: read
+jobs:
+  laboratory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: docker compose -f compose.manual-hml.yml up --build -d
+      - name: Wait for local laboratory
+        run: |
+          for n in $(seq 1 45); do
+            if curl --fail --silent http://127.0.0.1:8765/ >/dev/null; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm install --no-save --package-lock=false --ignore-scripts @playwright/test@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --config=tests/manual-local-demo.config.mjs --reporter=line
+      - if: always()
+        run: docker compose -f compose.manual-hml.yml logs --tail=60
+      - if: always()
+        run: docker compose -f compose.manual-hml.yml down
