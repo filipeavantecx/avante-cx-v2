@@ -43,6 +43,7 @@ import Avatar, { getPhotoSource } from './Avatar'
 import { ChatNotificationCenter, ChatNotificationSettings } from './ChatNotifications'
 import PlatformNotifications from './PlatformNotifications'
 import { carregarTemaUsuario, salvarTemaUsuario } from '../services/api'
+import { manualContractHmlEnabled } from '../services/manualContractHml'
 
 const temasAvante = [
   { id:'PINK', label:'Pink', title:'AVANTE Pink' },
@@ -53,6 +54,7 @@ const temasAvante = [
 const menu = [
   ['/', 'Dashboard', Gauge, 'PODE_DASHBOARD'],
   ['/clientes', 'Clientes', ContactRound, 'PODE_CLIENTES'],
+  ['/contratos-assinados-hml', 'Contratos assinados · HML', ScrollText, null],
   ['/clientes-fotos', 'Fotos dos Clientes', Camera, 'PODE_CLIENTES_FOTOS'],
   ['/portal-clientes', 'Portal do Cliente', MonitorSmartphone, 'PODE_PORTAL_CLIENTES'],
   ['/cliente-360', 'Cliente 360°', ScanSearch, 'PODE_CLIENTE_360'],
@@ -83,7 +85,7 @@ const menu = [
 ]
 
 const gruposMenu = [
-  { id:'comercial', titulo:'Clientes e Comercial', Icon:BriefcaseBusiness, rotas:['/clientes','/clientes-fotos','/portal-clientes','/cliente-360','/funil','/jornada','/catalogo'] },
+  { id:'comercial', titulo:'Clientes e Comercial', Icon:BriefcaseBusiness, rotas:['/clientes','/contratos-assinados-hml','/clientes-fotos','/portal-clientes','/cliente-360','/funil','/jornada','/catalogo'] },
   { id:'rotina', titulo:'Rotina e Comunicação', Icon:CalendarDays, rotas:['/agenda','/aniversariantes','/chat','/whatsapp','/equipe'] },
   { id:'financeiro', titulo:'Financeiro e Resultados', Icon:CircleDollarSign, rotas:['/financeiro','/financeiro/hotmart','/comissoes','/relatorios','/metas'] },
   { id:'pessoas', titulo:'Equipe e Ponto', Icon:UserRoundCog, rotas:['/funcionarios','/rh','/ponto','/ponto-avante'] },
@@ -111,6 +113,7 @@ export default function AppLayout() {
     '/rh'
   ])
   const menuVisivel = menu.filter(([to, , , permissao]) =>
+    to === '/contratos-assinados-hml' ? (gestorPonto && manualContractHmlEnabled()) :
     to === '/monitoramento-central' ? perfil === 'ADMINISTRADOR' :
     to === '/ponto' ? gestorPonto :
     to === '/ponto-avante' ? (gestorPonto || alinePonto) :
