@@ -26,7 +26,7 @@ test('manual HML screen permits import, independent review and preview without d
   }
   if(path.endsWith('/preview')){
    expect(reviewed).toBe(true);previewCount++
-   return json({ok:true,syntheticCatalog:true,officialBodyVerified:false,dispatchAllowed:false,exampleText:'Olá, Cliente de teste! Segue o contrato assinado. (Mensagem fictícia de homologação.)',filename:'contrato_assinado.pdf',template:'avante_contrato_assinado_v1',language:'pt_BR'})
+   return json({ok:true,syntheticCatalog:true,officialBodyVerified:true,liveCatalogRechecked:false,bodySha256:'48d2ea7a7794a761f703d8d20bda7e890d49b85e28961a93087dcec1a1b6d148',dispatchAllowed:false,exampleText:'Olá, Cliente de teste! Segue o contrato assinado. (Mensagem fictícia de homologação.)',filename:'contrato_assinado.pdf',template:'avante_contrato_assinado_v1',language:'pt_BR'})
   }
   throw Error('Unexpected manual HML path: '+path)
  })
