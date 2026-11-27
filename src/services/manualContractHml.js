@@ -36,3 +36,5 @@ export async function downloadManualPdf(id){
 }
 
 export async function getManualPreview(id){guard();return apiFetch(root+'/imports/'+seg(id)+'/preview')}
+
+export async function checkManualRecipient(id){guard();return apiFetch(root+'/imports/'+seg(id)+'/recipient-check')}
