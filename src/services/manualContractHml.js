@@ -34,3 +34,5 @@ export async function downloadManualPdf(id){
   const url=URL.createObjectURL(blob),a=document.createElement('a')
   try{a.href=url;a.download='contrato-hml.pdf';document.body.appendChild(a);a.click()}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 }
+
+export async function getManualPreview(id){guard();return apiFetch(root+'/imports/'+seg(id)+'/preview')}
