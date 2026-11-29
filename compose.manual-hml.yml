@@ -1,0 +1,10 @@
+services:
+  avante-manual-hml:
+    build:
+      context: .
+      dockerfile: Dockerfile.manual-hml
+    ports:
+      - "127.0.0.1:8765:8765"
+    restart: "no"
+    tmpfs:
+      - /tmp

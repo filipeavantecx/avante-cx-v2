@@ -34,6 +34,10 @@ import CentralMonitorPage from './pages/CentralMonitorPage'
 import EquipePage from './pages/EquipePage'
 import RhPage from './pages/RhPage'
 import TrabalheConoscoPage from './pages/TrabalheConoscoPage'
+import ManualContractHmlPage from './pages/ManualContractHmlPage'
+import ProtectedContractHmlPage from './pages/ProtectedContractHmlPage'
+import { protectedContractHmlEnabled } from './services/protectedContractHml'
+import { manualContractHmlEnabled } from './services/manualContractHml'
 
 const guard = (permission, component) => (
   <ProtectedRoute permission={permission}>{component}</ProtectedRoute>
@@ -73,6 +77,8 @@ export default function App(){
       <Route path="platform-2027" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><Platform2027Page/></ProtectedRoute>}/>
       <Route path="auditoria" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><AuditoriaPage/></ProtectedRoute>}/>
       <Route path="monitoramento-central" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR']}><CentralMonitorPage/></ProtectedRoute>}/>
+      {protectedContractHmlEnabled() && <Route path="contratos-protegidos-hml" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><ProtectedContractHmlPage/></ProtectedRoute>}/>}
+      {manualContractHmlEnabled() && <Route path="contratos-assinados-hml" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><ManualContractHmlPage/></ProtectedRoute>}/>}
       <Route path="configuracoes" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><ConfiguracoesPage/></ProtectedRoute>}/>
     </Route>
   </Routes></AuthProvider></BrowserRouter>
