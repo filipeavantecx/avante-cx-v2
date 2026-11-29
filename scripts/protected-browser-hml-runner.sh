@@ -11,5 +11,6 @@ runuser -u postgres -- "$PGBIN/pg_ctl" -D "$PGROOT/data" -o "-h 127.0.0.1 -p 543
 runuser -u postgres -- "$PGBIN/psql" -h "$PGROOT" -d postgres -v ON_ERROR_STOP=1 -c "CREATE ROLE clicksign_ci LOGIN PASSWORD 'fixture-only'" >/dev/null
 runuser -u postgres -- "$PGBIN/createdb" -h "$PGROOT" -O clicksign_ci clicksign_ci
 cd /opt/contract-hml
-env -i PATH=/usr/local/bin:/usr/bin:/bin HOME=/tmp LANG=C CI=true node node_modules/@playwright/test/cli.js test --config=tests/manual-contract-hml.config.mjs --reporter=line protected-contract-current-api.spec.mjs
+env -i PATH=/usr/local/bin:/usr/bin:/bin HOME=/tmp LANG=C CI=true VITE_AVANTE_MANUAL_CONTRACT_HML=false VITE_AVANTE_PROTECTED_CONTRACT_HML=false npm run build
+env -i PATH=/usr/local/bin:/usr/bin:/bin HOME=/tmp LANG=C CI=true node node_modules/@playwright/test/cli.js test --config=tests/manual-contract-hml.config.mjs --reporter=line protected-contract-current-api.spec.mjs protected-contract-ui.spec.mjs
 echo 'AVANTE_PROTECTED_BROWSER_HML_PASS synthetic_only=true real_dispatches=0'
