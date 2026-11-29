@@ -29,8 +29,14 @@ test('browser client uses current encrypted API and actual Central authorization
   await api.pool.query("INSERT INTO avante_signed_contract_authorization(subject_id,document_id,pdf_sha256,phone,authorized,evidence_ref,recorded_by,expires_at) VALUES('CLI_FIXTURE',$1,$2,'5511990000000',true,'contract-consent:fixture123','fixture-recorder',now()+interval '1 hour')",[documentId,pdfSha256])
   const check=()=>page.evaluate(async({documentId,pdfSha256})=>{const {createProtectedContractClient}=await import('/src/services/protectedContractHml.js');return createProtectedContractClient().authorization(documentId,pdfSha256)},{documentId,pdfSha256})
   expect((await check()).attachmentAuthorizationVerified).toBe(true)
+  const transferInput={subjectId:'CLI_FIXTURE',documentId,pdfSha256}
+  const transferred=await api.transfer(transferInput)
+  expect(transferred.equals(api.bytes)).toBe(true)
+  transferred.fill(0)
+  await expect(api.transfer({...transferInput,pdfSha256:'b'.repeat(64)})).rejects.toThrow('protected_transfer_unavailable')
   await api.pool.query("INSERT INTO avante_suppressions(phone) VALUES('551190000000')")
   const stopped=await check();expect(stopped.suppressed).toBe(true);expect(stopped.attachmentAuthorizationVerified).toBe(false);expect(stopped.dispatchAllowed).toBe(false)
+  await expect(api.transfer(transferInput)).rejects.toThrow('protected_transfer_unavailable')
   const q=await api.pool.query('SELECT ciphertext,dispatch_allowed FROM clicksign_protected_pdf')
   expect(q.rowCount).toBe(1);expect(q.rows[0].ciphertext.equals(api.bytes)).toBe(false);expect(q.rows[0].dispatch_allowed).toBe(false)
  }finally{await api.close()}
