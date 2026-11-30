@@ -244,9 +244,10 @@ export default function LoginPage() {
       <section className="login-v2-access" aria-label="Acesso ao AVANTE CX">
         <form className="login-v2-card" onSubmit={submit}>
           <header className="login-v2-heading">
-            <h1>Acesse sua conta</h1>
+            <h1><span className="login-desktop-title">Acesse sua conta</span><span className="login-mobile-title">Bem-vindo(a) de volta!</span></h1>
             <span className="login-v2-title-line" aria-hidden="true" />
-            <p>Entre no sistema AVANTE e gerencie<br className="login-v2-desktop-break" /> tudo em um só lugar.</p>
+            <p className="login-desktop-subtitle">Entre no sistema AVANTE e gerencie<br className="login-v2-desktop-break" /> tudo em um só lugar.</p>
+            <p className="login-mobile-subtitle">Acesse sua conta e continue impulsionando seus resultados.</p>
           </header>
 
           <div className="login-v2-fields">
