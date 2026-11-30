@@ -113,10 +113,13 @@ const CONSENTIMENTO_INICIAL = {
   email: false,
   meioColeta: 'PRESENCIAL',
   evidenciaReferencia: '',
-  confirmacaoTitular: false
+  confirmacaoTitular: false,
+  renovarWhatsapp: false,
+  renovarEmail: false
 }
 
-const TERMO_COMUNICACOES = 'Declaro estar ciente de que a AVANTE poderá utilizar meus dados de contato para enviar informações sobre serviços contratados, eventos, agendamentos, avisos financeiros e comunicações institucionais, exclusivamente pelos canais que autorizei abaixo. Estou ciente de que posso revogar minha autorização a qualquer momento pelos canais de atendimento da AVANTE.';
+const TERMO_VERSAO = 'avante-comunicacoes-v2-20261130';
+const TERMO_COMUNICACOES = 'Declaro estar ciente de que a AVANTE poderá utilizar meus dados de contato para enviar informações sobre serviços contratados, contratos assinados, documentos contratuais, eventos, agendamentos, boletos, comprovantes, avisos financeiros e comunicações institucionais, exclusivamente pelos canais que autorizei abaixo. Estou ciente de que posso revogar minha autorização a qualquer momento pelos canais de atendimento da AVANTE.';
 
 const FORM_VAZIO = {
   nome_completo: '',
@@ -235,11 +238,12 @@ export default function ClientesPage() {
   const [consentimento, setConsentimento] = useState({ ...CONSENTIMENTO_INICIAL })
   const [consentimentoOriginal, setConsentimentoOriginal] = useState({ whatsapp: false, email: false })
   const [consentimentoCarregado, setConsentimentoCarregado] = useState(true)
+  const renovarCanais = [consentimento.renovarWhatsapp && consentimento.whatsapp ? 'whatsapp' : null, consentimento.renovarEmail && consentimento.email ? 'email' : null].filter(Boolean)
   const consentimentoMudou = modoForm === 'novo'
     ? (consentimento.whatsapp || consentimento.email)
     : consentimentoCarregado && (
       consentimento.whatsapp !== consentimentoOriginal.whatsapp ||
-      consentimento.email !== consentimentoOriginal.email
+      consentimento.email !== consentimentoOriginal.email || renovarCanais.length > 0
     )
   const [salvando, setSalvando] = useState(false)
   const [consultandoCep, setConsultandoCep] = useState(false)
@@ -366,7 +370,9 @@ export default function ClientesPage() {
         const preferencias = await obterConsentimentosCliente(id)
         const originais = {
           whatsapp: preferencias?.canais?.whatsapp?.autorizado === true,
-          email: preferencias?.canais?.email?.autorizado === true
+          email: preferencias?.canais?.email?.autorizado === true,
+          whatsappDocumentos: preferencias?.canais?.whatsapp?.documentosAutorizados === true,
+          emailDocumentos: preferencias?.canais?.email?.documentosAutorizados === true
         }
         setConsentimentoOriginal(originais)
         setConsentimento({ ...CONSENTIMENTO_INICIAL, ...originais })
@@ -666,7 +672,7 @@ export default function ClientesPage() {
       // ainda não está preparada para persistir a manifestação de vontade.
       if (consentimentoMudou) {
         const preparo = await verificarCadastroConsentimentos()
-        if (preparo?.disponivel !== true) {
+        if (preparo?.disponivel !== true || preparo?.termoVersao !== TERMO_VERSAO || preparo?.termoTexto !== TERMO_COMUNICACOES) {
           throw new Error('O registro de autorizações ainda não está disponível. Nenhum aceite foi gravado.')
         }
       }
@@ -709,6 +715,8 @@ export default function ClientesPage() {
         try {
           await registrarConsentimentosCliente(clienteIdSalvo, {
             canais: { whatsapp: consentimento.whatsapp, email: consentimento.email },
+            termoVersao: TERMO_VERSAO,
+            renovarCanais,
             confirmacaoTitular: true,
             meioColeta: consentimento.meioColeta,
             evidenciaReferencia: consentimento.evidenciaReferencia.trim()
@@ -1164,13 +1172,13 @@ export default function ClientesPage() {
                   <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <input type="checkbox" checked={consentimento.whatsapp}
                       disabled={salvando || (modoForm === 'editar' && !consentimentoCarregado)}
-                      onChange={e => setConsentimento(a => ({ ...a, whatsapp: e.target.checked, confirmacaoTitular: false }))} />
+                      onChange={e => setConsentimento(a => ({ ...a, whatsapp: e.target.checked, renovarWhatsapp: false, confirmacaoTitular: false }))} />
                     Autoriza mensagens por WhatsApp
                   </label>
                   <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <input type="checkbox" checked={consentimento.email}
                       disabled={salvando || (modoForm === 'editar' && !consentimentoCarregado)}
-                      onChange={e => setConsentimento(a => ({ ...a, email: e.target.checked, confirmacaoTitular: false }))} />
+                      onChange={e => setConsentimento(a => ({ ...a, email: e.target.checked, renovarEmail: false, confirmacaoTitular: false }))} />
                     Autoriza comunicações por e-mail
                   </label>
                   <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -1181,11 +1189,34 @@ export default function ClientesPage() {
                         ...a,
                         whatsapp: e.target.checked,
                         email: e.target.checked,
+                        renovarWhatsapp: false,
+                        renovarEmail: false,
                         confirmacaoTitular: false
                       }))} />
                     Autorizo comunicações por WhatsApp e e-mail
                   </label>
                 </div>
+                {modoForm === 'editar' && consentimentoCarregado && (
+                  <div style={{ display: 'grid', gap: 8, marginTop: 12 }}>
+                    {['whatsapp', 'email'].map(canal => {
+                      const nome = canal === 'whatsapp' ? 'WhatsApp' : 'e-mail'
+                      const chave = canal === 'whatsapp' ? 'renovarWhatsapp' : 'renovarEmail'
+                      const documentos = consentimentoOriginal[canal + 'Documentos']
+                      return consentimentoOriginal[canal] && consentimento[canal] && (
+                        <div key={canal}>
+                          <small className="field-helper">{nome}: {documentos ? 'Termo atualizado aceito.' : 'Aceite anterior preservado; envio de documentos ainda não autorizado pelo novo termo.'}</small>
+                          {!documentos && (
+                            <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
+                              <input type="checkbox" checked={consentimento[chave]} disabled={salvando}
+                                onChange={e => setConsentimento(a => ({ ...a, [chave]: e.target.checked, confirmacaoTitular: false }))} />
+                              Registrar novo aceite do titular para {nome}
+                            </label>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
                 {!consentimentoCarregado && modoForm === 'editar' && (
                   <small className="field-helper error">
                     Consulta indisponível: a alteração das autorizações está bloqueada para evitar consentimento presumido.
@@ -1214,12 +1245,12 @@ export default function ClientesPage() {
                     <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
                       <input type="checkbox" checked={consentimento.confirmacaoTitular} required disabled={salvando}
                         onChange={e => setConsentimento(a => ({ ...a, confirmacaoTitular: e.target.checked }))} />
-                      Confirmo que o próprio cliente manifestou essa escolha, e que a referência informada permite consultar a evidência.
+                      Confirmo que o próprio cliente manifestou essa escolha após conhecer o termo apresentado, e que a referência permite consultar a evidência.
                     </label>
                   </div>
                 )}
                 <small className="field-helper" style={{ display: 'block', marginTop: 12 }}>
-                  Nenhuma autorização é concedida automaticamente. A Central deverá verificar a escolha vigente e eventuais bloqueios antes de enviar mensagens. Versão: avante-comunicacoes-v1-20261124.
+                  Nenhuma autorização é concedida automaticamente. A Central deverá verificar a escolha vigente e eventuais bloqueios antes de enviar mensagens. Versão: {TERMO_VERSAO}.
                 </small>
               </section>
 
