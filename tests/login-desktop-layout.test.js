@@ -24,3 +24,11 @@ test('mobile layout and previous visual asset remain available', () => {
   assert.match(css, /@media \(max-width: 980px\)/)
   assert.ok(source.includes('login-mobile-title'))
 })
+
+test('desktop polish reduces watermark, lifts navigation modules and enlarges form', () => {
+  assert.match(css, /width: clamp\(120px, 14vw, 205px\)/)
+  assert.match(css, /height: 18%/)
+  assert.match(css, /padding-bottom: clamp\(18px, 2\.7vh, 30px\)/)
+  assert.match(css, /width: min\(610px, 100%\)/)
+  assert.match(css, /min-height: 64px/)
+})
