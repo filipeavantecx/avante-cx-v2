@@ -53,3 +53,13 @@ test('approved desktop variant uses continuous gradient instead of curved cutout
   assert.ok(source.includes('login-mobile-title'))
   assert.ok(source.includes('completeMfa'))
 })
+
+
+test('purple desktop background spans both panels and preserves light login card', () => {
+  assert.match(css, /Login AVANTE desktop: fundo roxo unificado/)
+  assert.match(css, /linear-gradient\(110deg, #130b38 0%, #24134e 42%, #352061 70%, #492979 100%\)/)
+  assert.match(css, /\.login-v2-visual,\s*\.login-v2-access\s*\{\s*background: transparent;/)
+  assert.match(css, /\.login-v2-visual::before,\s*\.login-v2-access::before\s*\{\s*display: none;/)
+  assert.ok(source.includes('login-mobile-title'))
+  assert.ok(source.includes('completeMfa'))
+})
