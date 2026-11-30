@@ -2492,3 +2492,12 @@ button, input { font: inherit; }
 @media (prefers-reduced-motion: reduce) {
   .login-v2-submit { transition: none; }
 }
+
+
+/* Desktop and mobile headings are scoped to their respective experiences. */
+.login-mobile-title, .login-mobile-subtitle { display: block; }
+.login-desktop-title, .login-desktop-subtitle { display: none; }
+@media (min-width: 981px) {
+  .login-mobile-title, .login-mobile-subtitle { display: none; }
+  .login-desktop-title, .login-desktop-subtitle { display: block; }
+}
