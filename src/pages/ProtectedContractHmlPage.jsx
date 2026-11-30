@@ -1,6 +1,7 @@
 import {useRef,useState} from 'react'
 import {createProtectedContractClient,protectedContractHmlEnabled} from '../services/protectedContractHml'
 import './ManualContractHmlPage.css'
+import AdminBindingHmlPanel from './AdminBindingHmlPanel'
 
 export default function ProtectedContractHmlPage(){
  const [id,setId]=useState(''),[digest,setDigest]=useState(''),[file,setFile]=useState(null),[attested,setAttested]=useState(false)
@@ -50,5 +51,6 @@ export default function ProtectedContractHmlPage(){
    {diagnostic&&<div role="status"><p>Consentimento do canal: {diagnostic.channelConsentVerified?'Conferido':'Pendente'}</p><p>STOP: {diagnostic.suppressed?'Bloqueado':'Sem bloqueio nesta consulta'}</p><p>Autorização específica: {diagnostic.attachmentAuthorizationVerified?'Conferida em teste':'Pendente ou bloqueada'}</p></div>}
    <p>Consulta não autoriza disparos.</p><button disabled>Enviar pelo WhatsApp (bloqueado)</button>
   </section>
+  <AdminBindingHmlPanel/>
  </main>
 }
