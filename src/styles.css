@@ -2558,3 +2558,41 @@ button, input { font: inherit; }
   .login-v2-heading p { margin-top: 9px; }
   .login-v2-divider { margin-top: 23px; margin-bottom: 17px; }
 }
+
+
+/* Transição sobreposta do tema desktop: curva lilás sobre azul-roxo.
+   Remove a emenda vertical rígida sem cobrir os módulos ou o formulário.
+   Não afeta telas mobile (<= 980px). */
+@media (min-width: 981px) {
+  .login-v2-visual {
+    z-index: 1;
+  }
+  .login-v2-access {
+    z-index: 2;
+    overflow: visible;
+    isolation: isolate;
+  }
+  .login-v2-access::before {
+    content: "";
+    display: block;
+    position: absolute;
+    top: -9%;
+    bottom: -9%;
+    left: clamp(-104px, -7vw, -66px);
+    width: clamp(94px, 8vw, 132px);
+    height: auto;
+    border-radius: 55% 0 0 55% / 48% 0 0 48%;
+    background: linear-gradient(155deg,
+      #f0eaff 0%,
+      #eae3ff 44%,
+      #e6defd 75%,
+      #e8dcfb 100%);
+    box-shadow: -21px 0 46px rgba(188, 89, 230, .11);
+    pointer-events: none;
+    z-index: 0;
+  }
+  .login-v2-card {
+    position: relative;
+    z-index: 1;
+  }
+}
