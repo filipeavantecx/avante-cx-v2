@@ -2501,3 +2501,60 @@ button, input { font: inherit; }
   .login-mobile-title, .login-mobile-subtitle { display: none; }
   .login-desktop-title, .login-desktop-subtitle { display: block; }
 }
+
+
+/* Ajustes finais do login desktop aprovados em 30/11:
+   1. Foguete decorativo menor e menos competitivo;
+   2. Módulos acima da onda pink, com respiro;
+   3. Área útil e campos do formulário mais amplos.
+   Isolado no desktop para preservar o acesso mobile. */
+@media (min-width: 981px) {
+  .login-desktop-watermark {
+    width: clamp(120px, 14vw, 205px);
+    top: 13%;
+    right: 4%;
+    color: rgba(178, 81, 248, .105);
+    transform: rotate(17deg);
+  }
+  .login-v2-visual::after {
+    height: 18%;
+    bottom: -5%;
+    opacity: .62;
+  }
+  .login-desktop-brand {
+    min-height: min(750px, 100vh);
+    padding-bottom: clamp(22px, 4.2vh, 44px);
+  }
+  .login-desktop-identity {
+    margin-bottom: clamp(14px, 2.3vh, 27px);
+  }
+  .login-desktop-features {
+    margin-top: clamp(20px, 3.4vh, 39px);
+    padding-bottom: clamp(18px, 2.7vh, 30px);
+    position: relative;
+    z-index: 2;
+  }
+  .login-v2-access { padding: clamp(18px, 2.35vw, 38px); }
+  .login-v2-card {
+    width: min(610px, 100%);
+    padding-left: clamp(27px, 3.2vw, 54px);
+    padding-right: clamp(27px, 3.2vw, 54px);
+  }
+  .login-v2-field {
+    min-height: 64px;
+  }
+  .login-v2-field input {
+    font-size: 17px;
+  }
+  .login-v2-heading p { font-size: clamp(15px, 1.2vw, 19px); }
+}
+@media (min-width: 981px) and (max-height: 720px) {
+  .login-desktop-brand { padding-bottom: 10px; }
+  .login-desktop-identity { margin-bottom: 9px; }
+  .login-desktop-features { margin-top: 16px; padding-bottom: 24px; }
+  .login-v2-card { padding-top: 23px; padding-bottom: 23px; }
+  .login-v2-field { min-height: 58px; }
+  .login-v2-heading { margin-bottom: 18px; }
+  .login-v2-heading p { margin-top: 9px; }
+  .login-v2-divider { margin-top: 23px; margin-bottom: 17px; }
+}
