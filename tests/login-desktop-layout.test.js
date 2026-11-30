@@ -1,0 +1,26 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+const source = fs.readFileSync(new URL('../src/pages/LoginPage.jsx', import.meta.url), 'utf8')
+const css = fs.readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8')
+
+test('desktop design includes approved sections and five modules', () => {
+  for (const label of ['Sistema de Gestão','Financeiro','Clientes','Agenda','Processos','e muito +','Acesse sua conta']) {
+    assert.ok(source.includes(label), label)
+  }
+  assert.match(css, /@media \(min-width: 981px\)/)
+  assert.match(css, /#101033/)
+  assert.match(css, /#e6defd/)
+})
+test('authentication protections preserved on the redesigned screen', () => {
+  for (const name of ['completeMfa','mfaCode','verificarBiometria','entrarComBiometria','login(usuario, senha, remember)','orientarRecuperacao','showPassword']) {
+    assert.ok(source.includes(name), name)
+  }
+  assert.match(source, /<form className="login-v2-card" onSubmit=\{submit\}>/)
+  assert.match(source, /disabled=\{busy\}/)
+})
+test('mobile layout and previous visual asset remain available', () => {
+  assert.ok(source.includes('/assets/login-avante-v2-visual.png'))
+  assert.match(css, /@media \(max-width: 980px\)/)
+  assert.ok(source.includes('login-mobile-title'))
+})
