@@ -17,6 +17,7 @@ import {
   sincronizarClicksign
 } from '../services/api'
 import PdfInlineViewer from '../components/PdfInlineViewer'
+import AdminBindingPanel from './AdminBindingPanel'
 
 
 
@@ -989,6 +990,12 @@ export default function ClientesPage() {
                 </div>
               )}
             </div>
+
+            <AdminBindingPanel
+              key={clienteSelecionado.id_cliente}
+              clientRef={clienteSelecionado.id_cliente}
+              attachments={anexos}
+            />
 
             {clienteSelecionado.observacoes && (
               <div className="client-notes">
