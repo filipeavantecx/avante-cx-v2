@@ -11,7 +11,7 @@ export default function AdminBindingHmlPanel(){
  return <section className="manual-hml-panel" aria-label="Vinculação administrativa fictícia">
   <h2>Vincular contrato assinado existente (homologação)</h2>
   <p>Conferir o documento da Clicksign com o anexo do CRM. Não envia mensagens nem modifica o financeiro.</p>
-  {Object.entries({clientRef:'Cliente fictício',contractRef:'Referência do anexo',envelopeId:'Identificador do envelope',providerDocumentId:'Identificador do documento Clicksign'}).map(([key,label])=><label key={key}>{label}<input value={scope[key]} disabled={busy} onChange={e=>update(key,e.target.value)}/></label>)}
+  {Object.entries({clientRef:'Cliente fictício',contractRef:'Referência do anexo',envelopeId:'Identificador do envelope',providerDocumentId:'Código Clicksign do PDF assinado'}).map(([key,label])=><label key={key}>{label}<input value={scope[key]} disabled={busy} onChange={e=>update(key,e.target.value)}/></label>)}
   <button disabled={busy||!validBindingScope(scope)} onClick={()=>run(async c=>{setPreview(null);setConfirmed(false);setPreview(await c.preview(scope))})}>Conferir vínculo</button>
   {preview&&<div>
    <p>PDF correspondente: {preview.pdfSha256}</p><p>{preview.alreadyBound?'Vínculo já existente.':'Documento conferido; vínculo ainda não registrado.'}</p>
