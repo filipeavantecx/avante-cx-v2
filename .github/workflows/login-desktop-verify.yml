@@ -1,0 +1,28 @@
+name: Validar login desktop AVANTE
+on:
+  push:
+    branches:
+      - feat/login-desktop-avante-navy-pink-20261130
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  login-desktop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Login regression tests
+        run: node --test tests/login-desktop-layout.test.js
+      - name: Full test suite
+        run: npm test
+      - name: Production build
+        run: npm run build
