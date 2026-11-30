@@ -2596,3 +2596,63 @@ button, input { font: inherit; }
     z-index: 1;
   }
 }
+
+
+/* Login desktop — modelo final aprovado: transição difusa sem borda ou recorte.
+   Remover o antigo arco e dissolver o azul-roxo no lilás; somente desktop. */
+@media (min-width: 981px) {
+  .login-v2-screen {
+    background: #eee7ff;
+  }
+  .login-v2-visual {
+    overflow: hidden;
+    z-index: 1;
+  }
+  .login-v2-visual::before {
+    content: "";
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background: linear-gradient(90deg,
+      rgba(238, 231, 255, 0) 48%,
+      rgba(238, 231, 255, .09) 59%,
+      rgba(238, 231, 255, .33) 72%,
+      rgba(238, 231, 255, .72) 88%,
+      #eee7ff 100%);
+  }
+  .login-v2-visual::after {
+    z-index: 0;
+  }
+  .login-desktop-brand {
+    z-index: 2;
+  }
+  .login-v2-access {
+    isolation: isolate;
+    z-index: 2;
+    overflow: hidden;
+    background: linear-gradient(115deg, #eee7ff 0%, #e6defd 100%);
+  }
+  .login-v2-access::before {
+    display: none;
+    content: none;
+  }
+  .login-v2-card {
+    position: relative;
+    z-index: 1;
+    border-color: rgba(255, 255, 255, .95);
+    background: rgba(255, 255, 255, .74);
+    box-shadow: 0 22px 60px rgba(72, 36, 141, .12);
+  }
+  .login-v2-submit + .login-v2-submit {
+    background: rgba(255, 255, 255, .28);
+    border: 1.5px solid #f31698;
+    color: #9d005e;
+    box-shadow: none;
+  }
+  .login-v2-submit + .login-v2-submit:hover:not(:disabled) {
+    background: #fff;
+    box-shadow: 0 8px 18px rgba(220, 0, 140, .08);
+  }
+}
