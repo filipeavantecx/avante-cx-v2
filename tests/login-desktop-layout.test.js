@@ -42,3 +42,14 @@ test('desktop theme overlaps across the split without changing mobile', () => {
   assert.match(css, /@media \(min-width: 981px\)/)
   assert.ok(source.includes('completeMfa'))
 })
+
+
+test('approved desktop variant uses continuous gradient instead of curved cutout', () => {
+  assert.match(css, /Login desktop — modelo final aprovado/)
+  assert.match(css, /\.login-v2-visual::before\s*\{[\s\S]*?background: linear-gradient\(90deg/)
+  assert.match(css, /\.login-v2-access::before\s*\{\s*display: none;\s*content: none;/)
+  assert.match(css, /\.login-v2-submit \+ \.login-v2-submit/)
+  assert.match(css, /@media \(min-width: 981px\)/)
+  assert.ok(source.includes('login-mobile-title'))
+  assert.ok(source.includes('completeMfa'))
+})
