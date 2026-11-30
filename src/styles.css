@@ -2656,3 +2656,26 @@ button, input { font: inherit; }
     box-shadow: 0 8px 18px rgba(220, 0, 140, .08);
   }
 }
+
+
+/* Login AVANTE desktop: fundo roxo unificado em toda a largura.
+   Mantém integralmente o cartão claro, formulários e autenticação.
+   Somente desktop: nenhuma alteração visual no aplicativo mobile. */
+@media (min-width: 981px) {
+  .login-v2-screen {
+    background:
+      radial-gradient(ellipse at 4% 3%, rgba(241, 20, 159, .24), transparent 30%),
+      radial-gradient(ellipse at 12% 98%, rgba(236, 23, 151, .21), transparent 30%),
+      linear-gradient(110deg, #130b38 0%, #24134e 42%, #352061 70%, #492979 100%);
+  }
+  .login-v2-visual,
+  .login-v2-access {
+    background: transparent;
+  }
+  .login-v2-visual::before,
+  .login-v2-access::before {
+    display: none;
+    content: none;
+  }
+  /* O formulário permanece branco translúcido, como aprovado. */
+}
