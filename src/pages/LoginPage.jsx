@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { NativeBiometric } from '@capgo/capacitor-native-biometric'
 import { useAuth } from '../context/AuthContext'
+import { Rocket, Wallet, UsersRound, CalendarDays, ClipboardCheck, LayoutGrid } from 'lucide-react'
 
 const BIOMETRIC_SERVER = 'app.avantecx.com.br'
 
@@ -215,20 +216,37 @@ export default function LoginPage() {
 
   return (
     <main className="login-v2-screen">
-      <section className="login-v2-visual" aria-label="AVANTE CX — Gestão que impulsiona">
+      <section className="login-v2-visual" aria-label="AVANTE CX — Sistema de Gestão">
         <img
           src="/assets/login-avante-v2-visual.png"
           alt="AVANTE CX — Gestão que impulsiona"
           className="login-v2-visual-image"
         />
+        <div className="login-desktop-brand" aria-hidden="true">
+          <Rocket className="login-desktop-watermark" strokeWidth={1.2} />
+          <div className="login-desktop-identity">
+            <Rocket className="login-desktop-rocket" strokeWidth={1.8} />
+            <div className="login-desktop-wordmark">AVANTE</div>
+            <div className="login-desktop-mark-line" />
+          </div>
+          <h2>Sistema de Gestão</h2>
+          <p>Organização, controle e resultados<br />para o seu negócio.</p>
+          <div className="login-desktop-features">
+            <div><Wallet aria-hidden="true" /><span>Financeiro</span></div>
+            <div><UsersRound aria-hidden="true" /><span>Clientes</span></div>
+            <div><CalendarDays aria-hidden="true" /><span>Agenda</span></div>
+            <div><ClipboardCheck aria-hidden="true" /><span>Processos</span></div>
+            <div><LayoutGrid aria-hidden="true" /><span>e muito +</span></div>
+          </div>
+        </div>
       </section>
 
       <section className="login-v2-access" aria-label="Acesso ao AVANTE CX">
         <form className="login-v2-card" onSubmit={submit}>
           <header className="login-v2-heading">
-            <h1>Bem-vindo(a) de volta!</h1>
+            <h1>Acesse sua conta</h1>
             <span className="login-v2-title-line" aria-hidden="true" />
-            <p>Acesse sua conta e continue impulsionando<br className="login-v2-desktop-break" /> seus resultados.</p>
+            <p>Entre no sistema AVANTE e gerencie<br className="login-v2-desktop-break" /> tudo em um só lugar.</p>
           </header>
 
           <div className="login-v2-fields">
@@ -260,7 +278,7 @@ export default function LoginPage() {
                 value={identificador}
                 onChange={event => setIdentificador(event.target.value)}
                 autoComplete="username"
-                placeholder="E-mail"
+                placeholder="Seu e-mail"
                 required
                 disabled={busy}
               />
@@ -274,7 +292,7 @@ export default function LoginPage() {
                 value={senha}
                 onChange={event => setSenha(event.target.value)}
                 autoComplete="current-password"
-                placeholder="Senha"
+                placeholder="Sua senha"
                 required
                 disabled={busy}
               />
@@ -333,7 +351,9 @@ export default function LoginPage() {
             </button>
           ) : null}
 
-          <div className="login-v2-divider" aria-hidden="true" />
+          <div className="login-v2-divider" aria-hidden="true">
+            <Rocket className="login-desktop-divider-rocket" />
+          </div>
 
           <p className="login-v2-admin">
             Ainda não tem acesso?{' '}
