@@ -32,3 +32,13 @@ test('desktop polish reduces watermark, lifts navigation modules and enlarges fo
   assert.match(css, /width: min\(610px, 100%\)/)
   assert.match(css, /min-height: 64px/)
 })
+
+
+test('desktop theme overlaps across the split without changing mobile', () => {
+  assert.match(css, /Transição sobreposta do tema desktop/)
+  assert.match(css, /\.login-v2-access::before\s*\{[\s\S]*?border-radius: 55% 0 0 55%/)
+  assert.match(css, /\.login-v2-access::before\s*\{[\s\S]*?linear-gradient\(155deg/)
+  assert.match(css, /\.login-v2-access\s*\{\s*z-index: 2;/)
+  assert.match(css, /@media \(min-width: 981px\)/)
+  assert.ok(source.includes('completeMfa'))
+})
