@@ -37,3 +37,45 @@ test('protected CRM UI performs separate import and review, evidence and blocked
   await expect(page.getByRole('button',{name:'Enviar pelo WhatsApp (bloqueado)'})).toBeDisabled()
  }finally{await api.close()}
 })
+
+
+test('binding panel requires explicit review and invalidates a changed preview (synthetic API responses)',async({page})=>{
+ const scope={clientRef:'CLI_FIXTURE',contractRef:'ANEXO_1',envelopeId:'00000000-0000-4000-8000-000000000001',providerDocumentId:'00000000-0000-4000-8000-000000000002'}
+ let previews=0,confirms=0
+ await page.addInitScript(()=>sessionStorage.setItem('avanteCxSession','browser-fixture-admin'))
+ await page.route('**/clicksign-admin-binding-hml/**',async route=>{
+  const req=route.request(),data=req.postDataJSON()
+  expect(req.headers().authorization).toBe('Bearer browser-fixture-admin')
+  expect(data.scope).toEqual(scope)
+  if(req.url().endsWith('/preview')){
+   previews++
+   await route.fulfill({status:200,json:{ok:true,pdfSha256:'a'.repeat(64),previewSha256:'b'.repeat(64),alreadyBound:false,dispatchAllowed:false}})
+  }else{
+   confirms++
+   expect(data.confirmedByOperator).toBe(true)
+   expect(data.confirmedPreview).toBe('b'.repeat(64))
+   await route.fulfill({status:200,json:{ok:true,created:true,dispatchAllowed:false}})
+  }
+ })
+ await page.goto('/tests/protected-contract-ui.fixture.html')
+ const panel=page.getByRole('region',{name:'Vinculação administrativa fictícia'})
+ const check=panel.getByRole('button',{name:'Conferir vínculo',exact:true})
+ await expect(check).toBeDisabled()
+ await panel.getByLabel('Identificador do envelope',{exact:true}).fill(scope.envelopeId)
+ await panel.getByLabel('Código Clicksign do PDF assinado',{exact:true}).fill(scope.providerDocumentId)
+ await check.click()
+ const confirm=panel.getByRole('button',{name:'Confirmar vínculo de teste',exact:true})
+ await expect(confirm).toBeDisabled()
+ await panel.getByLabel('Confirmo que conferi o vínculo com o cliente fictício.').check()
+ await expect(confirm).toBeEnabled()
+ await panel.getByLabel('Referência do anexo').fill('ANEXO_2')
+ await expect(confirm).toHaveCount(0)
+ await panel.getByLabel('Referência do anexo').fill(scope.contractRef)
+ await check.click()
+ await expect(confirm).toBeDisabled()
+ await panel.getByLabel('Confirmo que conferi o vínculo com o cliente fictício.').check()
+ await confirm.click()
+ await expect(panel.getByText('Vínculo de teste registrado.')).toBeVisible()
+ expect(previews).toBe(2)
+ expect(confirms).toBe(1)
+})
