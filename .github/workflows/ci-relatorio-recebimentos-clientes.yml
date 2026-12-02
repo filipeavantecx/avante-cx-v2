@@ -1,0 +1,24 @@
+name: AVANTE CX — Relatorio de recebimentos de clientes
+on:
+  push:
+    branches:
+      - fix/relatorio-recebimentos-clientes-20261202
+  pull_request:
+    branches:
+      - release/consent-v2-20261130
+    paths:
+      - src/pages/FinanceiroPage.jsx
+      - src/utils/financeiroRecebimentos.js
+      - tests/financeiroRecebimentos.test.js
+  workflow_dispatch:
+jobs:
+  testes-e-compilacao:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: npm test
+      - run: npm run build

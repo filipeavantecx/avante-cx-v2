@@ -10,6 +10,7 @@ import {
   criarContasReceberLote, criarContasPagarLote
 } from '../services/api'
 import { imprimirReciboRecebimento } from '../utils/reciboRecebimento'
+import { montarRecebimentosClientes, dataFinanceiraConsulta } from '../utils/financeiroRecebimentos.js'
 
 const hoje = () => new Date().toISOString().slice(0, 10)
 const primeiroDiaMesAtual = () => {
@@ -300,14 +301,16 @@ export default function FinanceiroPage() {
 
   const consultaFinanceiraResultado = useMemo(()=>{
     const tipo=consultaFinanceira.tipo
-    const origem=tipo==='RECEBER'?receber:tipo==='FLUXO'?fluxo:pagar
+    const origem=tipo==='RECEBIMENTOS'
+      ? montarRecebimentosClientes(fluxo,receber)
+      : tipo==='RECEBER'?receber:tipo==='FLUXO'?fluxo:pagar
     const q=normalizarBusca(consultaFinanceira.busca)
     const itens=origem.filter(item=>{
-      const data=String(tipo==='FLUXO'?(item.data||item.criado_em||''):(item.data_vencimento||'')).slice(0,10)
+      const data=dataFinanceiraConsulta(item,tipo)
       if(consultaFinanceira.inicio && (!data||data<consultaFinanceira.inicio)) return false
       if(consultaFinanceira.fim && (!data||data>consultaFinanceira.fim)) return false
 
-      if(tipo!=='FLUXO' && consultaFinanceira.status!=='TODOS' &&
+      if(tipo!=='FLUXO' && tipo!=='RECEBIMENTOS' && consultaFinanceira.status!=='TODOS' &&
         String(item.status||'PENDENTE').toUpperCase()!==consultaFinanceira.status) return false
 
       if(tipo==='PAGAR' && consultaFinanceira.plano_conta!=='TODOS' &&
@@ -321,8 +324,8 @@ export default function FinanceiroPage() {
 
       if(q){
         const haystack=[
-          item.descricao,item.fornecedor,item.cliente_nome,item.categoria,item.plano_conta,
-          item.forma_pagamento,item.documento,item.observacoes
+          item.descricao,item.fornecedor,item.cliente_nome,item.pessoa_nome,item.categoria,item.plano_conta,
+          item.forma_pagamento,item.documento,item.referencia_id,item.observacoes
         ].map(v=>normalizarBusca(v)).join(' ')
         if(!haystack.includes(q)) return false
       }
@@ -330,6 +333,7 @@ export default function FinanceiroPage() {
     })
 
     const total=itens.reduce((s,item)=>{
+      if(tipo==='RECEBIMENTOS') return s+num(item.valor_recebido)
       if(tipo==='FLUXO') return s+num(item.valor||item.entrada||item.saida)
       return s+valorConsulta(item,tipo)
     },0)
@@ -346,13 +350,14 @@ export default function FinanceiroPage() {
 
   function abrirConsultaFinanceira(){
     setErro('')
-    setConsultaFinanceira(prev=>({...prev,tipo:aba==='receber'?'RECEBER':aba==='fluxo'?'FLUXO':'PAGAR'}))
+    setConsultaFinanceira(prev=>({...prev,tipo:aba==='receber'?'RECEBIMENTOS':aba==='fluxo'?'FLUXO':'PAGAR',status:'TODOS'}))
     setModal('consulta-financeira')
   }
 
   function descricaoFiltrosConsulta(){
     const f=consultaFinanceira
     return [
+      f.tipo==='RECEBIMENTOS' ? 'Visão: recebimentos efetivos (data do pagamento)' : null,
       f.inicio||f.fim ? `Período: ${f.inicio?dataBR(f.inicio):'início'} a ${f.fim?dataBR(f.fim):'hoje'}` : 'Período: todos',
       f.status!=='TODOS' ? `Status: ${f.status}` : null,
       f.plano_conta!=='TODOS' ? `Plano de conta: ${f.plano_conta}` : null,
@@ -364,16 +369,23 @@ export default function FinanceiroPage() {
 
   function exportarConsultaCSV(){
     const tipo=consultaFinanceira.tipo
-    const cabecalho=tipo==='RECEBER'
-      ? ['Vencimento','Descrição','Cliente','Categoria','Status','Banco/Conta','Forma de pagamento','Valor']
+    const cabecalho=tipo==='RECEBIMENTOS'
+      ? ['Data do recebimento','Descrição','Cliente','Categoria','Status','Banco/Conta','Forma de pagamento','Movimento','Valor recebido']
+      : tipo==='RECEBER'
+        ? ['Vencimento','Descrição','Cliente','Categoria','Status','Banco/Conta','Forma de pagamento','Valor']
       : tipo==='PAGAR'
         ? ['Vencimento','Descrição','Fornecedor','Plano de conta','Categoria','Status','Banco/Conta','Forma de pagamento','Valor']
         : ['Data','Tipo','Descrição','Categoria','Banco/Conta','Forma de pagamento','Valor']
 
     const linhasDados=consultaFinanceiraResultado.itens.map(item=>{
-      const valor=tipo==='FLUXO'
-        ? num(item.valor||item.entrada||item.saida)
-        : valorConsulta(item,tipo)
+      const valor=tipo==='RECEBIMENTOS'
+        ? num(item.valor_recebido)
+        : tipo==='FLUXO' ? num(item.valor||item.entrada||item.saida) : valorConsulta(item,tipo)
+      if(tipo==='RECEBIMENTOS') return [
+        dataBR(item.data_recebimento),txt(item.descricao,''),txt(item.cliente_nome,''),
+        txt(item.categoria,''),'RECEBIDO',nomeBancoId(item.banco_id),
+        txt(item.forma_pagamento,''),txt(idFluxo(item),''),valor.toFixed(2).replace('.',',')
+      ]
       if(tipo==='RECEBER') return [
         dataBR(item.data_vencimento),txt(item.descricao,''),txt(item.cliente_nome||item.id_cliente,''),
         txt(item.categoria,''),txt(item.status,'PENDENTE'),nomeBancoId(item.banco_id),
@@ -398,7 +410,7 @@ export default function FinanceiroPage() {
       cabecalho,
       ...linhasDados,
       [],
-      ['TOTAL',consultaFinanceiraResultado.total.toFixed(2).replace('.',',')]
+      [tipo==='RECEBIMENTOS'?'TOTAL RECEBIDO':'TOTAL',consultaFinanceiraResultado.total.toFixed(2).replace('.',',')]
     ]
     if(tipo==='FLUXO'){
       linhas.push(['ENTRADAS',consultaFinanceiraResultado.entradas.toFixed(2).replace('.',',')])
@@ -418,22 +430,26 @@ export default function FinanceiroPage() {
   function imprimirConsultaFinanceira(){
     const tipo=consultaFinanceira.tipo
     const itens=consultaFinanceiraResultado.itens
-    const colunas=tipo==='PAGAR'
-      ? ['Data','Descrição','Fornecedor','Plano de conta','Categoria','Status','Valor']
-      : tipo==='RECEBER'
+    const colunas=tipo==='RECEBIMENTOS'
+      ? ['Data do recebimento','Descrição','Cliente','Categoria','Status','Valor recebido']
+      : tipo==='PAGAR'
+        ? ['Data','Descrição','Fornecedor','Plano de conta','Categoria','Status','Valor']
+        : tipo==='RECEBER'
         ? ['Data','Descrição','Cliente','Categoria','Status','Valor']
         : ['Data','Tipo','Descrição','Categoria','Conta','Valor']
 
     const rows=itens.map(item=>{
-      const valor=tipo==='FLUXO'
-        ? num(item.valor||item.entrada||item.saida)
-        : valorConsulta(item,tipo)
-      const cells=tipo==='PAGAR'
+      const valor=tipo==='RECEBIMENTOS'
+        ? num(item.valor_recebido)
+        : tipo==='FLUXO' ? num(item.valor||item.entrada||item.saida) : valorConsulta(item,tipo)
+      const cells=tipo==='RECEBIMENTOS'
+        ? [dataBR(item.data_recebimento),txt(item.descricao,''),txt(item.cliente_nome,''),txt(item.categoria,''),'RECEBIDO',moeda(valor)]
+        : tipo==='PAGAR'
         ? [dataBR(item.data_vencimento),txt(item.descricao,''),txt(item.fornecedor,''),txt(item.plano_conta,''),txt(item.categoria,''),txt(item.status,'PENDENTE'),moeda(valor)]
         : tipo==='RECEBER'
           ? [dataBR(item.data_vencimento),txt(item.descricao,''),txt(item.cliente_nome||item.id_cliente,''),txt(item.categoria,''),txt(item.status,'PENDENTE'),moeda(valor)]
           : [dataBR(item.data||item.criado_em),txt(item.tipo,''),txt(item.descricao,''),txt(item.categoria,''),nomeBancoId(item.banco_id),moeda(valor)]
-      return '<tr>'+cells.map(v=>'<td>'+String(v??'')+'</td>').join('')+'</tr>'
+      return '<tr>'+cells.map(v=>'<td>'+String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))+'</td>').join('')+'</tr>'
     }).join('')
 
     const w=window.open('','_blank','width=1100,height=780')
@@ -1372,12 +1388,13 @@ export default function FinanceiroPage() {
         <Field label="Movimentação">
           <select value={consultaFinanceira.tipo} onChange={e=>setConsultaFinanceira({...consultaFinanceira,tipo:e.target.value,plano_conta:'TODOS',categoria:'TODAS',status:'TODOS'})}>
             <option value="PAGAR">Contas a pagar</option>
-            <option value="RECEBER">Contas a receber</option>
+            <option value="RECEBIMENTOS">Contas a receber — recebimentos de clientes</option>
+            <option value="RECEBER">Contas a receber — parcelas por vencimento</option>
             <option value="FLUXO">Fluxo de caixa</option>
           </select>
         </Field>
         <Field label="Status">
-          <select value={consultaFinanceira.status} disabled={consultaFinanceira.tipo==='FLUXO'} onChange={e=>setConsultaFinanceira({...consultaFinanceira,status:e.target.value})}>
+          <select value={consultaFinanceira.status} disabled={consultaFinanceira.tipo==='FLUXO'||consultaFinanceira.tipo==='RECEBIMENTOS'} onChange={e=>setConsultaFinanceira({...consultaFinanceira,status:e.target.value})}>
             <option value="TODOS">Todos</option><option value="PENDENTE">Pendente</option><option value="PARCIAL">Parcial</option><option value="PAGO">Pago</option><option value="CANCELADO">Cancelado</option>
           </select>
         </Field>
@@ -1411,10 +1428,14 @@ export default function FinanceiroPage() {
 
         <div className="fin-full" style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:12}}>
           <div className="fin-kpi"><span>REGISTROS</span><strong>{consultaFinanceiraResultado.itens.length}</strong><small>resultado dos filtros</small></div>
-          <div className="fin-kpi"><span>TOTAL</span><strong>{moeda(consultaFinanceiraResultado.total)}</strong><small>valor encontrado</small></div>
+          <div className="fin-kpi"><span>{consultaFinanceira.tipo==='RECEBIMENTOS'?'TOTAL RECEBIDO':'TOTAL'}</span><strong>{moeda(consultaFinanceiraResultado.total)}</strong><small>{consultaFinanceira.tipo==='RECEBIMENTOS'?'baixas efetivas de clientes':'valor encontrado'}</small></div>
           <div className="fin-kpi"><span>{consultaFinanceira.tipo==='FLUXO'?'SALDO':'FILTRO PRINCIPAL'}</span><strong>{consultaFinanceira.tipo==='FLUXO'?moeda(consultaFinanceiraResultado.saldo):consultaFinanceira.plano_conta!=='TODOS'?consultaFinanceira.plano_conta:consultaFinanceira.categoria!=='TODAS'?consultaFinanceira.categoria:'Geral'}</strong><small>{consultaFinanceira.tipo==='PAGAR'?'plano de conta / categoria':'categoria / período'}</small></div>
         </div>
 
+        {consultaFinanceira.tipo==='RECEBIMENTOS'&&<div className="fin-full fin-inter-help">
+          Mostrando cada pagamento efetivamente recebido de clientes pela data da baixa, incluindo recebimentos parciais.
+          Parcelas por vencer ficam na opção "parcelas por vencimento". Entradas manuais sem vínculo com cliente não são classificadas automaticamente.
+        </div>}
         <div className="fin-full fin-inter-help">
           <strong>Filtros aplicados:</strong><br/>{descricaoFiltrosConsulta()}
         </div>
@@ -1429,13 +1450,14 @@ export default function FinanceiroPage() {
             <div>
               <b>{txt(item.descricao,'Sem descrição')}</b>
               <small>
-                {dataBR(consultaFinanceira.tipo==='FLUXO'?(item.data||item.criado_em):item.data_vencimento)}
+                {dataBR(dataFinanceiraConsulta(item,consultaFinanceira.tipo))}
                 {consultaFinanceira.tipo==='PAGAR'&&<> • {txt(item.plano_conta,'Sem plano')} • {txt(item.categoria,'Sem categoria')}</>}
                 {consultaFinanceira.tipo==='RECEBER'&&<> • {txt(item.categoria,'Sem categoria')}</>}
+                {consultaFinanceira.tipo==='RECEBIMENTOS'&&<> • {txt(item.cliente_nome,'Cliente não identificado')} • RECEBIDO • {txt(item.categoria,'Sem categoria')}</>}
                 {consultaFinanceira.tipo==='FLUXO'&&<> • {txt(item.categoria,'Sem categoria')}</>}
               </small>
             </div>
-            <strong>{moeda(consultaFinanceira.tipo==='FLUXO'?(item.valor||item.entrada||item.saida):valorConsulta(item,consultaFinanceira.tipo))}</strong>
+            <strong>{moeda(consultaFinanceira.tipo==='RECEBIMENTOS'?item.valor_recebido:consultaFinanceira.tipo==='FLUXO'?(item.valor||item.entrada||item.saida):valorConsulta(item,consultaFinanceira.tipo))}</strong>
           </div>)}
           {!consultaFinanceiraResultado.itens.length&&<p>Nenhum registro encontrado com os filtros selecionados.</p>}
         </div>
