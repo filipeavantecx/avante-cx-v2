@@ -15,6 +15,7 @@ import UsuariosPage from './pages/UsuariosPage'
 import ConfiguracoesPage from './pages/ConfiguracoesPage'
 import AuditoriaPage from './pages/AuditoriaPage'
 import LoginPage from './pages/LoginPage'
+import MarketingPage from './pages/MarketingPage'
 
 const guard = (permission, component) => (
   <ProtectedRoute permission={permission}>{component}</ProtectedRoute>
@@ -35,6 +36,7 @@ export default function App(){
       <Route path="relatorios" element={guard('PODE_RELATORIOS', <RelatoriosPage/>)}/>
       <Route path="usuarios" element={guard('PODE_USUARIOS', <UsuariosPage/>)}/>
       <Route path="configuracoes" element={guard('PODE_CONFIGURACOES', <ConfiguracoesPage/>)}/>
+      <Route path="marketing" element={<ProtectedRoute adminOnly><MarketingPage/></ProtectedRoute>}/>
       <Route path="auditoria" element={<ProtectedRoute adminOnly><AuditoriaPage/></ProtectedRoute>}/>
     </Route>
   </Routes></AuthProvider></BrowserRouter>
