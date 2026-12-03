@@ -19,7 +19,6 @@ import RelatoriosPage from './pages/RelatoriosPage'
 import UsuariosPage from './pages/UsuariosPage'
 import ConfiguracoesPage from './pages/ConfiguracoesPage'
 import LoginPage from './pages/LoginPage'
-import MarketingPage from './pages/MarketingPage'
 import Cliente360Page from './pages/Cliente360Page'
 import FunilPage from './pages/FunilPage'
 import MetasPage from './pages/MetasPage'
@@ -72,7 +71,7 @@ export default function App(){
       <Route path="relatorios" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><RelatoriosPage/></ProtectedRoute>}/>
       <Route path="usuarios" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><UsuariosPage/></ProtectedRoute>}/>
       <Route path="platform-2027" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><Platform2027Page/></ProtectedRoute>}/>
-      <Route path="marketing" element={<ProtectedRoute adminOnly><MarketingPage/></ProtectedRoute>}/>
+
       <Route path="auditoria" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><AuditoriaPage/></ProtectedRoute>}/>
       <Route path="monitoramento-central" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR']}><CentralMonitorPage/></ProtectedRoute>}/>
       <Route path="configuracoes" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><ConfiguracoesPage/></ProtectedRoute>}/>
