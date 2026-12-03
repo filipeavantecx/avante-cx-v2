@@ -33,6 +33,7 @@ const menu = [
   ['/funcionarios', 'Funcionários', UsersRound, 'PODE_FUNCIONARIOS'],
   ['/relatorios', 'Relatórios', FileChartColumn, 'PODE_RELATORIOS'],
   ['/usuarios', 'Usuários e Acessos', ShieldCheck, 'PODE_USUARIOS'],
+  ['/marketing', 'AVANTE Marketing', FileChartColumn, null, true],
   ['/auditoria', 'Usuários Conectados / Logs', ScrollText, null, true],
   ['/configuracoes', 'Configurações', Settings, 'PODE_CONFIGURACOES']
 ]
