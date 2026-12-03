@@ -77,13 +77,14 @@ const menu = [
   ['/usuarios', 'Usuários e Acessos', ShieldCheck, 'PODE_USUARIOS'],
   ['/platform-2027', 'Platform 2027', Network, 'PODE_USUARIOS'],
   ['/auditoria', 'Usuários Conectados / Logs', ScrollText, null, true],
+  ['/marketing', 'AVANTE Marketing', Activity, null, true],
   ['/monitoramento-central', 'Central · Indicadores', Activity, null, true],
   ['/seguranca', 'Segurança', LockKeyhole, 'PODE_SEGURANCA'],
   ['/configuracoes', 'Configurações', Settings, 'PODE_CONFIGURACOES']
 ]
 
 const gruposMenu = [
-  { id:'comercial', titulo:'Clientes e Comercial', Icon:BriefcaseBusiness, rotas:['/clientes','/clientes-fotos','/portal-clientes','/cliente-360','/funil','/jornada','/catalogo'] },
+  { id:'comercial', titulo:'Clientes e Comercial', Icon:BriefcaseBusiness, rotas:['/clientes','/clientes-fotos','/portal-clientes','/cliente-360','/funil','/jornada','/catalogo','/marketing'] },
   { id:'rotina', titulo:'Rotina e Comunicação', Icon:CalendarDays, rotas:['/agenda','/aniversariantes','/chat','/whatsapp','/equipe'] },
   { id:'financeiro', titulo:'Financeiro e Resultados', Icon:CircleDollarSign, rotas:['/financeiro','/financeiro/hotmart','/comissoes','/relatorios','/metas'] },
   { id:'pessoas', titulo:'Equipe e Ponto', Icon:UserRoundCog, rotas:['/funcionarios','/rh','/ponto','/ponto-avante'] },
@@ -111,7 +112,7 @@ export default function AppLayout() {
     '/rh'
   ])
   const menuVisivel = menu.filter(([to, , , permissao]) =>
-    to === '/monitoramento-central' ? perfil === 'ADMINISTRADOR' :
+    (to === '/monitoramento-central' || to === '/marketing') ? perfil === 'ADMINISTRADOR' :
     to === '/ponto' ? gestorPonto :
     to === '/ponto-avante' ? (gestorPonto || alinePonto) :
     rotasRestritasGestao.has(to) ? gestorPonto :
