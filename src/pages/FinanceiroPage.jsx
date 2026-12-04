@@ -1166,8 +1166,13 @@ export default function FinanceiroPage() {
     }
   }
 
-  async function avisoEmissaoInter(c) {
-    setErro(''); setSucesso('')
+  const [avisosInter,setAvisosInter]=useState({})
+  async function avisoEmissaoInter(c,solicitar=false) {
+    const id=String(idReceber(c))
+    if(!id||avisosInter[id]?.busy)return
+    if(solicitar&&avisosInter[id]?.ready!==true)return
+    const atualizar=(value)=>setAvisosInter(prev=>({...prev,[id]:value}))
+    atualizar({busy:true,ready:false,text:solicitar?'Solicitando aviso único...':'Consultando situação do aviso...'})
     const mensagens = {
       ISSUANCE_DISABLED:'Aviso de emissão desativado ou integração indisponível.',
       BANK_NOT_ISSUED:'O boleto ainda não foi emitido pelo Inter.',
@@ -1183,24 +1188,24 @@ export default function FinanceiroPage() {
       ALREADY_CLAIMED:'Já há uma tentativa em andamento. Não houve novo disparo.',
       NETWORK_OR_RESPONSE_UNCERTAIN:'Resultado incerto. Consulte a Central antes de qualquer nova tentativa.'
     }
-    function mostrar(r) {
-      if(r?.reason==='ALREADY_RECORDED'){
-        setSucesso('Aviso já registrado: '+(r.localStatus||'UNKNOWN')+'. Nenhum novo disparo. Registro na fila não comprova entrega.')
-      }else if(r?.queued){
-        setSucesso('Aviso aceito pela Central. A entrega ainda depende da confirmação da Meta.')
-      }else{
-        setErro(mensagens[r?.reason]||(String(r?.reason||'').startsWith('CRM_CONSENT_')?'Preferência de comunicação bloqueou o envio: '+r.reason:'Aviso não solicitado: '+(r?.reason||'consulta indisponível')))
-      }
-    }
+
     try {
-      const r=await consultarAvisoEmissaoInter(idReceber(c))
-      if(r?.canRequest===true&&r.reason==='READY'){
-        if(!window.confirm('Cobrança elegível. Solicitar um único aviso de emissão ao WhatsApp autorizado deste cliente?')){
-          setSucesso('Cobrança elegível; envio não solicitado.');return
-        }
-        mostrar(await solicitarAvisoEmissaoInter(idReceber(c)))
-      }else mostrar(r)
-    }catch(e){setErro(e?.data?.reason||e?.message||'Consulta do aviso indisponível.')}
+      const r=await (solicitar?solicitarAvisoEmissaoInter(id):consultarAvisoEmissaoInter(id))
+      const reason=String(r?.reason||'RESPOSTA_INDISPONIVEL')
+      let text,ready=false
+      if(!solicitar&&r?.canRequest===true&&reason==='READY'){
+        ready=true;text='Cobrança elegível. Confirme abaixo para solicitar um único aviso.'
+      }else if(reason==='ALREADY_RECORDED'){
+        text='Aviso já registrado: '+(r.localStatus||'UNKNOWN')+'. Nenhum novo disparo. O registro não confirma entrega.'
+      }else if(r?.queued){
+        text='Aviso aceito pela Central. Entrega ainda não confirmada pela Meta.'
+      }else{
+        text=mensagens[reason]||(reason.startsWith('CRM_CONSENT_')?'Preferência de comunicação bloqueou o envio.':'Aviso não solicitado.')
+      }
+      atualizar({busy:false,ready,text,reason})
+    }catch(e){
+      atualizar({busy:false,ready:false,reason:'CONSULTA_INDISPONIVEL',text:solicitar?'Resultado do pedido incerto. Não reenvie; consulte o status primeiro.':'Consulta indisponível: '+(e?.data?.reason||e?.message||'Falha de comunicação')})
+    }
   }
 
   async function acaoInter(c,acao) {
@@ -1320,7 +1325,7 @@ export default function FinanceiroPage() {
         </div>
       )}
 
-      {loading ? <div className="fin-empty">Carregando financeiro...</div> : aba==='receber' ? <div className="fin-table-wrap"><table className="fin-table"><thead><tr><th><input type="checkbox" aria-label="Selecionar todas as contas a receber" onChange={e=>selecionarTodosFiltrados('receber',e.target.checked)} /></th><th>Vencimento</th><th>Descrição / Cliente</th><th>Valor</th><th>Pago</th><th>Saldo</th><th>Status</th><th>Banco Inter</th><th></th></tr></thead><tbody>{filtrados.map(c=>{const st=String(c.status||'PENDENTE').toUpperCase();const temInter=!!c.inter_codigo_solicitacao;return <tr key={idReceber(c)}><td><input type="checkbox" disabled={!contaAberta(c)} checked={selecionadosReceber.includes(String(idReceber(c)))} onChange={e=>toggleSelecionado('receber',idReceber(c),e.target.checked)} aria-label="Selecionar conta a receber" /></td><td>{dataBR(c.data_vencimento)}</td><td><strong>{txt(c.descricao)}</strong><small>{txt(c.cliente_nome || c.id_cliente,'Sem cliente')}</small></td><td>{moeda(c.valor_final??c.valor)}</td><td>{moeda(c.valor_pago)}</td><td>{moeda(c.saldo_aberto)}</td><td><span className={classeStatus(st)}>{st}</span></td><td><small className={temInter?'fin-inter-on':'fin-muted'}>{temInter?txt(c.inter_status,'EMITIDA'):'Não emitida'}</small></td><td><div className="fin-actions"><button onClick={()=>editarReceber(c)}>Editar</button>{!['PAGO','CANCELADO'].includes(st)&&<button onClick={()=>abrirBaixa(c,'receber')}>Receber</button>}{!['PAGO','CANCELADO'].includes(st)&&<button onClick={()=>acaoInter(c,temInter?'sync':'gerar')}>{temInter?'Sincronizar Inter':'Gerar Inter'}</button>}{temInter&&!['PAGO','CANCELADO'].includes(st)&&<button type="button" onClick={()=>avisoEmissaoInter(c)} title="Verificar e solicitar uma única notificação de emissão">Aviso WhatsApp</button>}{!['PAGO','CANCELADO'].includes(st)&&<button className="danger" onClick={()=>cancelar(c,'receber')}>Cancelar</button>}{['PAGO','CANCELADO'].includes(st)&&<button className="danger" onClick={()=>excluirContaFinanceira(c,'receber')}>Excluir</button>}</div></td></tr>})}</tbody></table>{!filtrados.length&&<div className="fin-empty">Nenhuma conta encontrada.</div>}</div>
+      {loading ? <div className="fin-empty">Carregando financeiro...</div> : aba==='receber' ? <div className="fin-table-wrap"><table className="fin-table"><thead><tr><th><input type="checkbox" aria-label="Selecionar todas as contas a receber" onChange={e=>selecionarTodosFiltrados('receber',e.target.checked)} /></th><th>Vencimento</th><th>Descrição / Cliente</th><th>Valor</th><th>Pago</th><th>Saldo</th><th>Status</th><th>Banco Inter</th><th></th></tr></thead><tbody>{filtrados.map(c=>{const st=String(c.status||'PENDENTE').toUpperCase();const temInter=!!c.inter_codigo_solicitacao;return <tr key={idReceber(c)}><td><input type="checkbox" disabled={!contaAberta(c)} checked={selecionadosReceber.includes(String(idReceber(c)))} onChange={e=>toggleSelecionado('receber',idReceber(c),e.target.checked)} aria-label="Selecionar conta a receber" /></td><td>{dataBR(c.data_vencimento)}</td><td><strong>{txt(c.descricao)}</strong><small>{txt(c.cliente_nome || c.id_cliente,'Sem cliente')}</small></td><td>{moeda(c.valor_final??c.valor)}</td><td>{moeda(c.valor_pago)}</td><td>{moeda(c.saldo_aberto)}</td><td><span className={classeStatus(st)}>{st}</span></td><td><small className={temInter?'fin-inter-on':'fin-muted'}>{temInter?txt(c.inter_status,'EMITIDA'):'Não emitida'}</small></td><td><div className="fin-actions"><button onClick={()=>editarReceber(c)}>Editar</button>{!['PAGO','CANCELADO'].includes(st)&&<button onClick={()=>abrirBaixa(c,'receber')}>Receber</button>}{!['PAGO','CANCELADO'].includes(st)&&<button onClick={()=>acaoInter(c,temInter?'sync':'gerar')}>{temInter?'Sincronizar Inter':'Gerar Inter'}</button>}{temInter&&!['PAGO','CANCELADO'].includes(st)&&<button type="button" disabled={!!avisosInter[String(idReceber(c))]?.busy} onClick={()=>avisoEmissaoInter(c)} title="Consultar situação sem enviar mensagem">Aviso WhatsApp</button>}{!['PAGO','CANCELADO'].includes(st)&&<button className="danger" onClick={()=>cancelar(c,'receber')}>Cancelar</button>}{['PAGO','CANCELADO'].includes(st)&&<button className="danger" onClick={()=>excluirContaFinanceira(c,'receber')}>Excluir</button>}</div>{avisosInter[String(idReceber(c))]&&<div role="status" aria-live="polite" style={{marginTop:8,maxWidth:340,whiteSpace:'normal',fontSize:12,lineHeight:1.4}}><strong>{avisosInter[String(idReceber(c))].text}</strong>{avisosInter[String(idReceber(c))].reason&&<small style={{display:'block'}}>Código: {avisosInter[String(idReceber(c))].reason}</small>}{avisosInter[String(idReceber(c))].ready&&<button type="button" className="secondary-button" onClick={()=>avisoEmissaoInter(c,true)}>Confirmar envio individual</button>}</div>}</td></tr>})}</tbody></table>{!filtrados.length&&<div className="fin-empty">Nenhuma conta encontrada.</div>}</div>
       : aba==='pagar' ? <div className="fin-table-wrap"><table className="fin-table"><thead><tr><th><input type="checkbox" aria-label="Selecionar todas as contas a pagar" onChange={e=>selecionarTodosFiltrados('pagar',e.target.checked)} /></th><th>Vencimento</th><th>Descrição / Fornecedor</th><th>Plano de conta</th><th>Valor</th><th>Pago</th><th>Saldo</th><th>Status</th><th></th></tr></thead><tbody>{filtrados.map(c=>{const st=String(c.status||'PENDENTE').toUpperCase();return <tr key={idPagar(c)}><td><input type="checkbox" disabled={!contaAberta(c)} checked={selecionadosPagar.includes(String(idPagar(c)))} onChange={e=>toggleSelecionado('pagar',idPagar(c),e.target.checked)} aria-label="Selecionar conta a pagar" /></td><td>{dataBR(c.data_vencimento)}</td><td><strong>{txt(c.descricao)}</strong><small>{txt(c.fornecedor,'Sem fornecedor')}</small></td><td>{txt(c.plano_conta || c.centro_custo)}</td><td>{moeda(c.valor_final??c.valor)}</td><td>{moeda(c.valor_pago)}</td><td>{moeda(c.saldo_aberto)}</td><td><span className={classeStatus(st)}>{st}</span></td><td><div className="fin-actions"><button onClick={()=>editarPagar(c)}>Editar</button>{!['PAGO','CANCELADO'].includes(st)&&<button onClick={()=>abrirBaixa(c,'pagar')}>Pagar</button>}{!['PAGO','CANCELADO'].includes(st)&&<button className="danger" onClick={()=>cancelar(c,'pagar')}>Cancelar</button>}{st==='PAGO'&&<button className="danger" onClick={()=>excluirContaFinanceira(c,'pagar')}>Excluir</button>}</div></td></tr>})}</tbody></table>{!filtrados.length&&<div className="fin-empty">Nenhuma conta encontrada.</div>}</div>
       : <div className="fin-table-wrap"><table className="fin-table"><thead><tr><th>Data</th><th>Tipo</th><th>Descrição</th><th>Cliente / Fornecedor</th><th>Categoria</th><th>Banco</th><th>Forma</th><th>Valor</th><th>Origem</th><th></th></tr></thead><tbody>{filtrados.map(c=>{const tipo=String(c.tipo||'').toUpperCase();const manual=String(c.origem||'').toUpperCase()==='LANCAMENTO_MANUAL';const podeRecibo=tipo==='ENTRADA'&&String(c.origem||'').toUpperCase()==='CONTAS_RECEBER';return <tr key={idFluxo(c)}><td>{dataBR(c.data)}</td><td><span className={`fin-badge ${tipo==='ENTRADA'?'fin-ok':'fin-danger'}`}>{tipo}</span></td><td><strong>{txt(c.descricao)}</strong></td><td>{txt(c.pessoa_nome)}</td><td>{txt(c.categoria)}</td><td>{nomeBancoId(c.banco_id)}</td><td>{txt(c.forma_pagamento)}</td><td className={tipo==='ENTRADA'?'fin-money-in':'fin-money-out'}>{tipo==='ENTRADA'?'+ ':'- '}{moeda(c.valor)}</td><td>{txt(c.origem)}</td><td><div className="fin-actions">{podeRecibo&&<button type="button" onClick={()=>gerarRecibo(c,receber.find(r=>String(idReceber(r))===String(c.referencia_id)))}>Gerar recibo</button>}{manual?<button onClick={()=>editarFluxo(c)}>Editar</button>:String(c.origem||'').toUpperCase()==='CONTAS_PAGAR'?<button onClick={()=>editarPagamentoOrigem(c)} title="Editar conta paga e sincronizar com o fluxo de caixa">Editar conta paga</button>:<small className="fin-muted">Automático</small>}</div></td></tr>})}</tbody></table>{!filtrados.length&&<div className="fin-empty">Nenhum lançamento encontrado.</div>}</div>}
     </div>
