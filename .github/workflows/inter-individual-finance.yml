@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - fix/inter-aviso-individual-20261204
+      - fix/inter-aviso-retorno-visivel-20261204
 permissions:
   contents: read
 jobs:
