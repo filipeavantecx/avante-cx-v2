@@ -2,7 +2,11 @@ import {useState,useRef} from 'react'
 import {apiFetch} from '../services/api'
 const brl=v=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(v)
 const date=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||'')?v.split('-').reverse().join('/'):v||'—'
+const groups={financeiro:'Financeiro',atendimento:'Atendimento e contratos',eventos:'Eventos',marketing:'Marketing',autenticacao:'Autenticação',outros:'Outros'}
+const categoryNames={UTILITY:'Utilidade',MARKETING:'Marketing',AUTHENTICATION:'Autenticação'}
 const labels={
+ CATALOG_UNAVAILABLE:'Catálogo da Meta indisponível. Atualize a consulta.',CATALOG_TIMEOUT:'Tempo limite ao consultar a Meta. Tente novamente.',CATALOG_INVALID:'Catálogo inválido. Nenhum modelo liberado.',CATALOG_DUPLICATE:'Catálogo com registros duplicados. Consulte novamente.',CATALOG_INCOMPLETE:'Consulta incompleta; nenhum modelo liberado.',
+ TEMPLATE_NOT_INTEGRATED:'Modelo sem fluxo de envio individual integrado.',PAYMENT_RECEIPT_WORKFLOW_REQUIRED:'Confirmação exige pagamento efetivamente baixado e fluxo de recibo.',EVENT_WORKFLOW_REQUIRED:'Exige vínculo e dados verificados de inscrição no AVANTE Eventos.',MARKETING_WORKFLOW_REQUIRED:'Exige campanha, público elegível e consentimento específico de marketing.',AUTHENTICATION_WORKFLOW_REQUIRED:'Exige fluxo próprio de autenticação e código válido.',DOCUMENT_WORKFLOW_REQUIRED:'Exige documento assinado verificado e anexado.',LANGUAGE_NOT_SUPPORTED:'Idioma sem integração de envio individual.',UNSUPPORTED_TEMPLATE_SHAPE:'Formato do modelo incompatível com o preenchimento automático atual.',INVOICE_REQUIRED:'Selecione uma cobrança e valide a elegibilidade.',
  FEATURE_DISABLED:'Recurso ainda não liberado.',PERMISSION_DENIED:'Somente Gestão ou Administração com permissão financeira e WhatsApp.',
  CONTACT_NOT_UNIQUE:'O contato precisa estar vinculado de forma inequívoca ao cadastro atual do cliente.',
  INVOICE_NOT_OPEN_OR_NOT_DUE:'Cobrança não está aberta ou ainda não venceu.',INVOICE_NOT_FOUND:'Cobrança não localizada para este contato.',
@@ -21,18 +25,27 @@ const stateNames={queued:'Na fila',accepted:'Aceito pela Meta',sent:'Enviado',de
 const detail=r=>labels[r?.reason]||'Operação não concluída. Consulte a Central antes de repetir.'
 export default function IndividualFinanceTemplate({waId,onSent}){
  const [open,setOpen]=useState(false),[list,setList]=useState([]),[history,setHistory]=useState([]),[invoice,setInvoice]=useState(''),[preview,setPreview]=useState(null),[confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
+ const [catalog,setCatalog]=useState([]),[modelId,setModelId]=useState(''),[checkedAt,setCheckedAt]=useState(null),[catalogError,setCatalogError]=useState(false);
+ const model=catalog.find(t=>t.id===modelId);
+ const canPreview=model?.enabled===true&&model?.templateKey==='financeiro_vencimento';
  const guard=useRef(false),base='/whatsapp/individual-finance/'+encodeURIComponent(waId)
  async function run(fn){if(guard.current)return;guard.current=true;setBusy(true);try{await fn()}catch(e){setMessage(detail(e.data))}finally{guard.current=false;setBusy(false)}}
  async function load(){const r=await apiFetch(base,{cache:'no-store'});setList(r.invoices||[]);setHistory(r.history||[])}
- async function show(){setOpen(true);setMessage('');await run(load)}
- async function previewNow(){setPreview(null);setConfirmed(false);setMessage('');await run(async()=>{
-  const r=await apiFetch(base+'/preview',{method:'POST',body:JSON.stringify({receberId:invoice})});setPreview(r)
+ async function loadCatalog(){
+  setCatalog([]);setModelId('');setCheckedAt(null);setCatalogError(false);setPreview(null);setConfirmed(false);setInvoice('');
+  try{const r=await apiFetch('/whatsapp/individual-finance/catalog',{cache:'no-store'});setCatalog(r.templates||[]);setCheckedAt(r.checkedAt||null)}
+  catch(e){setCatalogError(true);setMessage(detail(e.data))}
+ }
+ async function show(){setOpen(true);setMessage('');await run(async()=>{await loadCatalog();await load()})}
+ function chooseModel(id){setModelId(id);setInvoice('');setPreview(null);setConfirmed(false);setMessage('')}
+ async function previewNow(){if(!canPreview||!invoice)return;setPreview(null);setConfirmed(false);setMessage('');await run(async()=>{
+  const r=await apiFetch(base+'/preview',{method:'POST',body:JSON.stringify({receberId:invoice,modelId})});setPreview(r)
  })}
- async function send(){if(!preview||!confirmed)return;if(Date.now()>=preview.expiresAt){setPreview(null);setConfirmed(false);setMessage('Prévia expirada. Gere novamente.');return;}setMessage('');await run(async()=>{
+ async function send(){if(!canPreview||!preview||!confirmed)return;if(Date.now()>=preview.expiresAt){setPreview(null);setConfirmed(false);setMessage('Prévia expirada. Gere novamente.');return;}setMessage('');await run(async()=>{
   // Consume the preview before dispatch. A new attempt always requires server eligibility.
   setConfirmed(false);setPreview(null)
   try{
-   const r=await apiFetch(base+'/confirm',{method:'POST',body:JSON.stringify({receberId:invoice,previewToken:preview.previewToken,previewDigest:preview.previewDigest,confirmar:true})})
+   const r=await apiFetch(base+'/confirm',{method:'POST',body:JSON.stringify({receberId:invoice,previewToken:preview.previewToken,previewDigest:preview.previewDigest,confirmar:true,modelId})})
    setMessage('Status: '+(stateNames[r.status]||r.status)+'. '+(r.status==='read'?'Leitura confirmada.':r.status==='delivered'?'Entrega confirmada.':'A solicitação não comprova entrega.'))
   }catch(e){setMessage(detail(e.data)+' Consulte o histórico; não reenvie.')}
   finally{setPreview(null);try{await load()}catch{}onSent?.()}
@@ -44,8 +57,17 @@ export default function IndividualFinanceTemplate({waId,onSent}){
  if(!open)return <div style={{padding:'8px 14px',borderTop:'1px solid rgba(128,128,128,.2)'}}><button type="button" onClick={show}>Enviar modelo aprovado</button></div>
  const chosen=list.find(x=>x.id===invoice);
  return <section aria-label="Envio individual de modelo aprovado" style={{padding:14,borderTop:'1px solid rgba(128,128,128,.3)',display:'grid',gap:12,maxHeight:'min(52vh,570px)',overflowY:'auto'}}>
-  <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12}}><div><strong>Enviar modelo aprovado</strong><small style={{display:'block',opacity:.8}}>Financeiro · WhatsApp Meta</small></div><button type="button" disabled={busy} onClick={()=>{setOpen(false);setPreview(null);setConfirmed(false);setMessage('')}}>Fechar</button></div>
-  <label>Modelo<select value="financeiro_vencimento" disabled style={{display:'block',width:'100%',padding:8}}><option value="financeiro_vencimento">Lembrete de pagamento · avante_lembrete_vencimento</option></select></label>
+  <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12}}><div><strong>Enviar modelo aprovado</strong><small style={{display:'block',opacity:.8}}>Catálogo de modelos · WhatsApp Meta</small></div><button type="button" disabled={busy} onClick={()=>{setOpen(false);setPreview(null);setConfirmed(false);setMessage('')}}>Fechar</button></div>
+  <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8}}><small>{catalog.length} modelo(s) aprovado(s){checkedAt?' · '+new Date(checkedAt).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):''}</small><button type="button" disabled={busy} onClick={()=>run(loadCatalog)}>Atualizar catálogo</button></div>
+  <label>Modelo aprovado na Meta<select value={modelId} disabled={busy||!catalog.length} onChange={e=>chooseModel(e.target.value)} style={{display:'block',width:'100%',padding:8,colorScheme:'dark',background:'#191e29',color:'#f3f4f6',border:'1px solid #444b59',borderRadius:6}}>
+   <option value="">{busy?'Consultando catálogo…':'Selecione um modelo'}</option>
+   {Object.entries(groups).map(([key,label])=>{const options=catalog.filter(t=>t.group===key);return options.length?<optgroup key={key} label={label}>{options.map(t=><option key={t.id} value={t.id}>{t.label} · {t.language}{t.enabled?'':' — consulta'}</option>)}</optgroup>:null})}
+  </select></label>
+  {catalogError&&<small>Não foi possível carregar os modelos. Use Atualizar catálogo.</small>}
+  {model&&<div style={{display:'grid',gap:5,padding:10,border:'1px solid rgba(128,128,128,.3)',borderRadius:8}}><strong>{model.label}</strong><small>{model.name} · {categoryNames[model.category]||model.category} · {model.language}</small><small>Aprovado pela Meta · {canPreview?'Envio sujeito à validação da cobrança':'Somente consulta'}</small>{!canPreview&&<p style={{margin:0}}>{labels[model.reason]||labels.TEMPLATE_NOT_INTEGRATED}</p>}
+   {!canPreview&&<><strong>Prévia do modelo (sem dados do cliente)</strong>{model.components?.map((c,i)=><div key={i} style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',padding:8,background:'rgba(128,128,128,.1)',borderRadius:5}}>{c.text|| (c.type==='BUTTONS'?c.buttons?.map(b=>b.label||b.type).join(' · '):c.type+' '+(c.format||''))}</div>)}{model.fields?.length>0&&<small>Campos previstos: {model.fields.join(', ')}</small>}<small>Nenhum envio disponível para este modelo nesta tela.</small></>}
+  </div>}
+  {canPreview&&<>
   <label>Cobrança em aberto (vencida ou vence hoje)<select disabled={busy} value={invoice} onChange={e=>{setInvoice(e.target.value);setPreview(null);setConfirmed(false);setMessage('')}} style={{display:'block',width:'100%',padding:8}}>
    <option value="">Selecione uma cobrança</option>{list.map(x=><option key={x.id} value={x.id}>{x.name} · {x.id} · {date(x.due)} · {brl(x.balance)}</option>)}</select></label>
   {!list.length&&!busy&&<small>Nenhuma cobrança elegível encontrada ou consulta indisponível.</small>}
@@ -57,6 +79,7 @@ export default function IndividualFinanceTemplate({waId,onSent}){
    <label style={{display:'flex',gap:8,alignItems:'flex-start'}}><input type="checkbox" checked={confirmed} disabled={busy} onChange={e=>setConfirmed(e.target.checked)}/><span>Confirmo o envio de uma única mensagem ao destinatário e à cobrança selecionados.</span></label>
    <button type="button" disabled={!confirmed||busy} onClick={send}>Confirmar envio individual</button>
   </div>}
+  </>}
   {message&&<p role="status" style={{margin:0,padding:10,background:'rgba(128,128,128,.12)',borderRadius:8}}>{message}</p>}
   <small>Até dois avisos por cobrança em 24 horas, incluindo avisos automáticos recentes. Cada envio exige uma nova prévia e confirmação; tentativas inconclusivas bloqueiam o próximo aviso.</small>
   <div style={{display:'flex',alignItems:'center',justifyContent:'space-between'}}><strong>Histórico de disparos individuais</strong><button type="button" disabled={busy} onClick={()=>run(load)}>Atualizar lista</button></div>
