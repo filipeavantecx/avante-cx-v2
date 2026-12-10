@@ -2,6 +2,7 @@ import { useEffect,useState } from 'react'
 import { MessageCircle,Search,Send,RefreshCw,Wifi,WifiOff } from 'lucide-react'
 import { listarWhatsAppConversas,listarWhatsAppMensagens,enviarWhatsAppMensagem,statusWhatsApp } from '../services/api'
 import './WhatsAppPage.css'
+import IndividualFinanceTemplate from '../components/IndividualFinanceTemplate'
 
 function hora(v){
   if(!v) return ''
@@ -106,6 +107,7 @@ export default function WhatsAppPage(){
       <div className="wa-chat">
         {selecionada?<><div className="wa-chat-head"><span className="wa-avatar">{String(selecionada.profile_name||selecionada.wa_id||'?').slice(0,1).toUpperCase()}</span><div><b>{selecionada.profile_name||'Contato WhatsApp'}</b><small>+{selecionada.wa_id}</small></div></div>
         <div className="wa-messages">{mensagens.length?mensagens.map(m=><div key={m.id} className={'wa-row '+(m.direction==='OUT'?'out':'in')}><div className={'wa-bubble '+(conteudoIndisponivel(m.body)?'wa-bubble-unavailable':'')}><p>{conteudoParaLeitura(m.body)}</p><span>{hora(m.message_at)}{m.direction==='OUT'?' • '+(m.status||'enviada'):''}</span></div></div>):<div className="wa-empty">Nenhuma mensagem registrada.</div>}</div>
+        <IndividualFinanceTemplate key={selecionada.wa_id} waId={selecionada.wa_id} onSent={()=>{carregarConversas();carregarMensagens()}}/>
         <div className="wa-compose"><textarea value={texto} onChange={e=>setTexto(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();enviar()}}} placeholder="Digite sua mensagem..."/><button onClick={enviar} disabled={!texto.trim()||enviando}><Send size={17}/>{enviando?'Enviando...':'Enviar'}</button></div>
         </>:<div className="wa-empty wa-center"><MessageCircle size={40}/><h2>Central WhatsApp</h2><span>Selecione uma conversa para começar.</span></div>}
       </div>
