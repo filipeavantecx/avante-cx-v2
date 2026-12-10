@@ -20,7 +20,8 @@ const labels={
 const stateNames={queued:'Na fila',accepted:'Aceito pela Meta',sent:'Enviado',delivered:'Entregue',read:'Lido',failed:'Falhou',blocked:'Bloqueado',requires_reconciliation:'Em conciliação',REQUESTED:'Solicitado',UNCERTAIN:'Em conciliação',CENTRAL_RECORDED:'Registrado na Central',DENIED:'Negado'}
 const detail=r=>labels[r?.reason]||'Operação não concluída. Consulte a Central antes de repetir.'
 export default function IndividualFinanceTemplate({waId,onSent}){
- const [open,setOpen]=useState(false),[list,setList]=useState([]),[history,setHistory]=useState([]),[invoice,setInvoice]=useState(''),[preview,setPreview]=useState(null),[confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[submitted,setSubmitted]=useState(false);
+ const [open,setOpen]=useState(false),[list,setList]=useState([]),[history,setHistory]=useState([]),[invoice,setInvoice]=useState(''),[preview,setPreview]=useState(null),[confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[consumed,setConsumed]=useState({});
+ const submitted=Boolean(consumed[invoice]);
  const guard=useRef(false),base='/whatsapp/individual-finance/'+encodeURIComponent(waId)
  async function run(fn){if(guard.current)return;guard.current=true;setBusy(true);try{await fn()}catch(e){setMessage(detail(e.data))}finally{guard.current=false;setBusy(false)}}
  async function load(){const r=await apiFetch(base,{cache:'no-store'});setList(r.invoices||[]);setHistory(r.history||[])}
@@ -28,9 +29,9 @@ export default function IndividualFinanceTemplate({waId,onSent}){
  async function previewNow(){setPreview(null);setConfirmed(false);setMessage('');await run(async()=>{
   const r=await apiFetch(base+'/preview',{method:'POST',body:JSON.stringify({receberId:invoice})});setPreview(r)
  })}
- async function send(){if(!preview||!confirmed||submitted||Date.now()>=preview.expiresAt)return;setMessage('');await run(async()=>{
+ async function send(){if(!preview||!confirmed||submitted)return;if(Date.now()>=preview.expiresAt){setPreview(null);setConfirmed(false);setMessage('Prévia expirada. Gere novamente.');return;}setMessage('');await run(async()=>{
   // A timeout may mean the message was accepted. Keep the confirmation consumed.
-  setSubmitted(true);setConfirmed(false)
+  setConsumed(v=>({...v,[invoice]:true}));setConfirmed(false)
   try{
    const r=await apiFetch(base+'/confirm',{method:'POST',body:JSON.stringify({receberId:invoice,previewToken:preview.previewToken,previewDigest:preview.previewDigest,confirmar:true})})
    setMessage('Status: '+(stateNames[r.status]||r.status)+'. '+(r.status==='read'?'Leitura confirmada.':r.status==='delivered'?'Entrega confirmada.':'A solicitação não comprova entrega.'))
@@ -46,7 +47,7 @@ export default function IndividualFinanceTemplate({waId,onSent}){
  return <section aria-label="Envio individual de modelo aprovado" style={{padding:14,borderTop:'1px solid rgba(128,128,128,.3)',display:'grid',gap:12,maxHeight:'min(52vh,570px)',overflowY:'auto'}}>
   <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12}}><div><strong>Enviar modelo aprovado</strong><small style={{display:'block',opacity:.8}}>Financeiro · WhatsApp Meta</small></div><button type="button" disabled={busy} onClick={()=>{setOpen(false);setPreview(null);setConfirmed(false);setMessage('')}}>Fechar</button></div>
   <label>Modelo<select value="financeiro_vencimento" disabled style={{display:'block',width:'100%',padding:8}}><option value="financeiro_vencimento">Lembrete de pagamento · avante_lembrete_vencimento</option></select></label>
-  <label>Cobrança em aberto (vencida ou vence hoje)<select disabled={busy||submitted} value={invoice} onChange={e=>{setInvoice(e.target.value);setPreview(null);setConfirmed(false);setMessage('')}} style={{display:'block',width:'100%',padding:8}}>
+  <label>Cobrança em aberto (vencida ou vence hoje)<select disabled={busy} value={invoice} onChange={e=>{setInvoice(e.target.value);setPreview(null);setConfirmed(false);setMessage('')}} style={{display:'block',width:'100%',padding:8}}>
    <option value="">Selecione uma cobrança</option>{list.map(x=><option key={x.id} value={x.id}>{x.name} · {x.id} · {date(x.due)} · {brl(x.balance)}</option>)}</select></label>
   {!list.length&&!busy&&<small>Nenhuma cobrança elegível encontrada ou consulta indisponível.</small>}
   {chosen&&<div style={{display:'flex',gap:12,flexWrap:'wrap'}}><strong>Saldo: {brl(chosen.balance)}</strong><span>Vencimento: {date(chosen.due)}</span></div>}
