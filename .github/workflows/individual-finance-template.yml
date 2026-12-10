@@ -1,7 +1,7 @@
 name: Individual finance template - web
 on:
   push:
-    branches: [feat/individual-finance-template-20261210]
+    branches: [feat/individual-finance-template-20261210, feat/individual-finance-two-reminders-20261210]
 permissions:
   contents: read
 jobs:
