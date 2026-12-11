@@ -19,18 +19,25 @@ const labels={
  PREVIEW_EXPIRED_OR_CHANGED:'Prévia expirada ou dados alterados. Gere uma nova prévia antes de confirmar.',PREVIEW_CHANGED:'Modelo alterado na Meta. Consulte novamente.',
  ORIGIN_NOT_VERIFIED:'A Central não confirmou os dados atuais da cobrança.',AUDIT_WRITE_FAILED:'Não foi possível registrar a auditoria; envio não iniciado.',
  CENTRAL_RESULT_UNCERTAIN:'Resultado incerto. Consulte o histórico e não repita o envio.',MANUAL_RESULT_UNCERTAIN_NO_RETRY:'Resultado incerto. Não reenvie.',
- AUDIT_UPDATE_UNCERTAIN:'Resultado não conciliado. Consulte o status antes de qualquer ação.',NO_CENTRAL_RECORD_NO_RETRY:'Ainda não há registro central conciliado; não repita o envio.'
+ AUDIT_UPDATE_UNCERTAIN:'Resultado não conciliado. Consulte o status antes de qualquer ação.',NO_CENTRAL_RECORD_NO_RETRY:'Ainda não há registro central conciliado; não repita o envio.',
+ PAYMENT_ALREADY_NOTIFIED:'Já existe um registro de envio para este pagamento.',DUPLICATE_RECEIPT:'Já existe um registro de envio para este pagamento.',
+ OVERDUE_OUTSIDE_CURRENT_CYCLE:'A cobrança precisa estar no ciclo elegível de atraso, entre 9h e 10h, no horário da Bahia.',
+ ALREADY_CLAIMED:'Já existe um registro de envio para esta cobrança no ciclo atual.',
+ RECEIPT_LEDGER_OUTSIDE_WINDOW:'A baixa precisa estar comprovada na janela de envio do recibo.'
 }
 const stateNames={queued:'Na fila',accepted:'Aceito pela Meta',sent:'Enviado',delivered:'Entregue',read:'Lido',failed:'Falhou',blocked:'Bloqueado',requires_reconciliation:'Em conciliação',REQUESTED:'Solicitado',UNCERTAIN:'Em conciliação',CENTRAL_RECORDED:'Registrado na Central',DENIED:'Negado'}
 const detail=r=>labels[r?.reason]||'Operação não concluída. Consulte a Central antes de repetir.'
 export default function IndividualFinanceTemplate({waId,onSent}){
- const [open,setOpen]=useState(false),[list,setList]=useState([]),[history,setHistory]=useState([]),[invoice,setInvoice]=useState(''),[preview,setPreview]=useState(null),[confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
+ const [open,setOpen]=useState(false),[choices,setChoices]=useState({}),[history,setHistory]=useState([]),[invoice,setInvoice]=useState(''),[preview,setPreview]=useState(null),[confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
  const [catalog,setCatalog]=useState([]),[modelId,setModelId]=useState(''),[checkedAt,setCheckedAt]=useState(null),[catalogError,setCatalogError]=useState(false);
  const model=catalog.find(t=>t.id===modelId);
- const canPreview=model?.enabled===true&&model?.templateKey==='financeiro_vencimento';
+ const key=model?.templateKey;
+ const canPreview=model?.enabled===true&&['financeiro_vencimento','financeiro_confirmacao','financeiro_pendente'].includes(key);
+ const list=choices[key]||[];
+ const invoiceLabel=key==='financeiro_confirmacao'?'Pagamento baixado':key==='financeiro_pendente'?'Cobrança no ciclo de atraso':'Cobrança em aberto (vencida ou vence hoje)';
  const guard=useRef(false),base='/whatsapp/individual-finance/'+encodeURIComponent(waId)
  async function run(fn){if(guard.current)return;guard.current=true;setBusy(true);try{await fn()}catch(e){setMessage(detail(e.data))}finally{guard.current=false;setBusy(false)}}
- async function load(){const r=await apiFetch(base,{cache:'no-store'});setList(r.invoices||[]);setHistory(r.history||[])}
+ async function load(){const r=await apiFetch(base,{cache:'no-store'});setChoices({...r.invoicesByTemplate,financeiro_vencimento:r.invoices||[]});setHistory(r.history||[])}
  async function loadCatalog(){
   setCatalog([]);setModelId('');setCheckedAt(null);setCatalogError(false);setPreview(null);setConfirmed(false);setInvoice('');
   try{const r=await apiFetch('/whatsapp/individual-finance/catalog',{cache:'no-store'});setCatalog(r.templates||[]);setCheckedAt(r.checkedAt||null)}
@@ -68,14 +75,14 @@ export default function IndividualFinanceTemplate({waId,onSent}){
    {!canPreview&&<><strong>Prévia do modelo (sem dados do cliente)</strong>{model.components?.map((c,i)=><div key={i} style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',padding:8,background:'rgba(128,128,128,.1)',borderRadius:5}}>{c.text|| (c.type==='BUTTONS'?c.buttons?.map(b=>b.label||b.type).join(' · '):c.type+' '+(c.format||''))}</div>)}{model.fields?.length>0&&<small>Campos previstos: {model.fields.join(', ')}</small>}<small>Nenhum envio disponível para este modelo nesta tela.</small></>}
   </div>}
   {canPreview&&<>
-  <label>Cobrança em aberto (vencida ou vence hoje)<select disabled={busy} value={invoice} onChange={e=>{setInvoice(e.target.value);setPreview(null);setConfirmed(false);setMessage('')}} style={{display:'block',width:'100%',padding:8}}>
+  <label>{invoiceLabel}<select disabled={busy} value={invoice} onChange={e=>{setInvoice(e.target.value);setPreview(null);setConfirmed(false);setMessage('')}} style={{display:'block',width:'100%',padding:8}}>
    <option value="">Selecione uma cobrança</option>{list.map(x=><option key={x.id} value={x.id}>{x.name} · {x.id} · {date(x.due)} · {brl(x.balance)}</option>)}</select></label>
-  {!list.length&&!busy&&<small>Nenhuma cobrança elegível encontrada ou consulta indisponível.</small>}
-  {chosen&&<div style={{display:'flex',gap:12,flexWrap:'wrap'}}><strong>Saldo: {brl(chosen.balance)}</strong><span>Vencimento: {date(chosen.due)}</span></div>}
+  {!list.length&&!busy&&<small>{key==='financeiro_pendente'?'Nenhuma cobrança disponível para o ciclo atual. A janela de envio é das 9h às 10h, no horário da Bahia.':'Nenhuma cobrança elegível encontrada ou consulta indisponível.'}</small>}
+  {chosen&&key!=='financeiro_confirmacao'&&<div style={{display:'flex',gap:12,flexWrap:'wrap'}}><strong>Saldo: {brl(chosen.balance)}</strong><span>Vencimento: {date(chosen.due)}</span></div>}
   <button type="button" disabled={busy||!invoice} onClick={previewNow}>{busy?'Consultando…':'Gerar prévia e validar elegibilidade'}</button>
   {preview&&<div style={{display:'grid',gap:8,border:'1px solid rgba(128,128,128,.4)',borderRadius:10,padding:12}}>
    <strong>Prévia do modelo aprovado na Meta</strong><small>Destinatário: +{preview.recipient} · {preview.language}</small><div style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',background:'rgba(128,128,128,.12)',padding:12,borderRadius:8}}>{preview.text}</div>
-   <small>Prévia válida por cinco minutos. O link é gerado para a cobrança existente. A Central revalida consentimento, STOP e situação bancária antes do envio.</small>
+   <small>Prévia válida por cinco minutos. A Central revalida o consentimento, o bloqueio por STOP e a situação da cobrança antes do envio.</small>
    <label style={{display:'flex',gap:8,alignItems:'flex-start'}}><input type="checkbox" checked={confirmed} disabled={busy} onChange={e=>setConfirmed(e.target.checked)}/><span>Confirmo o envio de uma única mensagem ao destinatário e à cobrança selecionados.</span></label>
    <button type="button" disabled={!confirmed||busy} onClick={send}>Confirmar envio individual</button>
   </div>}
