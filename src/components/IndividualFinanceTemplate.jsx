@@ -23,18 +23,36 @@ const labels={
  PAYMENT_ALREADY_NOTIFIED:'Já existe um registro de envio para este pagamento.',DUPLICATE_RECEIPT:'Já existe um registro de envio para este pagamento.',
  OVERDUE_OUTSIDE_CURRENT_CYCLE:'A cobrança precisa estar no ciclo elegível de atraso, entre 9h e 10h, no horário da Bahia.',
  ALREADY_CLAIMED:'Já existe um registro de envio para esta cobrança no ciclo atual.',
- RECEIPT_LEDGER_OUTSIDE_WINDOW:'A baixa precisa estar comprovada na janela de envio do recibo.'
+ RECEIPT_LEDGER_OUTSIDE_WINDOW:'A baixa precisa estar comprovada na janela de envio do recibo.',
+ ORDER_NOT_FOUND:'Inscrição não encontrada para este número.',
+ ORDER_CHANGED:'Os dados da inscrição mudaram. Abra uma nova prévia.',
+ EVENT_ALREADY_STARTED:'O evento já começou.',EVENT_REMINDER_OUTSIDE_WINDOW:'O lembrete está disponível entre 23 e 25 horas antes do evento.',
+ CENTRAL_ALREADY_REGISTERED:'A Central já tem um registro para esta inscrição e modelo.',
+ LOCAL_ALREADY_ATTEMPTED:'A inscrição já tem uma tentativa para este modelo.',
+ CONSENT_OR_TICKETS_INVALID:'A inscrição precisa de ingressos emitidos e consentimento ativo para WhatsApp.',
+ EVENT_SERVICE_UNAVAILABLE:'A consulta ao AVANTE Eventos está indisponível.',
+ COMMERCIAL_SERVICE_UNAVAILABLE:'A validação comercial está indisponível.',
+ COMMERCIAL_ELIGIBILITY_NOT_VERIFIED:'O contato precisa ter consentimento comercial ativo e o evento deve cumprir as regras deste modelo.',
+ MARKETING_FREQUENCY_LIMIT:'Este contato já recebeu uma mensagem comercial nas últimas 24 horas.',
+ RECENT_OR_DUPLICATE_MARKETING:'Já existe uma tentativa comercial para este contato e evento.',
+ CONTRACT_NOT_ELIGIBLE:'Nenhum contrato assinado e autorizado foi encontrado para este contato.',
+ CONTRACT_ALREADY_REQUESTED:'Este contrato já possui uma tentativa de envio.',
+ CONTRACT_SERVICE_UNAVAILABLE:'A validação do contrato está indisponível.'
 }
 const stateNames={queued:'Na fila',accepted:'Aceito pela Meta',sent:'Enviado',delivered:'Entregue',read:'Lido',failed:'Falhou',blocked:'Bloqueado',requires_reconciliation:'Em conciliação',REQUESTED:'Solicitado',UNCERTAIN:'Em conciliação',CENTRAL_RECORDED:'Registrado na Central',DENIED:'Negado'}
 const detail=r=>labels[r?.reason]||'Operação não concluída. Consulte a Central antes de repetir.'
 export default function IndividualFinanceTemplate({waId,onSent}){
  const [open,setOpen]=useState(false),[choices,setChoices]=useState({}),[history,setHistory]=useState([]),[invoice,setInvoice]=useState(''),[preview,setPreview]=useState(null),[confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
  const [catalog,setCatalog]=useState([]),[modelId,setModelId]=useState(''),[checkedAt,setCheckedAt]=useState(null),[catalogError,setCatalogError]=useState(false);
+ const [orders,setOrders]=useState([]);
  const model=catalog.find(t=>t.id===modelId);
  const key=model?.templateKey;
- const canPreview=model?.enabled===true&&['financeiro_vencimento','financeiro_confirmacao','financeiro_pendente'].includes(key);
- const list=choices[key]||[];
- const invoiceLabel=key==='financeiro_confirmacao'?'Pagamento baixado':key==='financeiro_pendente'?'Cobrança no ciclo de atraso':'Cobrança em aberto (vencida ou vence hoje)';
+ const isEvent=key==='eventos_confirmacao'||key==='eventos_lembrete';
+ const isCommercial=key?.startsWith('marketing_'),isContract=key==='contrato_assinado';
+ const external=isEvent||isCommercial||isContract;
+ const canPreview=model?.enabled===true&&(external||['financeiro_vencimento','financeiro_confirmacao','financeiro_pendente'].includes(key));
+ const list=external?orders:choices[key]||[];
+ const invoiceLabel=isEvent?'Inscrição':isCommercial?'Evento':isContract?'Contrato':key==='financeiro_confirmacao'?'Pagamento baixado':key==='financeiro_pendente'?'Cobrança no ciclo de atraso':'Cobrança em aberto (vencida ou vence hoje)';
  const guard=useRef(false),base='/whatsapp/individual-finance/'+encodeURIComponent(waId)
  async function run(fn){if(guard.current)return;guard.current=true;setBusy(true);try{await fn()}catch(e){setMessage(detail(e.data))}finally{guard.current=false;setBusy(false)}}
  async function load(){const r=await apiFetch(base,{cache:'no-store'});setChoices({...r.invoicesByTemplate,financeiro_vencimento:r.invoices||[]});setHistory(r.history||[])}
@@ -44,7 +62,17 @@ export default function IndividualFinanceTemplate({waId,onSent}){
   catch(e){setCatalogError(true);setMessage(detail(e.data))}
  }
  async function show(){setOpen(true);setMessage('');await run(async()=>{await loadCatalog();await load()})}
- function chooseModel(id){setModelId(id);setInvoice('');setPreview(null);setConfirmed(false);setMessage('')}
+ function chooseModel(id){
+  setModelId(id);setInvoice('');setPreview(null);setConfirmed(false);setMessage('');setOrders([]);
+  const selected=catalog.find(item=>item.id===id);
+  if(selected?.enabled&&['eventos_confirmacao','eventos_lembrete'].includes(selected.templateKey)){
+   run(async()=>{const result=await apiFetch(base+'/event-orders?modelo='+encodeURIComponent(id),{cache:'no-store'});setOrders(result.orders||[])})
+  }else if(selected?.enabled&&selected.templateKey?.startsWith('marketing_')){
+   run(async()=>{const result=await apiFetch(base+'/commercial-events?modelo='+encodeURIComponent(id),{cache:'no-store'});setOrders(result.orders||[])})
+  }else if(selected?.enabled&&selected.templateKey==='contrato_assinado'){
+   run(async()=>{const result=await apiFetch(base+'/contract-documents',{cache:'no-store'});setOrders(result.orders||[])})
+  }
+ }
  async function previewNow(){if(!canPreview||!invoice)return;setPreview(null);setConfirmed(false);setMessage('');await run(async()=>{
   const r=await apiFetch(base+'/preview',{method:'POST',body:JSON.stringify({receberId:invoice,modelId})});setPreview(r)
  })}
@@ -71,24 +99,24 @@ export default function IndividualFinanceTemplate({waId,onSent}){
    {Object.entries(groups).map(([key,label])=>{const options=catalog.filter(t=>t.group===key);return options.length?<optgroup key={key} label={label}>{options.map(t=><option key={t.id} value={t.id}>{t.label} · {t.language}{t.enabled?'':' — consulta'}</option>)}</optgroup>:null})}
   </select></label>
   {catalogError&&<small>Não foi possível carregar os modelos. Use Atualizar catálogo.</small>}
-  {model&&<div style={{display:'grid',gap:5,padding:10,border:'1px solid rgba(128,128,128,.3)',borderRadius:8}}><strong>{model.label}</strong><small>{model.name} · {categoryNames[model.category]||model.category} · {model.language}</small><small>Aprovado pela Meta · {canPreview?'Envio sujeito à validação da cobrança':'Somente consulta'}</small>{!canPreview&&<p style={{margin:0}}>{labels[model.reason]||labels.TEMPLATE_NOT_INTEGRATED}</p>}
+  {model&&<div style={{display:'grid',gap:5,padding:10,border:'1px solid rgba(128,128,128,.3)',borderRadius:8}}><strong>{model.label}</strong><small>{model.name} · {categoryNames[model.category]||model.category} · {model.language}</small><small>Aprovado pela Meta · {canPreview?(isEvent?'Envio sujeito à validação da inscrição':isCommercial?'Envio sujeito ao consentimento comercial e às regras do evento':isContract?'Envio sujeito à validação do contrato assinado':'Envio sujeito à validação da cobrança'):'Somente consulta'}</small>{!canPreview&&<p style={{margin:0}}>{labels[model.reason]||labels.TEMPLATE_NOT_INTEGRATED}</p>}
    {!canPreview&&<><strong>Prévia do modelo (sem dados do cliente)</strong>{model.components?.map((c,i)=><div key={i} style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',padding:8,background:'rgba(128,128,128,.1)',borderRadius:5}}>{c.text|| (c.type==='BUTTONS'?c.buttons?.map(b=>b.label||b.type).join(' · '):c.type+' '+(c.format||''))}</div>)}{model.fields?.length>0&&<small>Campos previstos: {model.fields.join(', ')}</small>}<small>Nenhum envio disponível para este modelo nesta tela.</small></>}
   </div>}
   {canPreview&&<>
   <label>{invoiceLabel}<select disabled={busy} value={invoice} onChange={e=>{setInvoice(e.target.value);setPreview(null);setConfirmed(false);setMessage('')}} style={{display:'block',width:'100%',padding:8}}>
-   <option value="">Selecione uma cobrança</option>{list.map(x=><option key={x.id} value={x.id}>{x.name} · {x.id} · {date(x.due)} · {brl(x.balance)}</option>)}</select></label>
-  {!list.length&&!busy&&<small>{key==='financeiro_pendente'?'Nenhuma cobrança disponível para o ciclo atual. A janela de envio é das 9h às 10h, no horário da Bahia.':'Nenhuma cobrança elegível encontrada ou consulta indisponível.'}</small>}
-  {chosen&&key!=='financeiro_confirmacao'&&<div style={{display:'flex',gap:12,flexWrap:'wrap'}}><strong>Saldo: {brl(chosen.balance)}</strong><span>Vencimento: {date(chosen.due)}</span></div>}
+   <option value="">{isEvent?'Selecione uma inscrição':isCommercial?'Selecione um evento':isContract?'Selecione um contrato':'Selecione uma cobrança'}</option>{list.map(x=><option key={x.id} value={x.id}>{external?`${x.name}${x.date?' · '+date(x.date):''}`:`${x.name} · ${x.id} · ${date(x.due)} · ${brl(x.balance)}`}</option>)}</select></label>
+  {!list.length&&!busy&&<small>{isEvent?'Nenhuma inscrição elegível para esta conversa.':isCommercial?'Nenhum evento cumpre as regras deste modelo para este contato.':isContract?'Nenhum contrato assinado e autorizado foi encontrado.':key==='financeiro_pendente'?'Nenhuma cobrança disponível para o ciclo atual. A janela de envio é das 9h às 10h, no horário da Bahia.':'Nenhuma cobrança elegível encontrada ou consulta indisponível.'}</small>}
+  {chosen&&!external&&key!=='financeiro_confirmacao'&&<div style={{display:'flex',gap:12,flexWrap:'wrap'}}><strong>Saldo: {brl(chosen.balance)}</strong><span>Vencimento: {date(chosen.due)}</span></div>}
   <button type="button" disabled={busy||!invoice} onClick={previewNow}>{busy?'Consultando…':'Gerar prévia e validar elegibilidade'}</button>
   {preview&&<div style={{display:'grid',gap:8,border:'1px solid rgba(128,128,128,.4)',borderRadius:10,padding:12}}>
    <strong>Prévia do modelo aprovado na Meta</strong><small>Destinatário: +{preview.recipient} · {preview.language}</small><div style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',background:'rgba(128,128,128,.12)',padding:12,borderRadius:8}}>{preview.text}</div>
-   <small>Prévia válida por cinco minutos. A Central revalida o consentimento, o bloqueio por STOP e a situação da cobrança antes do envio.</small>
-   <label style={{display:'flex',gap:8,alignItems:'flex-start'}}><input type="checkbox" checked={confirmed} disabled={busy} onChange={e=>setConfirmed(e.target.checked)}/><span>Confirmo o envio de uma única mensagem ao destinatário e à cobrança selecionados.</span></label>
+   <small>Prévia válida por cinco minutos. A Central revalida o consentimento, o bloqueio por STOP e a situação {isEvent?'da inscrição':isCommercial?'do evento':isContract?'do contrato assinado':'da cobrança'} antes do envio.</small>
+   <label style={{display:'flex',gap:8,alignItems:'flex-start'}}><input type="checkbox" checked={confirmed} disabled={busy} onChange={e=>setConfirmed(e.target.checked)}/><span>Confirmo o envio de uma única mensagem ao destinatário {isEvent?'e à inscrição selecionada.':isCommercial?'e ao evento selecionado.':isContract?'com o contrato assinado selecionado.':'e à cobrança selecionada.'}</span></label>
    <button type="button" disabled={!confirmed||busy} onClick={send}>Confirmar envio individual</button>
   </div>}
   </>}
   {message&&<p role="status" style={{margin:0,padding:10,background:'rgba(128,128,128,.12)',borderRadius:8}}>{message}</p>}
-  <small>Até dois avisos por cobrança em 24 horas, incluindo avisos automáticos recentes. Cada envio exige uma nova prévia e confirmação; tentativas inconclusivas bloqueiam o próximo aviso.</small>
+  <small>Cada envio exige uma nova prévia e confirmação. As regras de frequência, consentimento, duplicidade e elegibilidade são aplicadas conforme o modelo selecionado.</small>
   <div style={{display:'flex',alignItems:'center',justifyContent:'space-between'}}><strong>Histórico de disparos individuais</strong><button type="button" disabled={busy} onClick={()=>run(load)}>Atualizar lista</button></div>
   {history.length===0?<small>Nenhum disparo individual registrado.</small>:history.map(h=><article key={h.event_id} style={{border:'1px solid rgba(128,128,128,.22)',borderRadius:8,padding:10,display:'grid',gap:5}}>
    <div><b>{h.receber_id}</b> · {stateNames[h.central_status||h.status]||h.status}</div><small>{h.actor_name} · {new Date(h.created_at).toLocaleString('pt-BR',{timeZone:'America/Bahia'})}</small><button type="button" disabled={busy} onClick={()=>refresh(h.event_id)}>Consultar status</button>
