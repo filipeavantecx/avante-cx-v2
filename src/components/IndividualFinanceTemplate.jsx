@@ -41,6 +41,39 @@ const labels={
 }
 const stateNames={queued:'Na fila',accepted:'Aceito pela Meta',sent:'Enviado',delivered:'Entregue',read:'Lido',failed:'Falhou',blocked:'Bloqueado',requires_reconciliation:'Em conciliação',REQUESTED:'Solicitado',UNCERTAIN:'Em conciliação',CENTRAL_RECORDED:'Registrado na Central',DENIED:'Negado'}
 const detail=r=>labels[r?.reason]||'Operação não concluída. Consulte a Central antes de repetir.'
+function DailyInterReport(){
+ const today=new Date(Date.now()-10800000).toISOString().slice(0,10)
+ const [day,setDay]=useState(today),[data,setData]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('')
+ const labels={sent:'Enviada · aguardando entrega',read:'Lida',delivered:'Entregue',queued:'Na fila',failed:'Falha',blocked:'Bloqueada',requires_reconciliation:'Conferir antes de reenviar',accepted:'Aceita pela Meta',UNKNOWN:'Resultado incerto',PROCESSANDO:'Em processamento',BLOCKED:'Bloqueada',CENTRAL_QUEUED:'Aguardando confirmação'}
+ async function refresh(){
+  setBusy(true);setError('');setData(null)
+  try{
+   const r=await apiFetch('/whatsapp/individual-finance/d2-report?day='+encodeURIComponent(day),{cache:'no-store'})
+   if(!r.ok||r.day!==day)throw Error()
+   setData(r)
+  }catch{setError('Consulta indisponível. Verifique o acesso de administrador e a data.')}
+  finally{setBusy(false)}
+ }
+ return <details style={{borderTop:'1px solid #8885',paddingTop:10}}>
+  <summary style={{cursor:'pointer',fontWeight:600}}>Cobranças Inter · Relatório diário D+2</summary>
+  <p>Todos os clientes · Acesso administrativo · Horário da Bahia</p>
+  <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+   <input aria-label="Data do relatório" type="date" disabled={busy} max={today} min={new Date(Date.parse(today)-30*86400000).toISOString().slice(0,10)} value={day} onChange={e=>{setDay(e.target.value);setData(null);setError('')}}/>
+   <button type="button" onClick={refresh} disabled={!day||busy}>{busy?'Consultando…':'Consultar disparos'}</button>
+  </div>
+  {error&&<p role="alert">{error}</p>}
+  {data&&<div aria-live="polite">
+   <p>{data.items.length} registro(s) · {data.alerts} para conferir · {data.items.filter(x=>x.status==='sent').length} aguardando entrega</p>
+   {data.truncated&&<p>Lista parcial. Consulte a administração.</p>}
+   {data.alerts>0&&<p role="alert">Confira as pendências antes de tentar outro envio.</p>}
+   {data.items.map((item,i)=><div key={item.invoice+i} style={{display:'flex',justifyContent:'space-between',flexWrap:'wrap',padding:'7px 0',borderTop:'1px solid #8884'}}>
+    <strong>{item.invoice}</strong><span>{labels[item.status]||item.status}</span>
+    <small>Atualizado às {new Date(item.updatedAt).toLocaleTimeString('pt-BR',{timeZone:'America/Bahia'})}</small>
+   </div>)}
+  </div>}
+ </details>
+}
+
 export default function IndividualFinanceTemplate({waId,onSent}){
  const [open,setOpen]=useState(false),[choices,setChoices]=useState({}),[history,setHistory]=useState([]),[invoice,setInvoice]=useState(''),[preview,setPreview]=useState(null),[confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
  const [catalog,setCatalog]=useState([]),[modelId,setModelId]=useState(''),[checkedAt,setCheckedAt]=useState(null),[catalogError,setCatalogError]=useState(false);
@@ -117,6 +150,7 @@ export default function IndividualFinanceTemplate({waId,onSent}){
   </>}
   {message&&<p role="status" style={{margin:0,padding:10,background:'rgba(128,128,128,.12)',borderRadius:8}}>{message}</p>}
   <small>Cada envio exige uma nova prévia e confirmação. As regras de frequência, consentimento, duplicidade e elegibilidade são aplicadas conforme o modelo selecionado.</small>
+  <DailyInterReport/>
   <div style={{display:'flex',alignItems:'center',justifyContent:'space-between'}}><strong>Histórico de disparos individuais</strong><button type="button" disabled={busy} onClick={()=>run(load)}>Atualizar lista</button></div>
   {history.length===0?<small>Nenhum disparo individual registrado.</small>:history.map(h=><article key={h.event_id} style={{border:'1px solid rgba(128,128,128,.22)',borderRadius:8,padding:10,display:'grid',gap:5}}>
    <div><b>{h.receber_id}</b> · {stateNames[h.central_status||h.status]||h.status}</div><small>{h.actor_name} · {new Date(h.created_at).toLocaleString('pt-BR',{timeZone:'America/Bahia'})}</small><button type="button" disabled={busy} onClick={()=>refresh(h.event_id)}>Consultar status</button>
