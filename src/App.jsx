@@ -50,7 +50,7 @@ export default function App(){
       <Route path="clientes" element={guard('PODE_CLIENTES', <ClientesPage/>)}/>
       <Route path="clientes-fotos" element={guard('PODE_CLIENTES_FOTOS', <ClienteFotosPage/>)}/>
       <Route path="portal-clientes" element={guard('PODE_PORTAL_CLIENTES', <PortalClientesPage/>)}/>
-      {import.meta.env.VITE_AVANTE_PSI_ENABLED === 'true' && <Route path="avante-psi" element={guard('PODE_PORTAL_CLIENTES', <AvantePsiPage/>)}/>}
+      {import.meta.env.VITE_AVANTE_PSI_ENABLED === 'true' && <Route path="avante-psi" element={<ProtectedRoute><AvantePsiPage/></ProtectedRoute>}/>}
       <Route path="cliente-360" element={guard('PODE_CLIENTE_360', <Cliente360Page/>)}/>
       <Route path="funil" element={guard('PODE_FUNIL', <FunilPage/>)}/>
       <Route path="metas" element={<ProtectedRoute allowedProfiles={['ADMINISTRADOR','GESTOR']}><MetasPage/></ProtectedRoute>}/>
