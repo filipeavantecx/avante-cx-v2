@@ -56,7 +56,7 @@ const menu = [
   ['/clientes', 'Clientes', ContactRound, 'PODE_CLIENTES'],
   ['/clientes-fotos', 'Fotos dos Clientes', Camera, 'PODE_CLIENTES_FOTOS'],
   ['/portal-clientes', 'Portal do Cliente', MonitorSmartphone, 'PODE_PORTAL_CLIENTES'],
-  ...(import.meta.env.VITE_AVANTE_PSI_ENABLED === 'true' ? [['/avante-psi', 'AVANTE PSI', HeartHandshake, 'PODE_PORTAL_CLIENTES']] : []),
+  ...(import.meta.env.VITE_AVANTE_PSI_ENABLED === 'true' ? [['/avante-psi', 'AVANTE PSI', HeartHandshake, null]] : []),
   ['/cliente-360', 'Cliente 360°', ScanSearch, 'PODE_CLIENTE_360'],
   ['/funil', 'Funil Comercial', GitBranch, 'PODE_FUNIL'],
   ['/jornada', 'Jornada', Waypoints, 'PODE_JORNADA'],
