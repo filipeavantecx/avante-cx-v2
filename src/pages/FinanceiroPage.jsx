@@ -739,6 +739,43 @@ export default function FinanceiroPage() {
     if(!conta){setErro('Conta de origem não localizada. Atualize a página e tente novamente.');return}
     editarPagar(conta)
   }
+
+  function recebimentoInterCorrigivel(c) {
+    if (String(c.origem||'').toUpperCase()!=='CONTAS_RECEBER' || String(c.tipo||'').toUpperCase()!=='ENTRADA') return false
+    const forma=String(c.forma_pagamento||'').toUpperCase()
+    if (!(forma.startsWith('INTER_') || forma==='BANCO_INTER')) return false
+    const conta=receber.find(r=>String(idReceber(r))===String(c.referencia_id))
+    return !!conta && String(conta.status||'').toUpperCase()==='PAGO' &&
+      String(conta.inter_status||'').toUpperCase()==='RECEBIDO' && !!conta.inter_codigo_solicitacao &&
+      fluxo.filter(f=>String(f.origem||'').toUpperCase()==='CONTAS_RECEBER' && String(f.referencia_id)===String(c.referencia_id)).length===1
+  }
+  function abrirCorrecaoRecebimento(c) {
+    if (!recebimentoInterCorrigivel(c)) { setErro('O recebimento não possui uma única baixa Inter quitada.'); return }
+    const conta=receber.find(r=>String(idReceber(r))===String(c.referencia_id))
+    setErro(''); setSucesso(''); setReciboNovo(null)
+    setEditId(idFluxo(c))
+    setForm({ descricao:c.descricao, pessoa_nome:c.pessoa_nome||conta.cliente_nome, data:c.data,
+      valor_anterior:String(c.valor), valor_recebido:String(c.valor), valor_nominal:String(conta.valor_final??conta.valor),
+      valor_banco:conta.inter_valor_recebido, motivo:'' })
+    setModal('corrigir-recebimento')
+  }
+  async function salvarCorrecaoRecebimento() {
+    setSaving(true); setErro(''); setSucesso('')
+    try {
+      const valor=String(form.valor_recebido||'').trim()
+      if (!/^\d+(?:\.\d{1,2})?$/.test(valor) || !(Number(valor)>0) ||
+          Number(valor)<Number(form.valor_nominal)) throw Error('Informe um valor recebido válido, não inferior ao valor final da conta.')
+      if (String(form.motivo||'').trim().length<5) throw Error('Informe a justificativa da correção.')
+      const resultado=await atualizarLancamentoFluxo(editId,{corrigir_recebimento:true,
+        valor_recebido:valor, valor_anterior:String(form.valor_anterior), motivo:form.motivo.trim()})
+      setReciboNovo(resultado?.fluxo?{fluxo:resultado.fluxo,conta:resultado.conta}:null)
+      setSucesso(resultado?.mensagem||'Recebimento corrigido.')
+      setModal(''); setEditId(''); await carregar()
+    } catch(e) {
+      setErro(e?.data?.detalhe || e?.data?.erro || e?.message || 'Não foi possível corrigir o recebimento.')
+    } finally {setSaving(false)}
+  }
+
   function editarFluxo(c) {
     if (String(c.origem||'').toUpperCase()!=='LANCAMENTO_MANUAL') {
       setErro('Lançamentos automáticos devem ser corrigidos na conta a receber, conta a pagar ou transferência que os originou.')
@@ -1327,7 +1364,7 @@ export default function FinanceiroPage() {
 
       {loading ? <div className="fin-empty">Carregando financeiro...</div> : aba==='receber' ? <div className="fin-table-wrap"><table className="fin-table"><thead><tr><th><input type="checkbox" aria-label="Selecionar todas as contas a receber" onChange={e=>selecionarTodosFiltrados('receber',e.target.checked)} /></th><th>Vencimento</th><th>Descrição / Cliente</th><th>Valor</th><th>Pago</th><th>Saldo</th><th>Status</th><th>Banco Inter</th><th></th></tr></thead><tbody>{filtrados.map(c=>{const st=String(c.status||'PENDENTE').toUpperCase();const temInter=!!c.inter_codigo_solicitacao;return <tr key={idReceber(c)}><td><input type="checkbox" disabled={!contaAberta(c)} checked={selecionadosReceber.includes(String(idReceber(c)))} onChange={e=>toggleSelecionado('receber',idReceber(c),e.target.checked)} aria-label="Selecionar conta a receber" /></td><td>{dataBR(c.data_vencimento)}</td><td><strong>{txt(c.descricao)}</strong><small>{txt(c.cliente_nome || c.id_cliente,'Sem cliente')}</small></td><td>{moeda(c.valor_final??c.valor)}</td><td>{moeda(c.valor_pago)}</td><td>{moeda(c.saldo_aberto)}</td><td><span className={classeStatus(st)}>{st}</span></td><td><small className={temInter?'fin-inter-on':'fin-muted'}>{temInter?txt(c.inter_status,'EMITIDA'):'Não emitida'}</small></td><td><div className="fin-actions"><button onClick={()=>editarReceber(c)}>Editar</button>{!['PAGO','CANCELADO'].includes(st)&&<button onClick={()=>abrirBaixa(c,'receber')}>Receber</button>}{!['PAGO','CANCELADO'].includes(st)&&<button onClick={()=>acaoInter(c,temInter?'sync':'gerar')}>{temInter?'Sincronizar Inter':'Gerar Inter'}</button>}{temInter&&!['PAGO','CANCELADO'].includes(st)&&<button type="button" disabled={!!avisosInter[String(idReceber(c))]?.busy} onClick={()=>avisoEmissaoInter(c)} title="Consultar situação sem enviar mensagem">Aviso WhatsApp</button>}{!['PAGO','CANCELADO'].includes(st)&&<button className="danger" onClick={()=>cancelar(c,'receber')}>Cancelar</button>}{['PAGO','CANCELADO'].includes(st)&&<button className="danger" onClick={()=>excluirContaFinanceira(c,'receber')}>Excluir</button>}</div>{avisosInter[String(idReceber(c))]&&<div role="status" aria-live="polite" style={{marginTop:8,maxWidth:340,whiteSpace:'normal',fontSize:12,lineHeight:1.4}}><strong>{avisosInter[String(idReceber(c))].text}</strong>{avisosInter[String(idReceber(c))].reason&&<small style={{display:'block'}}>Código: {avisosInter[String(idReceber(c))].reason}</small>}{avisosInter[String(idReceber(c))].ready&&<button type="button" className="secondary-button" onClick={()=>avisoEmissaoInter(c,true)}>Confirmar envio individual</button>}</div>}</td></tr>})}</tbody></table>{!filtrados.length&&<div className="fin-empty">Nenhuma conta encontrada.</div>}</div>
       : aba==='pagar' ? <div className="fin-table-wrap"><table className="fin-table"><thead><tr><th><input type="checkbox" aria-label="Selecionar todas as contas a pagar" onChange={e=>selecionarTodosFiltrados('pagar',e.target.checked)} /></th><th>Vencimento</th><th>Descrição / Fornecedor</th><th>Plano de conta</th><th>Valor</th><th>Pago</th><th>Saldo</th><th>Status</th><th></th></tr></thead><tbody>{filtrados.map(c=>{const st=String(c.status||'PENDENTE').toUpperCase();return <tr key={idPagar(c)}><td><input type="checkbox" disabled={!contaAberta(c)} checked={selecionadosPagar.includes(String(idPagar(c)))} onChange={e=>toggleSelecionado('pagar',idPagar(c),e.target.checked)} aria-label="Selecionar conta a pagar" /></td><td>{dataBR(c.data_vencimento)}</td><td><strong>{txt(c.descricao)}</strong><small>{txt(c.fornecedor,'Sem fornecedor')}</small></td><td>{txt(c.plano_conta || c.centro_custo)}</td><td>{moeda(c.valor_final??c.valor)}</td><td>{moeda(c.valor_pago)}</td><td>{moeda(c.saldo_aberto)}</td><td><span className={classeStatus(st)}>{st}</span></td><td><div className="fin-actions"><button onClick={()=>editarPagar(c)}>Editar</button>{!['PAGO','CANCELADO'].includes(st)&&<button onClick={()=>abrirBaixa(c,'pagar')}>Pagar</button>}{!['PAGO','CANCELADO'].includes(st)&&<button className="danger" onClick={()=>cancelar(c,'pagar')}>Cancelar</button>}{st==='PAGO'&&<button className="danger" onClick={()=>excluirContaFinanceira(c,'pagar')}>Excluir</button>}</div></td></tr>})}</tbody></table>{!filtrados.length&&<div className="fin-empty">Nenhuma conta encontrada.</div>}</div>
-      : <div className="fin-table-wrap"><table className="fin-table"><thead><tr><th>Data</th><th>Tipo</th><th>Descrição</th><th>Cliente / Fornecedor</th><th>Categoria</th><th>Banco</th><th>Forma</th><th>Valor</th><th>Origem</th><th></th></tr></thead><tbody>{filtrados.map(c=>{const tipo=String(c.tipo||'').toUpperCase();const manual=String(c.origem||'').toUpperCase()==='LANCAMENTO_MANUAL';const podeRecibo=tipo==='ENTRADA'&&String(c.origem||'').toUpperCase()==='CONTAS_RECEBER';return <tr key={idFluxo(c)}><td>{dataBR(c.data)}</td><td><span className={`fin-badge ${tipo==='ENTRADA'?'fin-ok':'fin-danger'}`}>{tipo}</span></td><td><strong>{txt(c.descricao)}</strong></td><td>{txt(c.pessoa_nome)}</td><td>{txt(c.categoria)}</td><td>{nomeBancoId(c.banco_id)}</td><td>{txt(c.forma_pagamento)}</td><td className={tipo==='ENTRADA'?'fin-money-in':'fin-money-out'}>{tipo==='ENTRADA'?'+ ':'- '}{moeda(c.valor)}</td><td>{txt(c.origem)}</td><td><div className="fin-actions">{podeRecibo&&<button type="button" onClick={()=>gerarRecibo(c,receber.find(r=>String(idReceber(r))===String(c.referencia_id)))}>Gerar recibo</button>}{manual?<button onClick={()=>editarFluxo(c)}>Editar</button>:String(c.origem||'').toUpperCase()==='CONTAS_PAGAR'?<button onClick={()=>editarPagamentoOrigem(c)} title="Editar conta paga e sincronizar com o fluxo de caixa">Editar conta paga</button>:<small className="fin-muted">Automático</small>}</div></td></tr>})}</tbody></table>{!filtrados.length&&<div className="fin-empty">Nenhum lançamento encontrado.</div>}</div>}
+      : <div className="fin-table-wrap"><table className="fin-table"><thead><tr><th>Data</th><th>Tipo</th><th>Descrição</th><th>Cliente / Fornecedor</th><th>Categoria</th><th>Banco</th><th>Forma</th><th>Valor</th><th>Origem</th><th></th></tr></thead><tbody>{filtrados.map(c=>{const tipo=String(c.tipo||'').toUpperCase();const manual=String(c.origem||'').toUpperCase()==='LANCAMENTO_MANUAL';const podeRecibo=tipo==='ENTRADA'&&String(c.origem||'').toUpperCase()==='CONTAS_RECEBER';return <tr key={idFluxo(c)}><td>{dataBR(c.data)}</td><td><span className={`fin-badge ${tipo==='ENTRADA'?'fin-ok':'fin-danger'}`}>{tipo}</span></td><td><strong>{txt(c.descricao)}</strong></td><td>{txt(c.pessoa_nome)}</td><td>{txt(c.categoria)}</td><td>{nomeBancoId(c.banco_id)}</td><td>{txt(c.forma_pagamento)}</td><td className={tipo==='ENTRADA'?'fin-money-in':'fin-money-out'}>{tipo==='ENTRADA'?'+ ':'- '}{moeda(c.valor)}</td><td>{txt(c.origem)}</td><td><div className="fin-actions">{podeRecibo&&<button type="button" onClick={()=>gerarRecibo(c,receber.find(r=>String(idReceber(r))===String(c.referencia_id)))}>Gerar recibo</button>}{manual?<button onClick={()=>editarFluxo(c)}>Editar</button>:String(c.origem||'').toUpperCase()==='CONTAS_PAGAR'?<button onClick={()=>editarPagamentoOrigem(c)} title="Editar conta paga e sincronizar com o fluxo de caixa">Editar conta paga</button>:recebimentoInterCorrigivel(c)?<button type="button" onClick={()=>abrirCorrecaoRecebimento(c)} title="Corrigir valor efetivamente recebido sem duplicar o fluxo">Corrigir recebimento</button>:<small className="fin-muted">Automático</small>}</div></td></tr>})}</tbody></table>{!filtrados.length&&<div className="fin-empty">Nenhum lançamento encontrado.</div>}</div>}
     </div>
 
     {(modal==='receber'||modal==='pagar') && <Modal title={`${editId?'Editar':'Nova'} conta a ${modal==='receber'?'receber':'pagar'}`} onClose={()=>setModal('')} onSave={salvar} saving={saving}><div className="fin-form-grid">
@@ -1926,6 +1963,19 @@ export default function FinanceiroPage() {
       <Field label="Endereço" full><input value={form.endereco||''} onChange={e=>setForm({...form,endereco:e.target.value})}/></Field>
       <Field label="Número"><input value={form.numero||''} onChange={e=>setForm({...form,numero:e.target.value})}/></Field>
       <Field label="Complemento"><input value={form.complemento||''} onChange={e=>setForm({...form,complemento:e.target.value})}/></Field>
+    </div></Modal>}
+
+
+    {modal==='corrigir-recebimento' && <Modal title="Corrigir recebimento automático" eyebrow="CONCILIAÇÃO INTER" onClose={()=>{setModal('');setEditId('')}} onSave={salvarCorrecaoRecebimento} saving={saving} saveLabel="Confirmar correção"><div className="fin-form-grid">
+      <div className="fin-full"><strong>{txt(form.descricao)}</strong><p>{txt(form.pessoa_nome)} · {dataBR(form.data)}</p></div>
+      <Field label="Valor final da conta"><input readOnly value={moeda(form.valor_nominal)} /></Field>
+      <Field label="Valor registrado"><input readOnly value={moeda(form.valor_anterior)} /></Field>
+      {Number(form.valor_banco)>0&&<Field label="Total informado pelo Inter" full><input readOnly value={moeda(form.valor_banco)} /></Field>}
+      <Field label="Valor efetivamente recebido"><input autoFocus type="number" min={form.valor_nominal} step="0.01" value={form.valor_recebido} onChange={e=>setForm({...form,valor_recebido:e.target.value})}/></Field>
+      <Field label="Acréscimo total sobre a conta"><input readOnly value={moeda(Math.max(0,Number(form.valor_recebido||0)-Number(form.valor_nominal||0)))} /></Field>
+      <Field label="Justificativa da correção" full><textarea rows="3" maxLength="500" value={form.motivo} onChange={e=>setForm({...form,motivo:e.target.value})}/></Field>
+      <div className="fin-full fin-inter-help">Corrige apenas esta baixa e o valor pago da conta. Não altera o valor contratual, a data, o banco ou a cobrança emitida. O recibo usa o total corrigido. Multa e juros não são discriminados sem os valores específicos.</div>
+      {erro&&<div role="alert" className="fin-full form-message error">{erro}</div>}
     </div></Modal>}
 
     {modal==='fluxo' && <Modal title={editId?'Editar lançamento no fluxo':'Novo lançamento no fluxo'} onClose={()=>{setModal('');setEditId('')}} onSave={salvar} saving={saving}><div className="fin-form-grid"><Field label="Tipo"><select value={form.tipo} onChange={e=>setForm({...form,tipo:e.target.value})}><option value="ENTRADA">Entrada</option><option value="SAIDA">Saída</option></select></Field><Field label="Data"><input type="date" value={form.data} onChange={e=>setForm({...form,data:e.target.value})}/></Field><Field label="Descrição" full><input autoFocus value={form.descricao} onChange={e=>setForm({...form,descricao:e.target.value})}/></Field><Field label="Valor"><input type="number" step="0.01" min="0" value={form.valor} onChange={e=>setForm({...form,valor:e.target.value})}/></Field><Field label="Categoria"><input value={form.categoria} onChange={e=>setForm({...form,categoria:e.target.value})}/></Field><Field label="Banco"><select value={form.banco_id} onChange={e=>setForm({...form,banco_id:e.target.value})}><option value="">Não informado</option>{bancos.filter(b=>b.ativo!==false).map(b=><option key={idBanco(b)} value={idBanco(b)}>{nomeBanco(b)}</option>)}</select></Field><Field label="Forma de pagamento"><input value={form.forma_pagamento} onChange={e=>setForm({...form,forma_pagamento:e.target.value})}/></Field><Field label="Observações" full><textarea rows="3" value={form.observacoes} onChange={e=>setForm({...form,observacoes:e.target.value})}/></Field></div></Modal>}
