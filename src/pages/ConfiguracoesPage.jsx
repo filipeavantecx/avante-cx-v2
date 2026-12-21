@@ -15,6 +15,9 @@ import {
   LockKeyhole
 } from 'lucide-react'
 import BrandLogo from '../components/BrandLogo'
+import ConnectThemeSelector from '../components/ConnectThemeSelector'
+import '../pages/WhatsAppPage.css'
+import {useAuth} from '../context/AuthContext'
 import Avatar, { getPhotoSource } from '../components/Avatar'
 import {
   statusConfiguracaoCrm,
@@ -49,6 +52,7 @@ function InfoItem({label,value,accent=false}) {
 
 export default function ConfiguracoesPage(){
   const nav=useNavigate()
+  const {user}=useAuth()||{}
   const [d,setD]=useState({status:null,bancos:[],google:null,me:null,mfa:null,hotmart:null})
   const [erro,setErro]=useState('')
   const [teste,setTeste]=useState('')
@@ -190,6 +194,7 @@ export default function ConfiguracoesPage(){
           </div>
           <div className="identity-preview-v3"><BrandLogo inverse={false}/></div>
           <p className="muted settings-card-copy">Identidade oficial aplicada ao ecossistema AVANTE CX e às telas administrativas.</p>
+          <h3>Aparência da Central de Notificações</h3><ConnectThemeSelector userId={user?.id}/>
         </article>
 
         <article className="panel settings-card-v3">
