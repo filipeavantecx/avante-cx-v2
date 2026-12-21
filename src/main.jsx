@@ -1,6 +1,7 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App'
+import WhatsAppPage from './pages/WhatsAppPage'
 import './styles.css'
 
 const TITULO_BASE = '🚀 AVANTE CX 3.0 • GESTÃO QUE IMPULSIONA   '
@@ -22,6 +23,6 @@ iniciarTituloDeslizante()
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <App />
+    {import.meta.env.VITE_AVANTE_CONNECT_PREVIEW==='true' ? <main className="connect-preview-shell"><WhatsAppPage preview/></main> : <App />}
   </React.StrictMode>
 )
