@@ -498,3 +498,14 @@ export function registrarAcaoAlertaCentral(key,action){
   method:'POST',body:JSON.stringify({action})
  })
 }
+
+export async function baixarAnexoConnect(waId,messageId){
+ const token=getToken();
+ if(!token)throw new Error('Sessão necessária.');
+ const r=await fetch(API_BASE+'/whatsapp/conversations/'+encodeURIComponent(waId)+'/media/'+encodeURIComponent(messageId),{headers:{Authorization:'Bearer '+token},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(40000)});
+ const ext={'application/pdf':'pdf','image/jpeg':'jpg','image/png':'png','image/webp':'webp','video/mp4':'mp4','audio/ogg':'ogg','audio/mpeg':'mp3','audio/mp4':'m4a','audio/aac':'aac'}[r.headers.get('content-type')];
+ if(!r.ok||!ext)throw new Error('Arquivo original indisponível ou expirado.');
+ const blob=await r.blob();
+ if(!blob.size||blob.size>8*1024*1024)throw new Error('Arquivo indisponível.');
+ return {blob,name:'anexo-whatsapp.'+ext};
+}
